@@ -1,0 +1,230 @@
+# Windows portable (true portable: all app data lives in ./data
+# next to the executable) build for multi-agent-account-manager.
+#
+# Place this file at .github/workflows/windows-portable.yml in your
+# fork, together with src-tauri/tauri.portable.conf.json. No other
+# source changes are needed in the repo: the step below disables
+# in-app updates for the portable build at CI time, so the fork
+# stays clean and upstream merges never conflict in updater.rs.
+#
+# Run it manually from the Actions tab, or push a tag like
+# portable-v0.9.4 to also publish the ZIP to your fork's Releases.
+
+name: Windows Portable
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Also publish the ZIP to this fork's GitHub Releases
+        type: boolean
+        default: false
+        required: false
+  push:
+    tags: ["portable-v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-portable-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Windows x64 portable ZIP
+    runs-on: windows-2025
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check portable config is present
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "src-tauri/tauri.portable.conf.json")) {
+            Write-Error "src-tauri/tauri.portable.conf.json not found. Upload it together with this workflow."
+            exit 1
+          }
+
+      # A portable build must never download and run the upstream
+      # installer. Insert a guard into updater.rs in the CI checkout
+      # only (the repo itself is not modified). Fails loudly if the
+      # anchor lines disappear in a future upstream version.
+      - name: Disable in-app updates for portable build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $path = "src-tauri/src/updater.rs"
+          $src = [System.IO.File]::ReadAllText((Resolve-Path $path))
+          if ($src.Contains("app_directories_override")) {
+            Write-Host "updater.rs already contains the portable guard, skipping."
+            exit 0
+          }
+          $nl = "`n"
+          if ($src.Contains("`r`n")) { $nl = "`r`n" }
+
+          $anchor1 = "  let platform_key = crate::platform::current_platform_name();" + $nl
+          $guard1 = $anchor1 + @'
+            // Portable builds set appDirectoriesOverride (see
+            // tauri.portable.conf.json). Never offer the upstream
+            // installer there; update by replacing the program files
+            // while keeping the data folder.
+            if app.config().app.app_directories_override.is_some() {
+              return Ok(UpdateCheckResult {
+                current_version: current_version.clone(),
+                latest_version: current_version,
+                has_update: false,
+                release_notes: "Portable build: in-app updates are disabled. Download the new portable ZIP and replace the program files, keeping the data folder.".to_string(),
+                pub_date: None,
+                download_url: None,
+                sha256: None,
+                filename: None,
+                size: None,
+                release_page_url: String::new(),
+              });
+            }
+          '@ + $nl
+
+          $anchor2 = ") -> Result<InstallUpdateOutcome, String> {" + $nl + "  let validated_url"
+          $guard2 = ") -> Result<InstallUpdateOutcome, String> {" + $nl + @'
+            if app.config().app.app_directories_override.is_some() {
+              return Err("Portable build: in-app updates are disabled. Download the new portable ZIP and replace the program files, keeping the data folder.".to_string());
+            }
+          '@ + $nl + "  let validated_url"
+
+          foreach ($anchor in @($anchor1, $anchor2)) {
+            $count = ([regex]::Matches($src, [regex]::Escape($anchor))).Count
+            if ($count -ne 1) {
+              Write-Error "Expected exactly one anchor in updater.rs, found $count. Upstream updater.rs changed; update this workflow step."
+              exit 1
+            }
+          }
+          $src = $src.Replace($anchor1, $guard1).Replace($anchor2, $guard2)
+          [System.IO.File]::WriteAllText((Resolve-Path $path), $src, [System.Text.UTF8Encoding]::new($false))
+          Write-Host "Portable updater guard inserted."
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri -> target
+          cache-on-failure: true
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Fetch sing-box sidecar
+        run: node scripts/fetch-sing-box.mjs --targets x86_64-pc-windows-msvc
+
+      - name: Build portable executable (no installer)
+        run: npm run tauri -- build --target x86_64-pc-windows-msvc --no-bundle --config src-tauri/tauri.portable.conf.json --ci
+
+      - name: Package portable ZIP
+        id: package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $releaseDir = "src-tauri/target/x86_64-pc-windows-msvc/release"
+
+          # Main executable: prefer the known cargo binary name,
+          # otherwise take the largest exe that is not the sidecar.
+          $mainExe = Join-Path $releaseDir "multi-agent-account-manager.exe"
+          if (-not (Test-Path $mainExe)) {
+            $candidate = Get-ChildItem $releaseDir -Filter *.exe |
+              Where-Object { $_.Name -notlike "sing-box*" } |
+              Sort-Object Length -Descending |
+              Select-Object -First 1
+            if (-not $candidate) {
+              Write-Error "No main executable found in $releaseDir"
+              exit 1
+            }
+            $mainExe = $candidate.FullName
+          }
+          Write-Host "Main executable: $mainExe"
+
+          $singBox = "src-tauri/binaries/sing-box-x86_64-pc-windows-msvc.exe"
+          if (-not (Test-Path $singBox)) {
+            Write-Error "sing-box sidecar not found at $singBox"
+            exit 1
+          }
+
+          $stageRoot = "dist-portable"
+          $stage = Join-Path $stageRoot "Diehao-Portable"
+          if (Test-Path $stageRoot) { Remove-Item $stageRoot -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path (Join-Path $stage "data") | Out-Null
+
+          Copy-Item $mainExe (Join-Path $stage "Diehao.exe")
+          # The app looks for sing-box.exe next to its own executable.
+          Copy-Item $singBox (Join-Path $stage "sing-box.exe")
+          # Keep the (initially empty) data folder inside the ZIP.
+          New-Item -ItemType File -Force -Path (Join-Path $stage "data/.keep") | Out-Null
+          if (Test-Path "LICENSE") {
+            Copy-Item "LICENSE" (Join-Path $stage "LICENSE.txt")
+          }
+          @"
+          Diehao (Multi-Agent Account Manager) - Windows portable build
+
+          - Run Diehao.exe directly; no installation needed.
+          - All app data (accounts, login state, cache, logs) is stored
+            in the data folder next to Diehao.exe. Move or back up the
+            whole Diehao-Portable folder to move your data with it.
+          - Keep sing-box.exe next to Diehao.exe; the proxy pool needs it.
+          - To update: download the new portable ZIP, replace Diehao.exe
+            and sing-box.exe, and keep your existing data folder.
+          - Requires Microsoft Edge WebView2 Runtime (built into
+            Windows 11 and most Windows 10 installs).
+          "@ | Set-Content -Encoding utf8 (Join-Path $stage "README.txt")
+
+          $zipName = "Diehao-Portable-v$version-windows-x64.zip"
+          $zipPath = Join-Path $stageRoot $zipName
+          Compress-Archive -Path $stage -DestinationPath $zipPath
+
+          $hash = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zipName" | Set-Content -Encoding ascii "$zipPath.sha256.txt"
+          Write-Host "Packaged $zipPath (SHA256 $hash)"
+
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "zip_path=$zipPath" >> $env:GITHUB_OUTPUT
+          "zip_name=$zipName" >> $env:GITHUB_OUTPUT
+
+      - name: Upload portable ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Diehao-Portable-windows-x64
+          path: |
+            dist-portable/*.zip
+            dist-portable/*.zip.sha256.txt
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish to GitHub Releases
+        if: startsWith(github.ref, 'refs/tags/portable-v') || inputs.publish_release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIP_PATH: ${{ steps.package.outputs.zip_path }}
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if ($env:GITHUB_REF -like "refs/tags/*") {
+            $tag = $env:GITHUB_REF_NAME
+          } else {
+            $tag = "portable-v$env:VERSION"
+          }
+          $notes = "Windows x64 true-portable build (data in ./data next to Diehao.exe). Unzip and run Diehao.exe; keep sing-box.exe beside it. Requires WebView2 Runtime."
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $env:ZIP_PATH "$env:ZIP_PATH.sha256.txt" --clobber
+          } else {
+            gh release create $tag $env:ZIP_PATH "$env:ZIP_PATH.sha256.txt" --target $env:GITHUB_SHA --title "Diehao Portable $tag" --notes $notes
+          }
