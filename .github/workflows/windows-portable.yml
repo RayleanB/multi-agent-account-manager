@@ -36,7 +36,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 70
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -105,7 +105,56 @@ jobs:
           [System.IO.File]::WriteAllText((Resolve-Path $path), $src, [System.Text.UTF8Encoding]::new($false))
           Write-Host "Portable updater guard inserted."
 
-      - uses: actions/setup-node@v4
+      # Account WebView2 profile directories are built from the
+      # app_data_dir handed to SessionManager. With the portable
+      # relative override ("./data") that path form can differ from
+      # the absolute APPDATA path the installed build uses, and a
+      # recreated account WebView (page refresh / restart) then
+      # fails to read back the cookies the previous WebView wrote,
+      # marking the login invalid. Force an absolute exe-relative
+      # data path in the CI checkout only.
+      - name: Force absolute portable data path
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $path = "src-tauri/src/lib.rs"
+          $src = [System.IO.File]::ReadAllText((Resolve-Path $path))
+          if ($src.Contains("portable_data_dir")) {
+            Write-Host "lib.rs already contains the portable data path fix, skipping."
+            exit 0
+          }
+          $nl = "`n"
+          if ($src.Contains("`r`n")) { $nl = "`r`n" }
+          $anchor = "      let app_data_dir = app.path().app_data_dir()?;" + $nl +
+                    "      let session_mgr = Arc::new(SessionManager::new(app_data_dir));"
+          $replacement = @'
+                let app_data_dir = app.path().app_data_dir()?;
+                let app_data_dir = if app.config().app.app_directories_override.is_some() {
+                  // Portable build: pin the data directory to an absolute
+                  // path next to the executable so account WebView2
+                  // profile paths are identical across login, page
+                  // refresh (WebView recreation) and restart.
+                  let portable_data_dir = std::env::current_exe()
+                    .ok()
+                    .and_then(|exe| exe.parent().map(|dir| dir.join("data")))
+                    .unwrap_or(app_data_dir);
+                  let _ = std::fs::create_dir_all(&portable_data_dir);
+                  portable_data_dir
+                } else {
+                  app_data_dir
+                };
+                let session_mgr = Arc::new(SessionManager::new(app_data_dir));
+          '@ -replace "`n", $nl
+          $count = ([regex]::Matches($src, [regex]::Escape($anchor))).Count
+          if ($count -ne 1) {
+            Write-Error "Expected exactly one setup anchor in lib.rs, found $count. Upstream lib.rs changed; update this workflow step."
+            exit 1
+          }
+          $src = $src.Replace($anchor, $replacement)
+          [System.IO.File]::WriteAllText((Resolve-Path $path), $src, [System.Text.UTF8Encoding]::new($false))
+          Write-Host "Portable absolute data path fix inserted."
+
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -163,7 +212,10 @@ jobs:
           if (Test-Path $stageRoot) { Remove-Item $stageRoot -Recurse -Force }
           New-Item -ItemType Directory -Force -Path (Join-Path $stage "data") | Out-Null
 
-          Copy-Item $mainExe (Join-Path $stage "Diehao.exe")
+          # Keep the original executable name. WebView2 environment
+          # identity is tied to the exe name, and renaming it made
+          # recreated account WebViews lose the login state.
+          Copy-Item $mainExe (Join-Path $stage "multi-agent-account-manager.exe")
           # The app looks for sing-box.exe next to its own executable.
           Copy-Item $singBox (Join-Path $stage "sing-box.exe")
           # Keep the (initially empty) data folder inside the ZIP.
@@ -174,12 +226,12 @@ jobs:
           @"
           Diehao (Multi-Agent Account Manager) - Windows portable build
 
-          - Run Diehao.exe directly; no installation needed.
+          - Run multi-agent-account-manager.exe directly; no installation needed.
           - All app data (accounts, login state, cache, logs) is stored
-            in the data folder next to Diehao.exe. Move or back up the
+            in the data folder next to multi-agent-account-manager.exe. Move or back up the
             whole Diehao-Portable folder to move your data with it.
-          - Keep sing-box.exe next to Diehao.exe; the proxy pool needs it.
-          - To update: download the new portable ZIP, replace Diehao.exe
+          - Keep sing-box.exe next to multi-agent-account-manager.exe; the proxy pool needs it.
+          - To update: download the new portable ZIP, replace multi-agent-account-manager.exe
             and sing-box.exe, and keep your existing data folder.
           - Requires Microsoft Edge WebView2 Runtime (built into
             Windows 11 and most Windows 10 installs).
@@ -198,7 +250,7 @@ jobs:
           "zip_name=$zipName" >> $env:GITHUB_OUTPUT
 
       - name: Upload portable ZIP artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Diehao-Portable-windows-x64
           path: |
@@ -221,7 +273,7 @@ jobs:
           } else {
             $tag = "portable-v$env:VERSION"
           }
-          $notes = "Windows x64 true-portable build (data in ./data next to Diehao.exe). Unzip and run Diehao.exe; keep sing-box.exe beside it. Requires WebView2 Runtime."
+          $notes = "Windows x64 true-portable build (data in ./data next to multi-agent-account-manager.exe). Unzip and run multi-agent-account-manager.exe; keep sing-box.exe beside it. Requires WebView2 Runtime."
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag $env:ZIP_PATH "$env:ZIP_PATH.sha256.txt" --clobber
