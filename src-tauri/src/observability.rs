@@ -468,11 +468,9 @@ pub fn get_install_id() -> String {
 pub fn set_telemetry_enabled(_enabled: bool) {
   // 匿名使用统计已删除：恒为关闭。
   TELEMETRY_ENABLED.store(false, Ordering::Relaxed);
-  if !enabled {
-    if let Some(st) = STATE.get() {
-      if let Ok(mut map) = st.feature_counts.lock() {
-        map.clear();
-      }
+  if let Some(st) = STATE.get() {
+    if let Ok(mut map) = st.feature_counts.lock() {
+      map.clear();
     }
   }
 }
