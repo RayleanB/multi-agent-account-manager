@@ -7750,7 +7750,7 @@ async function setModal(
   } else if (next.kind === "group-knowledge") {
     document.querySelector<HTMLTextAreaElement>("#modal-group-context-input")?.focus();
   } else if (next.kind === "settings") {
-    document.querySelector<HTMLInputElement>("#modal-shortcut-input")?.focus();
+    // 不自动聚焦快捷键输入框：避免焦点环闪烁，也防止误改快捷键。
   } else if (next.kind === "remove" || next.kind === "delete-group") {
     document.querySelector<HTMLButtonElement>("#modal-confirm-btn")?.focus();
   }
@@ -27008,6 +27008,17 @@ function externalAgentsModalVisualSignature(s: ManagerSnapshot): string {
   );
 }
 
+function settingsModalVisualSignature(s: ManagerSnapshot): string {
+  return JSON.stringify({
+    settings: s.settings,
+    globalShortcutActive: s.globalShortcutActive,
+    globalShortcutError: s.globalShortcutError,
+    accounts: s.accounts.map((a) => [a.providerId, a.uuid, a.alias, a.authState]),
+    cloudLoggedIn: Boolean(s.cloudAccount?.loggedIn),
+    notice: s.notice ?? "",
+  });
+}
+
 const INPUT_FORM_MODAL_KINDS: ReadonlySet<ModalMode["kind"]> = new Set([
   "add",
   "rename",
@@ -27079,6 +27090,14 @@ function shouldDeferStateChangedWhileModalOpen(
       return true;
     }
     return false;
+  }
+  if (
+    modal.kind === "settings" &&
+    !modal.saving &&
+    prevSnapshot &&
+    settingsModalVisualSignature(prevSnapshot) === settingsModalVisualSignature(nextSnapshot)
+  ) {
+    return true;
   }
   if (INPUT_FORM_MODAL_KINDS.has(modal.kind)) {
     const ae = document.activeElement;

@@ -15285,3 +15285,5 @@ body.wx-split-dragging {
 /* 按钮形态统一（聚焦区域） */
 .wx-desktop .btn, .inline-modal .btn { border-radius: var(--radius-sm); }
 .inline-modal .modal-input { border-radius: var(--radius-sm); }
+/* 弹窗遮罩去掉大面积 backdrop blur：叠在账号网页上时光标闪烁/滚动都会触发整层模糊重绘，CPU 飙高 */
+.inline-modal { backdrop-filter: none; -webkit-backdrop-filter: none; }
