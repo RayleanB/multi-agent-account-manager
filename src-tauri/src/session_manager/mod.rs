@@ -50,7 +50,7 @@ const AUTO_ROUTE_STICKY_MAX_USED_PCT: u8 = 85;
 const AUTO_ROUTE_COOLDOWN_MS: u64 = 120_000;
 const LEFT_PANE_WIDTH: f64 = 340.0;
 #[cfg_attr(not(desktop), allow(dead_code))]
-const DESKTOP_WEBVIEW_TOP_OFFSET: f64 = 52.0;
+const DESKTOP_WEBVIEW_TOP_OFFSET: f64 = 40.0;
 #[cfg(desktop)]
 const DESKTOP_RIGHT_DRAWER_WIDTH: f64 = 258.0;
 #[cfg(desktop)]
@@ -542,17 +542,6 @@ pub struct CachedMediaPayload {
   pub data_base64: String,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub text_content: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ExportProtocolCaptureResponse {
-  pub filename: String,
-  pub saved_path: Option<String>,
-  pub app_data_path: String,
-  pub download_id: Option<u64>,
-  pub entry_count: usize,
-  pub script_hint_count: usize,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -4025,59 +4014,6 @@ impl SessionManager {
     }
   }
 
-  pub fn start_observability_loop(self: &Arc<Self>) {
-    let mgr = Arc::clone(self);
-    tauri::async_runtime::spawn(async move {
-      tokio::time::sleep(std::time::Duration::from_secs(5)).await;
-      loop {
-        mgr.flush_telemetry_tick().await;
-        tokio::time::sleep(std::time::Duration::from_secs(120)).await;
-      }
-    });
-  }
-
-  pub fn trigger_telemetry_flush(self: &Arc<Self>) {
-    if !crate::observability::is_telemetry_enabled() {
-      return;
-    }
-    let mgr = Arc::clone(self);
-    tauri::async_runtime::spawn(async move {
-      mgr.flush_telemetry_tick().await;
-    });
-  }
-
-  async fn flush_telemetry_tick(&self) {
-    if !crate::observability::is_telemetry_enabled() {
-      return;
-    }
-    let Some(official_url) = crate::self_hosted_sync::official_server_url() else {
-      return;
-    };
-    let (token_opt, is_pro, locale) = {
-      let locked = self.inner.lock().await;
-      let acct = &locked.store.cloud_account;
-      let is_official = acct.is_logged_in()
-        && crate::self_hosted_sync::same_server_origin(&official_url, &acct.server_url);
-      let tok = is_official.then(|| acct.access_token.clone());
-      let pro = is_official
-        && acct.plan.eq_ignore_ascii_case("pro")
-        && (acct.plan_expires_at_ms == 0 || acct.plan_expires_at_ms > now_ms());
-      let loc = if self.ui_english.load(Ordering::Relaxed) {
-        "en"
-      } else {
-        "zh-CN"
-      };
-      (tok, pro, loc)
-    };
-    let _ = crate::observability::flush_telemetry_once(
-      &official_url,
-      token_opt.as_deref(),
-      is_pro,
-      locale,
-    )
-    .await;
-  }
-
   async fn build_diagnostic_meta_and_auth(
     &self,
   ) -> (serde_json::Value, Option<String>, Option<String>, PathBuf) {
@@ -4190,36 +4126,6 @@ impl SessionManager {
     })
   }
 
-  pub async fn submit_diagnostic_report(
-    &self,
-    _app: &AppHandle,
-    summary: Option<String>,
-  ) -> Result<crate::observability::DiagnosticSubmitResult, String> {
-    let (meta, official_url, official_token, _) = self.build_diagnostic_meta_and_auth().await;
-    let Some(base_url) = official_url else {
-      return Err("当前安装包未配置官方日志接收服务，请改用「导出本地日志」发给开发者".to_string());
-    };
-    let clean_summary = summary.as_deref().unwrap_or("").trim();
-    let (logs, log_lines) = crate::observability::read_sanitized_logs(256 * 1024);
-    let byte_size = logs.len();
-    let report_id = crate::observability::submit_diagnostic_report_to_server(
-      &base_url,
-      official_token.as_deref(),
-      clean_summary,
-      &meta,
-      &logs,
-    )
-    .await?;
-    crate::observability::record_feature("diag.submit");
-    Ok(crate::observability::DiagnosticSubmitResult {
-      report_id: Some(report_id.clone()),
-      uploaded: true,
-      saved_local_path: None,
-      log_lines,
-      byte_size,
-      message: format!("脱敏日志已上报，工单号：{report_id}"),
-    })
-  }
 }
 
 #[cfg(desktop)]

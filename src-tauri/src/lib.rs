@@ -648,31 +648,6 @@ async fn export_chat_markdown(
 }
 
 #[tauri::command]
-async fn set_protocol_capture_enabled(
-  app: AppHandle,
-  mgr: State<'_, Arc<SessionManager>>,
-  webview: tauri::Webview,
-  enabled: bool,
-) -> Result<ManagerSnapshot, String> {
-  if webview.label() != "manager" {
-    return Err("仅账号管理页可以切换协议抓包诊断".to_string());
-  }
-  mgr.set_protocol_capture_enabled(&app, enabled).await
-}
-
-#[tauri::command]
-async fn export_protocol_capture(
-  app: AppHandle,
-  mgr: State<'_, Arc<SessionManager>>,
-  webview: tauri::Webview,
-) -> Result<session_manager::ExportProtocolCaptureResponse, String> {
-  if webview.label() != "manager" {
-    return Err("仅账号管理页可以导出协议抓包日志".to_string());
-  }
-  mgr.export_protocol_capture(&app).await
-}
-
-#[tauri::command]
 async fn remove_account(
   app: AppHandle,
   mgr: State<'_, Arc<SessionManager>>,
@@ -1603,11 +1578,6 @@ async fn clear_account_data(
 }
 
 #[tauri::command]
-fn record_telemetry_feature(feature: String) {
-  observability::record_feature(&feature);
-}
-
-#[tauri::command]
 fn record_client_diagnostic_log(level: String, category: String, message: String) {
   observability::log_event(&level, &category, &message);
 }
@@ -1634,19 +1604,6 @@ async fn export_diagnostic_bundle(
     return Err("仅账号管理页可导出诊断日志".to_string());
   }
   mgr.export_diagnostic_bundle(&app, summary).await
-}
-
-#[tauri::command]
-async fn submit_diagnostic_report(
-  app: AppHandle,
-  mgr: State<'_, Arc<SessionManager>>,
-  webview: tauri::Webview,
-  summary: Option<String>,
-) -> Result<observability::DiagnosticSubmitResult, String> {
-  if webview.label() != "manager" {
-    return Err("仅账号管理页可上报诊断日志".to_string());
-  }
-  mgr.submit_diagnostic_report(&app, summary).await
 }
 
 #[tauri::command]
@@ -3755,13 +3712,16 @@ pub fn run() {
               let app_inner = app_for_resize.clone();
               let mgr_inner = Arc::clone(&mgr_for_resize);
               tauri::async_runtime::spawn(async move {
+                // 窗口切回前台时重算账号网页 WebView 位置/尺寸，
+                // 避免后台期间窗口状态变化后网页层错位盖住账号列表。
+                #[cfg(windows)]
+                mgr_inner.recompute_desktop_bounds(&app_inner).await;
                 mgr_inner.trigger_silent_sync(&app_inner, false).await;
                 mgr_inner.trigger_cloud_pull_on_resume(&app_inner, 60_000);
               });
             }
           }
           tauri::WindowEvent::CloseRequested { api, .. } => {
-            mgr_for_resize.trigger_telemetry_flush();
             if !QUIT_REQUESTED.load(Ordering::SeqCst) && mgr_for_resize.minimize_to_tray_enabled() {
               api.prevent_close();
               mgr_for_resize.set_main_window_focused(false);
@@ -3830,13 +3790,7 @@ pub fn run() {
           mgr_smoke.run_protocol_smoke_test(&app_smoke).await;
         });
       }
-      if site_adapters::has_server_configured() {
-        let adapters_dir = app.path().app_data_dir()?;
-        tauri::async_runtime::spawn(async move {
-          site_adapters::sync_remote_adapters(adapters_dir).await;
-        });
-      }
-      session_mgr.start_observability_loop();
+      // 站点规则只用内置规则，不再从作者服务器拉取热更新。
       tauri::async_runtime::spawn(async move {
         mgr_for_boot.run_startup_tasks(&app_for_boot).await;
       });
@@ -3893,8 +3847,6 @@ pub fn run() {
       cancel_direct_message,
       retry_direct_message,
       export_chat_markdown,
-      set_protocol_capture_enabled,
-      export_protocol_capture,
       remove_account,
       reorder_accounts,
       reorder_providers,
@@ -4006,11 +3958,9 @@ pub fn run() {
       delete_im_channel,
       start_wechat_ilink_qr_login,
       poll_wechat_ilink_qr_login,
-      record_telemetry_feature,
       record_client_diagnostic_log,
       build_diagnostic_preview,
       export_diagnostic_bundle,
-      submit_diagnostic_report,
     ])
     .build(tauri::generate_context!())
     .expect("error while building tauri application")

@@ -6,16 +6,16 @@ use tauri::AppHandle;
 use tauri::Emitter;
 use url::Url;
 
+/// 便携版自有版本号（四段）。Cargo/tauri.conf 仍用 semver 0.9.5，
+/// 更新比较以此为准，与 package.json 版本保持一致。
+pub const APP_VERSION: &str = "0.9.5.1";
+
 const LATEST_MANIFEST_URL: &str =
-  "https://github.com/ldjx7/multi-agent-account-manager/releases/latest/download/latest.json";
+  "https://github.com/RayleanB/multi-agent-account-manager/releases/latest/download/latest.json";
 const GITHUB_LATEST_API_URL: &str =
-  "https://api.github.com/repos/ldjx7/multi-agent-account-manager/releases/latest";
+  "https://api.github.com/repos/RayleanB/multi-agent-account-manager/releases/latest";
 const RELEASES_PAGE_URL: &str =
-  "https://github.com/ldjx7/multi-agent-account-manager/releases";
-const RAW_SERVER_URL: &str = match option_env!("DIEHAO_SERVER_URL") {
-  Some(v) => v,
-  None => "",
-};
+  "https://github.com/RayleanB/multi-agent-account-manager/releases";
 
 fn is_allowed_http_loopback(url: &Url) -> bool {
   url.scheme() == "http"
@@ -24,27 +24,6 @@ fn is_allowed_http_loopback(url: &Url) -> bool {
       .is_some_and(|h| h.eq_ignore_ascii_case("127.0.0.1") || h.eq_ignore_ascii_case("localhost"))
 }
 
-fn server_releases_url() -> Option<String> {
-  let clean = RAW_SERVER_URL.trim().trim_end_matches('/');
-  let parsed = Url::parse(clean).ok()?;
-  if parsed.scheme() == "https" || is_allowed_http_loopback(&parsed) {
-    Some(format!("{clean}/v1/releases/latest"))
-  } else {
-    None
-  }
-}
-
-
-fn is_allowed_server_host(host: &str) -> bool {
-  let clean = RAW_SERVER_URL.trim();
-  if clean.is_empty() {
-    return false;
-  }
-  Url::parse(clean)
-    .ok()
-    .and_then(|u| u.host_str().map(|h| h.eq_ignore_ascii_case(host)))
-    .unwrap_or(false)
-}
 
 static UPDATE_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
 
@@ -156,7 +135,9 @@ struct GithubAsset {
 }
 
 fn clean_version(raw: &str) -> &str {
-  raw.trim().trim_start_matches(['v', 'V'])
+  let t = raw.trim();
+  let t = t.strip_prefix("portable-").unwrap_or(t);
+  t.trim_start_matches(['v', 'V'])
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -207,7 +188,7 @@ fn validate_download_url(raw: &str) -> Result<Url, String> {
     return Err("仅允许通过 HTTPS 下载更新包".to_string());
   }
   let host = parsed.host_str().ok_or_else(|| "更新地址缺少主机名".to_string())?;
-  if !is_allowed_github_host(host) && !is_allowed_server_host(host) {
+  if !is_allowed_github_host(host) {
     return Err(format!("不支持的更新源主机: {host}"));
   }
   Ok(parsed)
@@ -250,7 +231,7 @@ fn default_filename_for_platform(version: &str, url: &str) -> String {
   let ver = clean_version(version);
   match crate::platform::current_platform_name() {
     "macos" => format!("account-manager-{ver}-macos.app.tar.gz"),
-    "windows" => format!("account-manager-{ver}-windows-setup.exe"),
+    "windows" => format!("Diehao-Portable-v{ver}-windows-x64.zip"),
     "android" => format!("account-manager-{ver}-android.apk"),
     "ios" => "account-manager-ios-unsigned.ipa".to_string(),
     _ => format!("account-manager-{ver}.bin"),
@@ -269,11 +250,14 @@ fn select_github_asset<'a>(assets: &'a [GithubAsset], platform: &str) -> Option<
       }),
     "windows" => assets
       .iter()
-      .find(|a| a.name.to_ascii_lowercase().ends_with("-setup.exe"))
+      .find(|a| {
+        let n = a.name.to_ascii_lowercase();
+        n.contains("portable") && n.ends_with(".zip")
+      })
       .or_else(|| {
         assets
           .iter()
-          .find(|a| a.name.to_ascii_lowercase().ends_with(".exe"))
+          .find(|a| a.name.to_ascii_lowercase().ends_with(".zip"))
       }),
     "android" => assets
       .iter()
@@ -387,25 +371,9 @@ fn manifest_to_update_result(
 }
 
 pub async fn check_for_updates(app: &AppHandle) -> Result<UpdateCheckResult, String> {
-  let current_version = app.package_info().version.to_string();
+  let current_version = APP_VERSION.to_string();
   let platform_key = crate::platform::current_platform_name();
   let user_agent = format!("multi-agent-account-manager/{current_version}");
-
-  if let Some(srv_url) = server_releases_url() {
-    if let Ok((200..=299, body)) =
-      fetch_text_with_status(app, &srv_url, &user_agent, Some("application/json")).await
-    {
-      if let Ok(val) = serde_json::from_str::<serde_json::Value>(&body) {
-        let manifest_val = val.get("manifest").cloned().unwrap_or(val);
-        if let Ok(manifest) = serde_json::from_value::<LatestManifest>(manifest_val) {
-          if let Some(res) = manifest_to_update_result(app, &current_version, platform_key, manifest)
-          {
-            return Ok(res);
-          }
-        }
-      }
-    }
-  }
 
   if let Ok((200..=299, body)) =
     fetch_text_with_status(app, LATEST_MANIFEST_URL, &user_agent, Some("application/json")).await
@@ -850,8 +818,8 @@ async fn install_windows_update(
     .and_then(|n| n.to_str())
     .unwrap_or("")
     .to_ascii_lowercase();
-  if !lower_name.ends_with(".exe") {
-    return Err("不支持的 Windows 安装包格式".to_string());
+  if !lower_name.ends_with(".zip") {
+    return Err("不支持的 Windows 更新包格式（应为便携 ZIP）".to_string());
   }
 
   emit_progress(
@@ -860,15 +828,102 @@ async fn install_windows_update(
     downloaded,
     Some(downloaded),
     Some(100),
-    "正在启动安装程序...",
+    "正在解压便携更新包...",
   );
 
-  std::process::Command::new(dest_path)
-    .args(["/P", "/UPDATE", "/R"])
-    .spawn()
-    .map_err(|e| format!("启动安装程序失败: {e}"))?;
+  // 解压到更新缓存目录下的 extract 子目录，定位新版 exe 与 sing-box.exe。
+  let extract_dir = dest_path
+    .parent()
+    .map(|d| d.join("extract"))
+    .ok_or_else(|| "更新包路径无效".to_string())?;
+  let zip_path = dest_path.to_path_buf();
+  let extract_dir_task = extract_dir.clone();
+  let (new_exe, new_singbox) = tokio::task::spawn_blocking(move || {
+    if extract_dir_task.exists() {
+      let _ = std::fs::remove_dir_all(&extract_dir_task);
+    }
+    std::fs::create_dir_all(&extract_dir_task)
+      .map_err(|e| format!("创建解压目录失败: {e}"))?;
+    let file = std::fs::File::open(&zip_path).map_err(|e| format!("打开更新包失败: {e}"))?;
+    let mut archive =
+      zip::ZipArchive::new(file).map_err(|e| format!("解析更新包失败: {e}"))?;
+    archive
+      .extract(&extract_dir_task)
+      .map_err(|e| format!("解压更新包失败: {e}"))?;
+    fn find_file(dir: &std::path::Path, name: &str) -> Option<std::path::PathBuf> {
+      let direct = dir.join(name);
+      if direct.is_file() {
+        return Some(direct);
+      }
+      let entries = std::fs::read_dir(dir).ok()?;
+      for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+          if let Some(found) = find_file(&path, name) {
+            return Some(found);
+          }
+        }
+      }
+      None
+    }
+    let exe = find_file(&extract_dir_task, "multi-agent-account-manager.exe")
+      .ok_or_else(|| "更新包中未找到 multi-agent-account-manager.exe".to_string())?;
+    let singbox = find_file(&extract_dir_task, "sing-box.exe");
+    Ok::<_, String>((exe, singbox))
+  })
+  .await
+  .map_err(|e| format!("解压任务失败: {e}"))??;
 
-  let msg = "已启动安装程序，正在退出并完成替换...";
+  let current_exe =
+    std::env::current_exe().map_err(|e| format!("获取当前程序路径失败: {e}"))?;
+  let install_dir = current_exe
+    .parent()
+    .ok_or_else(|| "当前程序目录无效".to_string())?
+    .to_path_buf();
+
+  // 写 PowerShell 助手：等本进程退出后替换 exe 与 sing-box.exe
+  // （不触碰 data 目录），然后重新启动。
+  let pid = std::process::id();
+  let ps_quote = |p: &std::path::Path| p.to_string_lossy().replace('\'', "''");
+  let singbox_part = match &new_singbox {
+    Some(sb) => format!(
+      "Copy-Item -LiteralPath '{}' -Destination '{}' -Force\r\n",
+      ps_quote(sb),
+      ps_quote(&install_dir.join("sing-box.exe"))
+    ),
+    None => String::new(),
+  };
+  let script = format!(
+    "$ErrorActionPreference = 'Stop'\r\n\
+     try {{ Wait-Process -Id {pid} -Timeout 60 -ErrorAction SilentlyContinue }} catch {{}}\r\n\
+     Start-Sleep -Milliseconds 500\r\n\
+     Copy-Item -LiteralPath '{new_exe}' -Destination '{cur_exe}' -Force\r\n\
+     {singbox_part}\
+     Start-Process -FilePath '{cur_exe}' -WorkingDirectory '{dir}'\r\n",
+    new_exe = ps_quote(&new_exe),
+    cur_exe = ps_quote(&current_exe),
+    dir = ps_quote(&install_dir),
+  );
+  let script_path = extract_dir.join("apply-update.ps1");
+  std::fs::write(&script_path, script).map_err(|e| format!("写入更新助手脚本失败: {e}"))?;
+
+  std::process::Command::new("powershell.exe")
+    .args([
+      "-NoProfile",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-WindowStyle",
+      "Hidden",
+      "-File",
+    ])
+    .arg(&script_path)
+    .stdin(std::process::Stdio::null())
+    .stdout(std::process::Stdio::null())
+    .stderr(std::process::Stdio::null())
+    .spawn()
+    .map_err(|e| format!("启动更新助手失败: {e}"))?;
+
+  let msg = "更新已就绪，正在重启应用（data 数据目录保留不动）...";
   emit_progress(app, "ready", downloaded, Some(downloaded), Some(100), msg);
 
   let app_clone = app.clone();
@@ -889,7 +944,7 @@ pub async fn download_and_install_update(
 ) -> Result<InstallUpdateOutcome, String> {
   let validated_url = validate_download_url(&req.download_url)?;
   let _guard = UpdateLockGuard::try_acquire()?;
-  let current_version = app.package_info().version.to_string();
+  let current_version = APP_VERSION.to_string();
   let user_agent = format!("multi-agent-account-manager/{current_version}");
   let fallback_name = default_filename_for_platform(&req.version, validated_url.as_str());
   let filename = sanitize_filename(req.filename.as_deref(), &fallback_name);

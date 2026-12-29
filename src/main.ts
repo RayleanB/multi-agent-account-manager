@@ -18,10 +18,8 @@ function localizeAccountAlias(alias: string | null | undefined): string {
   return clean === "已登录账号" ? t("已登录账号") : (alias ?? "");
 }
 
-function trackFeature(feature: string): void {
-  const clean = feature.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "_").slice(0, 64);
-  if (!clean) return;
-  void invoke("record_telemetry_feature", { feature: clean }).catch(() => {});
+function trackFeature(_feature: string): void {
+  // 匿名使用统计已删除：不再上报功能计数。
 }
 
 function logClientDiagnostic(level: "INFO" | "WARN" | "ERROR", category: string, message: string): void {
@@ -2490,14 +2488,9 @@ function sameSyncOrigin(a: string | undefined, b: string | undefined): boolean {
   return Boolean(cleanA && cleanB && cleanA === cleanB);
 }
 
-function shouldShowOfficialSyncPanel(state: ManagerSnapshot): boolean {
-  const acct = state.cloudAccount;
-  if (!acct?.loggedIn || !acct.isOfficial) return false;
-  const w = state.settings.webdav;
-  if (!w || !w.url?.trim()) return true;
-  if (w.provider === "self_hosted" && sameSyncOrigin(w.url, acct.serverUrl)) return true;
-  const hasOtherCreds = Boolean(w.authToken?.trim() || w.password?.trim() || w.autoSyncEnabled);
-  return !hasOtherCreds;
+function shouldShowOfficialSyncPanel(_state: ManagerSnapshot): boolean {
+  // 官方云同步页签已删除，只保留自建同步与 WebDAV。
+  return false;
 }
 
 async function syncProLicenseStatus(syncFromAccount = false): Promise<ProLicenseStatusSnapshot | null> {
@@ -2603,9 +2596,10 @@ const DESKTOP_SOCIAL_SWITCH_MODE_KEY = "maam_desktop_social_switch_mode_v1";
 const DESKTOP_SOCIAL_ENABLED_KEY = "maam_desktop_social_enabled_v1";
 const SYNC_INCLUDE_PROXY_KEY = "maam_sync_include_proxy";
 const SYNC_INCLUDE_FULL_CONFIG_KEY = "maam_sync_include_full_config_v1";
-const DESKTOP_RAIL_DEFAULT_W = 60;
-const DESKTOP_RAIL_MIN_W = 52;
-const DESKTOP_RAIL_MAX_W = 124;
+const DESKTOP_RAIL_DEFAULT_W = 44;
+const DESKTOP_RAIL_MIN_W = 40;
+const DESKTOP_RAIL_MAX_W = 64;
+const DESKTOP_LIST_MINI_W = 56;
 const DESKTOP_RAIL_COLLAPSE_THRESHOLD = 36;
 const DESKTOP_LIST_DEFAULT_W = 268;
 const DESKTOP_LIST_MIN_W = 180;
@@ -2845,11 +2839,12 @@ function saveDesktopSidebarLayout(): void {
 }
 
 function getEffectiveRailWidth(): number {
-  return desktopSidebarLayout.railVisible ? 62 : 0;
+  return desktopSidebarLayout.railVisible ? DESKTOP_RAIL_DEFAULT_W : 0;
 }
 
 function getEffectiveListWidth(): number {
-  const raw = desktopSidebarLayout.listVisible ? desktopSidebarLayout.listWidth : 0;
+  if (!desktopSidebarLayout.listVisible) return DESKTOP_LIST_MINI_W;
+  const raw = desktopSidebarLayout.listWidth;
   if (raw <= 0) return 0;
   const vw = window.innerWidth;
   if (Number.isFinite(vw) && vw > 320) {
@@ -2931,11 +2926,11 @@ function syncDesktopLeftPaneWidthToBackend(immediate = false): void {
     const vw = Number.isFinite(window.innerWidth) ? window.innerWidth : 0;
     const vh = Number.isFinite(window.innerHeight) ? window.innerHeight : 0;
     const rawWidth = stageRect ? stageRect.left + 1 : getDesktopLeftPaneWidth();
-    const rawTop = headerEl ? headerEl.getBoundingClientRect().bottom : 52;
+    const rawTop = headerEl ? headerEl.getBoundingClientRect().bottom : 40;
     const rawRightInset = stageRect && vw > 0 ? vw - stageRect.right + 1 : 15;
     const rawBottomInset = stageRect && vh > 0 ? vh - stageRect.bottom + 1 : 15;
     const width = Number.isFinite(rawWidth) ? Math.max(0, rawWidth) : getDesktopLeftPaneWidth();
-    const topOffset = Number.isFinite(rawTop) && rawTop > 0 ? rawTop : 52;
+    const topOffset = Number.isFinite(rawTop) && rawTop > 0 ? rawTop : 40;
     const rightInset = Number.isFinite(rawRightInset) ? Math.max(0, rawRightInset) : 15;
     const bottomInset = Number.isFinite(rawBottomInset) ? Math.max(0, rawBottomInset) : 15;
     const key = `${width.toFixed(1)}|${topOffset.toFixed(1)}|${rightInset.toFixed(1)}|${bottomInset.toFixed(1)}|${vw.toFixed(1)}|${vh.toFixed(1)}`;
@@ -4425,18 +4420,6 @@ function renderDesktopLeftRail(state: ManagerSnapshot): string {
 
   return `
     <aside class="wx-rail wx-left-rail lg-dock-rail" data-wx-drag="1">
-      ${domainSwitchHtml}
-      <nav class="wx-rail-nav" aria-label="${escapeHtml(navAriaLabel)}">
-        ${navItemsHtml}
-      </nav>
-      ${pagerHtml}
-      <div class="wx-rail-footer">
-        <button id="rail-brain-btn" class="wx-rail-util-btn ${modal.kind === "brain" ? "active" : ""}" title="${tHtml("内置大脑 · 接入第三方模型与控制电脑")}" type="button">
-          <span class="wx-rail-icon">
-            ${ICON_BRAIN}
-            ${state.settings.computerUse?.enabled ? `<span class="brain-rail-dot" aria-hidden="true"></span>` : ""}
-          </span>
-        </button>
         ${
           allAiPills.length > 2
             ? `<button id="chat-filter-config-btn" class="wx-rail-util-btn" title="${tHtml("自定义分类显示与排序")}" type="button">
@@ -4444,11 +4427,11 @@ function renderDesktopLeftRail(state: ManagerSnapshot): string {
                </button>`
             : ""
         }
-        <button id="settings-btn" class="wx-rail-util-btn ${state.globalShortcutError || updateState.result?.hasUpdate ? "has-warn" : ""}" title="${state.globalShortcutError ? escapeHtml(state.globalShortcutError) : t("设置与外观")}" type="button">
-          ${ICON_SETTINGS}
-          ${state.globalShortcutError || updateState.result?.hasUpdate ? `<span class="warn-dot" aria-hidden="true"></span>` : ""}
-        </button>
-      </div>
+      ${domainSwitchHtml}
+      <nav class="wx-rail-nav" aria-label="${escapeHtml(navAriaLabel)}">
+        ${navItemsHtml}
+      </nav>
+      ${pagerHtml}
     </aside>
   `;
 }
@@ -4590,6 +4573,7 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
   return `
     <header class="glass-topbar" data-wx-drag="1">
       <div class="glass-topbar-left" data-wx-drag="1">
+        <button class="glass-icon-pill ${desktopSidebarLayout.railVisible ? "active" : ""}" data-toggle-desktop-pane="rail" title="${desktopSidebarLayout.railVisible ? tHtml("隐藏平台栏") : tHtml("显示平台栏")}" aria-label="${tHtml("显示/隐藏平台栏")}" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg></button>
         ${renderAppLogoSvg("glass-topbar-brand-img")}
         <span class="glass-topbar-title">${tHtml("叠号")}</span>
         <div class="lg-topbar-nav-chips">
@@ -4624,6 +4608,8 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
         })()}
         <button id="sync-btn" class="glass-icon-pill ${syncInd?.dotClass === "online" ? "active" : ""}" title="${escapeHtml(syncInd ? syncInd.tooltip : t("多端加密同步"))}" type="button">${ICON_SYNC}</button>
         ${updateState.result?.hasUpdate ? `<button id="check-update-btn" class="lg-topbar-chip active" title="${tHtml("发现新版本")}" type="button">${tHtml("更新")}</button>` : ""}
+        <button id="rail-brain-btn" class="glass-icon-pill ${modal.kind === "brain" ? "active" : ""}" title="${tHtml("内置大脑 · 接入第三方模型与控制电脑")}" type="button">${ICON_BRAIN}${state.settings.computerUse?.enabled ? `<span class="brain-rail-dot" aria-hidden="true"></span>` : ""}</button>
+        <button id="settings-btn" class="glass-icon-pill ${state.globalShortcutError || updateState.result?.hasUpdate ? "has-warn" : ""}" title="${state.globalShortcutError ? escapeHtml(state.globalShortcutError) : t("设置与外观")}" type="button">${ICON_SETTINGS}${state.globalShortcutError || updateState.result?.hasUpdate ? `<span class="warn-dot" aria-hidden="true"></span>` : ""}</button>
         ${winControls}
       </div>
     </header>
@@ -5486,6 +5472,32 @@ function renderDesktopNotesTab(state: ManagerSnapshot, query: string): string {
 }
 
 function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInfo): string {
+  if (!desktopSidebarLayout.listVisible) {
+    // 折叠窄条：头像 + 状态点 + 额度环，点击切账号，顶部按钮展开。
+    const items = state.accounts
+      .filter((acc) => state.providers.some((pr) => pr.id === acc.providerId && pr.enabled))
+      .map((acc) => {
+        const presence = resolveAccountPresence(state, acc);
+        const quota = buildSidebarQuotaSummary(acc, presence, resolveQuotaState(acc));
+        const pct = quota?.barPct ?? null;
+        const ring =
+          pct === null
+            ? ""
+            : ` style="background: conic-gradient(var(--primary) ${Math.round(pct * 3.6)}deg, rgba(127,127,127,0.25) 0deg)"`;
+        const av = resolveAccountAvatarUrl(acc);
+        const active = isSameKey(state.activeAccount, acc);
+        const tip = [localizeAccountAlias(acc.alias), quota ? quota.title : presence.label]
+          .filter(Boolean)
+          .join(" · ");
+        return `<button class="wx-mini-acc ${active ? "active" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-switch-uuid="${escapeHtml(acc.uuid)}" title="${escapeHtml(tip)}" type="button"><span class="wx-mini-ring"${ring}><span class="wx-mini-avatar">${av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" data-avatar-fallback="${escapeHtml(computeAvatarText(acc))}" />` : `<span>${escapeHtml(computeAvatarText(acc))}</span>`}</span></span>${renderPresencePip(presence)}</button>`;
+      })
+      .join("");
+    return `
+    <section class="middle-column wx-middle-col wx-mini-col">
+      <button class="wx-mini-expand" data-toggle-desktop-pane="list" title="${tHtml("展开左侧列表")}" aria-label="${tHtml("展开左侧列表")}" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
+      <div class="wx-mini-list account-list">${items}</div>
+    </section>`;
+  }
   const extTab = findDesktopExtensionTab(desktopTab);
   const extCtx = extTab ? buildDesktopExtensionContext(state) : null;
   let bodyHtml = "";
@@ -8197,15 +8209,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                 state.cloudAccount?.loggedIn && state.cloudAccount.isOfficial
               );
               const officialAcct = hasOfficial ? state.cloudAccount : null;
-              const providerTabsHtml = hasOfficial
-                ? `
-            <div class="cloud-provider-tabs">
-              <button class="cloud-provider-tab ${syncModal.cloudMode === "official" ? "active" : ""}" data-cloud-mode="official" type="button" ${busyAny ? "disabled" : ""}>${tHtml("官方云同步")}</button>
-              <button class="cloud-provider-tab ${syncModal.cloudMode === "webdav" ? "active" : ""}" data-cloud-mode="webdav" type="button" ${busyAny ? "disabled" : ""}>WebDAV</button>
-              <button class="cloud-provider-tab ${syncModal.cloudMode === "self_hosted" ? "active" : ""}" data-cloud-mode="self_hosted" type="button" ${busyAny ? "disabled" : ""}>${tHtml("自建同步服务")}</button>
-            </div>
-        `
-                : `
+              const providerTabsHtml = `
             <div class="cloud-provider-tabs">
               <button class="cloud-provider-tab ${syncModal.cloudMode === "self_hosted" ? "active" : ""}" data-cloud-mode="self_hosted" type="button" ${busyAny ? "disabled" : ""}>${tHtml("自建同步服务")}</button>
               <button class="cloud-provider-tab ${syncModal.cloudMode === "webdav" ? "active" : ""}" data-cloud-mode="webdav" type="button" ${busyAny ? "disabled" : ""}>WebDAV</button>
@@ -8977,34 +8981,14 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         <div class="modal-hint">${tHtml("也可在账号列表顶部工具栏直接点击「代理池」，支持 HTTP / SOCKS5（含账密）与故障自动切换。")}</div>
       </div>
       ` : ""}
-      ${!isMobile ? `
-      <div class="setting-field">
-        <label class="setting-row" for="modal-proto-capture-checkbox">
-          <span class="setting-label">${tHtml("协议接口抓包诊断（调试授权弹窗与上传）")}</span>
-          <input id="modal-proto-capture-checkbox" class="setting-checkbox" type="checkbox" ${state.protocolCaptureEnabled ? "checked" : ""} ${saving ? "disabled" : ""} />
-        </label>
-        <div class="setting-field-head">
-          <span class="modal-hint">${tHtml("开启后在右侧账号页面触发一次「允许/拒绝」或图片上传，再点击导出（自动脱敏 Cookie 与密钥）。")}</span>
-          <button id="modal-export-proto-capture-btn" class="btn mini-test-btn" type="button" ${saving ? "disabled" : ""}>${tHtml("导出抓包")}</button>
-        </div>
-      </div>
-      ` : ""}
-      <div class="setting-field">
-        <label class="setting-row" for="modal-telemetry-enabled-checkbox">
-          <span class="setting-label">${tHtml("匿名使用统计（帮助改进常用功能与稳定性）")}</span>
-          <input id="modal-telemetry-enabled-checkbox" class="setting-checkbox" type="checkbox" ${modal.telemetryEnabled ? "checked" : ""} ${saving ? "disabled" : ""} />
-        </label>
-        <div class="modal-hint">${tHtml("仅上报功能计数、版本号与平台等匿名指标，不包含账号、Cookie、聊天记录、提示词或代理地址；取消勾选后立即停止统计。")}</div>
-      </div>
       <div class="setting-field">
         <div class="setting-field-head">
-          <span class="modal-desc">${tHtml("一键收集并上报脱敏日志")}</span>
+          <span class="modal-desc">${tHtml("本地脱敏日志")}</span>
         </div>
-        <div class="modal-hint" style="margin-bottom:6px;">${tHtml("遇到闪退、掉线或报错时可手动收集运行日志；已自动剥离 Cookie、Token、密钥、邮箱、手机号与本机用户名，决不会自动上传。")}</div>
+        <div class="modal-hint" style="margin-bottom:6px;">${tHtml("遇到闪退、掉线或报错时可手动导出运行日志；已自动剥离 Cookie、Token、密钥、邮箱、手机号与本机用户名，只保存在本地。")}</div>
         <input id="modal-diag-summary-input" class="modal-input" maxlength="300" placeholder="${tHtml("补充遇到的问题简述（选填，例如：macOS 切号闪退 / 群聊报 TLS 错误）")}" value="${escapeHtml(modal.diagSummary)}" ${saving || modal.diagBusy ? "disabled" : ""} />
         <div class="preset-chips" style="margin-top:8px;">
           <button id="modal-diag-preview-btn" class="btn mini-test-btn" type="button" ${saving || modal.diagBusy ? "disabled" : ""}>${modal.diagBusy ? tHtml("生成中...") : tHtml("预览脱敏日志")}</button>
-          <button id="modal-diag-submit-btn" class="btn primary mini-test-btn" type="button" ${saving || modal.diagBusy ? "disabled" : ""}>${tHtml("一键上报日志")}</button>
           <button id="modal-diag-export-btn" class="btn mini-test-btn" type="button" ${saving || modal.diagBusy ? "disabled" : ""}>${tHtml("导出本地日志")}</button>
         </div>
         ${modal.diagError ? `<div class="update-error-box" style="margin-top:8px;" role="alert">${escapeHtml(tBackend(modal.diagError))}</div>` : ""}
@@ -16800,6 +16784,29 @@ function bindGroupMessageRegionEvents(
 }
 
 function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
+  // 遮罩层点击关闭：点卡片外关闭，未保存修改直接丢弃（与取消同语义）。
+  document.querySelectorAll<HTMLElement>(".inline-modal").forEach((overlay) => {
+    overlay.addEventListener("click", (ev) => {
+      if (ev.target === overlay && modal.kind !== "none" && !isModalCloseBlocked(modal)) {
+        void closeCurrentModal();
+      }
+    });
+  });
+  // 手机端弹窗补 × 关闭按钮（已有 .modal-close-x 的不重复添加）。
+  if (isMobilePlatform(state.platform) && modal.kind !== "none") {
+    const card = document.querySelector<HTMLElement>(".inline-modal .modal-card");
+    if (card && !card.querySelector(".modal-close-x")) {
+      const btn = document.createElement("button");
+      btn.className = "modal-close-x modal-close-x-floating";
+      btn.type = "button";
+      btn.setAttribute("aria-label", t("关闭"));
+      btn.textContent = "×";
+      btn.addEventListener("click", () => {
+        if (!isModalCloseBlocked(modal)) void closeCurrentModal();
+      });
+      card.prepend(btn);
+    }
+  }
   const openAccountModal = async () => {
     if (modal.kind !== "none") return;
     const acct = snapshot?.cloudAccount;
@@ -17826,6 +17833,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         return;
       }
       saveDesktopSidebarLayout();
+      rerenderPreservingScroll();
       applyDesktopSidebarDom(false);
       lastSyncedDesktopLayoutKey = "";
       syncDesktopLeftPaneWidthToBackend(true);
@@ -23598,11 +23606,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     }
   });
 
-  document.querySelector<HTMLInputElement>("#modal-telemetry-enabled-checkbox")?.addEventListener("change", (ev) => {
-    if (modal.kind === "settings") {
-      modal.telemetryEnabled = (ev.currentTarget as HTMLInputElement).checked;
-    }
-  });
 
   document.querySelector<HTMLInputElement>("#modal-diag-summary-input")?.addEventListener("input", (ev) => {
     if (modal.kind === "settings") {
@@ -23632,30 +23635,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     }
   });
 
-  document.querySelector("#modal-diag-submit-btn")?.addEventListener("click", async () => {
-    if (modal.kind !== "settings" || modal.saving || modal.diagBusy) return;
-    const summaryText = modal.diagSummary.trim();
-    modal.diagBusy = true;
-    modal.diagError = null;
-    render();
-    try {
-      const res = await invoke<DiagnosticSubmitResult>("submit_diagnostic_report", {
-        summary: summaryText ? summaryText : null,
-      });
-      if (modal.kind === "settings") {
-        modal.diagResult = res;
-      }
-    } catch (err) {
-      if (modal.kind === "settings") {
-        modal.diagError = String(err);
-      }
-    } finally {
-      if (modal.kind === "settings") {
-        modal.diagBusy = false;
-        render();
-      }
-    }
-  });
 
   document.querySelector("#modal-diag-export-btn")?.addEventListener("click", async () => {
     if (modal.kind !== "settings" || modal.saving || modal.diagBusy) return;
@@ -23984,39 +23963,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
 
   bindImChannelEvents();
 
-  document.querySelector<HTMLInputElement>("#modal-proto-capture-checkbox")?.addEventListener("change", async (ev) => {
-    const enabled = (ev.currentTarget as HTMLInputElement).checked;
-    await callCommand("set_protocol_capture_enabled", { enabled });
-  });
-  document.querySelector("#modal-export-proto-capture-btn")?.addEventListener("click", async () => {
-    if (modal.kind !== "settings" || modal.saving) return;
-    trackFeature("diag.protocol_capture");
-    modal.saving = true;
-    modal.error = undefined;
-    render();
-    try {
-      const res = await invoke<{
-        filename: string;
-        savedPath: string | null;
-        appDataPath: string;
-        entryCount: number;
-        scriptHintCount: number;
-      }>("export_protocol_capture");
-      if (snapshot) {
-        snapshot.notice = t("已导出抓包（{0} 条请求/帧，{1} 条脚本线索）：{2}", res.entryCount, res.scriptHintCount, res.savedPath || res.appDataPath);
-      }
-      await setModal({ kind: "none" });
-    } catch (err) {
-      if (modal.kind === "settings") {
-        modal.error = String(err);
-      }
-    } finally {
-      if (modal.kind === "settings") {
-        modal.saving = false;
-        render();
-      }
-    }
-  });
 
   document.querySelector<HTMLInputElement>("#modal-max-warm-input")?.addEventListener("input", (ev) => {
     if (modal.kind === "settings") {
@@ -27662,32 +27608,7 @@ async function bootstrap(): Promise<void> {
       }
     }
     if (modal.kind !== "none") {
-      if (
-        ev.key === "Escape" &&
-        !(modal.kind === "add" && modal.saving) &&
-        !(modal.kind === "rename" && modal.saving) &&
-        !(modal.kind === "group" && modal.saving) &&
-        !(modal.kind === "group-knowledge" && modal.saving) &&
-        !(modal.kind === "brain" && modal.saving) &&
-        !(modal.kind === "external-agents" && modal.saving) &&
-        !(modal.kind === "custom-provider" && modal.saving) &&
-        !(modal.kind === "prompt-templates" && modal.saving) &&
-        !(modal.kind === "note-editor" && modal.saving) &&
-        !(
-          modal.kind === "settings" &&
-          (modal.saving || modal.bridgeSaving || modal.imSaving)
-        ) &&
-        !(
-          modal.kind === "sync" &&
-          (modal.lanShareBusy ||
-            modal.lanPullBusy ||
-            modal.lanScanBusy ||
-            modal.webdavAutoSaving ||
-            modal.fileExportBusy ||
-            modal.fileImportBusy)
-        ) &&
-        !(modal.kind === "update" && updateState.installing)
-      ) {
+      if (ev.key === "Escape" && !isModalCloseBlocked(modal)) {
         ev.preventDefault();
         await closeCurrentModal();
       }

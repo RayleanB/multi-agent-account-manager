@@ -717,11 +717,19 @@ pub fn format_account_proxy(proxy: &url::Url) -> String {
   }
 }
 
+/// 账号网页 WebView2 基础参数：禁用后台定时器节流/渲染进程后台化/
+/// 被遮挡窗口后台化，避免切到后台再切回来时网页状态卡死。
+#[cfg(windows)]
+pub const WINDOWS_ACCOUNT_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+  --autoplay-policy=no-user-gesture-required \
+  --disable-background-timer-throttling \
+  --disable-renderer-backgrounding \
+  --disable-backgrounding-occluded-windows";
+
 #[cfg(windows)]
 pub fn windows_proxy_browser_args(proxy: &url::Url) -> String {
   format!(
-    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
-     --autoplay-policy=no-user-gesture-required --proxy-server={}",
+    "{WINDOWS_ACCOUNT_BROWSER_ARGS} --proxy-server={}",
     format_account_proxy(proxy)
   )
 }
@@ -733,12 +741,14 @@ pub fn with_windows_account_proxy(
   app_id: &str,
 ) -> Result<tauri::webview::WebviewBuilder<tauri::Wry>, String> {
   let Some(proxy) = proxy else {
-    return Ok(builder);
+    return Ok(builder.additional_browser_args(WINDOWS_ACCOUNT_BROWSER_ARGS));
   };
   check_windows_proxy_overrides(app_id)?;
   let effective = crate::proxy_bridge::resolve_local_http_proxy(proxy)?;
   Ok(if effective.port().is_some() {
-    builder.proxy_url(effective)
+    builder
+      .proxy_url(effective)
+      .additional_browser_args(WINDOWS_ACCOUNT_BROWSER_ARGS)
   } else {
     builder.additional_browser_args(&windows_proxy_browser_args(&effective))
   })

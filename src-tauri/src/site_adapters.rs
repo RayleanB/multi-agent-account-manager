@@ -22,12 +22,8 @@ const PRO_PUBLIC_KEY_B64: &str = match option_env!("DIEHAO_PRO_PUBLIC_KEY_B64") 
 const ADAPTER_SIGN_PREFIX: &str = "DHADP1";
 
 fn server_base_url() -> Option<String> {
-  let clean = RAW_SERVER_URL.trim().trim_end_matches('/');
-  if clean.starts_with("https://") || clean.starts_with("http://") {
-    Some(clean.to_string())
-  } else {
-    None
-  }
+  // 站点规则热更新已屏蔽：不连作者服务器，只用内置规则。
+  None
 }
 
 pub fn has_server_configured() -> bool {
@@ -408,57 +404,8 @@ fn save_remote_cache_atomic(
   Ok(())
 }
 
-pub async fn sync_remote_adapters(app_data_dir: PathBuf) {
-  let Some(base_url) = server_base_url() else {
-    return;
-  };
-  let key_b64 = PRO_PUBLIC_KEY_B64.trim();
-  if key_b64.is_empty() {
-    return;
-  }
-  let Ok(client) = crate::platform::new_reqwest_client_builder()
-    .timeout(Duration::from_secs(10))
-    .build()
-  else {
-    return;
-  };
-
-  let cur_ver = load_remote_cached_adapters_with_key(&app_data_dir, key_b64)
-    .map(|(v, _)| v)
-    .unwrap_or(0);
-  let mut req = client.get(format!("{base_url}/v1/adapters/latest"));
-  if cur_ver > 0 {
-    req = req.header(reqwest::header::IF_NONE_MATCH, format!("\"v{cur_ver}\""));
-  }
-  let Ok(resp) = req.send().await else {
-    return;
-  };
-  if !resp.status().is_success() {
-    return;
-  }
-  let Ok(body) = resp.text().await else {
-    return;
-  };
-  let Ok(val) = serde_json::from_str::<Value>(&body) else {
-    return;
-  };
-  let ver = val.get("version").and_then(|v| v.as_i64()).unwrap_or(0);
-  let updated_at_ms = val.get("updatedAtMs").and_then(|v| v.as_i64()).unwrap_or(0);
-  let raw_payload = val.get("rawPayload").and_then(|v| v.as_str()).unwrap_or("");
-  let signature = val.get("signature").and_then(|v| v.as_str()).unwrap_or("");
-  if ver <= 0 || ver <= cur_ver {
-    return;
-  }
-  if verify_signed_adapters_with_key(ver, raw_payload, signature, key_b64).is_err() {
-    return;
-  }
-  let cache = RemoteSiteAdaptersCache {
-    version: ver,
-    raw_payload: raw_payload.to_string(),
-    signature: signature.to_string(),
-    updated_at_ms,
-  };
-  let _ = save_remote_cache_atomic(&app_data_dir, &cache);
+pub async fn sync_remote_adapters(_app_data_dir: PathBuf) {
+  // 站点规则热更新已屏蔽：不连作者服务器，只用内置规则。
 }
 
 fn parse_overrides_str(raw: &str) -> Result<Vec<SiteAdapterConfig>, String> {
@@ -508,11 +455,8 @@ fn merge_adapter_layers(
 
 fn load_effective_adapters_with_key(app_data_dir: &Path, key_b64: &str) -> Vec<SiteAdapterConfig> {
   let mut result = builtin_site_adapters();
-  if !key_b64.trim().is_empty() {
-    if let Some((_, remote)) = load_remote_cached_adapters_with_key(app_data_dir, key_b64) {
-      result = merge_adapter_layers(result, remote);
-    }
-  }
+  // 远程规则缓存层已屏蔽，只用内置规则 + 本地 override 文件。
+  let _ = key_b64;
   let path = override_file_path(app_data_dir);
   if let Ok(raw) = fs::read_to_string(path) {
     if let Ok(local) = parse_overrides_str(&raw) {
