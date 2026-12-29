@@ -51,6 +51,7 @@ if (typeof window !== "undefined") {
 import "./styles.css";
 import {
   attachLiquidLens,
+  detachAllLiquidLens,
   animateModalMorphClose,
   animateModalMorphOpen,
   ensureGooFilter,
@@ -15903,7 +15904,28 @@ function renderGroupRightStage(state: ManagerSnapshot): string {
   `;
 }
 
+let renderInProgress = false;
+let renderPendingAgain = false;
 function render(): void {
+  // 防同步重入：render 过程中被事件再次触发时只合并为一次补渲染，
+  // 避免主线程被 render→事件→render 循环占满导致界面卡死。
+  if (renderInProgress) {
+    renderPendingAgain = true;
+    return;
+  }
+  renderInProgress = true;
+  try {
+    renderNow();
+  } finally {
+    renderInProgress = false;
+  }
+  if (renderPendingAgain) {
+    renderPendingAgain = false;
+    render();
+  }
+}
+
+function renderNow(): void {
   const root = document.querySelector<HTMLElement>("#app");
   if (!root || !snapshot) return;
   document.documentElement.dataset.platform = snapshot.platform;
@@ -16099,7 +16121,7 @@ function render(): void {
       ? buildDesktopExtensionContext(snapshot)
       : null;
     root.innerHTML = `
-      <div class="desktop-shell wx-desktop ${snapshot.platform === "windows" ? "is-windows" : snapshot.platform === "macos" ? "is-macos" : ""}">
+      <div class="desktop-shell wx-desktop ${modal.kind !== "none" ? "has-modal" : ""} ${snapshot.platform === "windows" ? "is-windows" : snapshot.platform === "macos" ? "is-macos" : ""}">
         <div class="lg-blobs" aria-hidden="true">
           <div class="lg-blob lg-blob-1"></div>
           <div class="lg-blob lg-blob-2"></div>
@@ -16154,7 +16176,10 @@ function render(): void {
   }
 
   bindEvents(snapshot, provider);
-  if (!isMobilePlatform(snapshot.platform)) {
+  if (!isMobilePlatform(snapshot.platform) && modal.kind !== "none") {
+    // 弹窗打开期间停掉液态透镜弹簧动画与 goo 滤镜重绘，降低 CPU 占用。
+    detachAllLiquidLens();
+  } else if (!isMobilePlatform(snapshot.platform)) {
     if (!isLiquidPerfMode()) ensureGooFilter();
     attachLiquidLens(
       document.querySelector<HTMLElement>(".wx-left-rail .wx-rail-nav"),
@@ -17117,6 +17142,12 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       if (!next) return;
       trackFeature(`tab.${next}`);
       changeDesktopTab(next);
+      // 非聊天页签（通讯录/代理池/笔记本/扩展）内容在中间栏，
+      // 账号栏折叠时窄条会挡住它，点页签即自动展开。
+      if (next !== "chats" && !desktopSidebarLayout.listVisible) {
+        desktopSidebarLayout.listVisible = true;
+        saveDesktopSidebarLayout();
+      }
       desktopRailAiPage = 0;
       desktopQuickMenuOpen = false;
       const extTab = findDesktopExtensionTab(next);
@@ -27008,17 +27039,6 @@ function externalAgentsModalVisualSignature(s: ManagerSnapshot): string {
   );
 }
 
-function settingsModalVisualSignature(s: ManagerSnapshot): string {
-  return JSON.stringify({
-    settings: s.settings,
-    globalShortcutActive: s.globalShortcutActive,
-    globalShortcutError: s.globalShortcutError,
-    accounts: s.accounts.map((a) => [a.providerId, a.uuid, a.alias, a.authState]),
-    cloudLoggedIn: Boolean(s.cloudAccount?.loggedIn),
-    notice: s.notice ?? "",
-  });
-}
-
 const INPUT_FORM_MODAL_KINDS: ReadonlySet<ModalMode["kind"]> = new Set([
   "add",
   "rename",
@@ -27091,25 +27111,20 @@ function shouldDeferStateChangedWhileModalOpen(
     }
     return false;
   }
-  if (
-    modal.kind === "settings" &&
-    !modal.saving &&
-    prevSnapshot &&
-    settingsModalVisualSignature(prevSnapshot) === settingsModalVisualSignature(nextSnapshot)
-  ) {
-    return true;
-  }
+  // 表单类弹窗（设置/代理池等）打开期间，状态快照一律只接受不重绘：
+  // 签名比对不可靠（settings 内含 webdav.lastSyncAtMs/lastSyncStatus 等
+  // 每次同步都变的字段，notice/authState 也会变），一旦重绘就全量重建
+  // 弹窗 DOM，输入框闪烁、原生下拉框被销毁导致卡死。忙碌/保存中不延迟，
+  // 保证保存反馈；弹窗内的显式 render() 调用不受影响。
   if (INPUT_FORM_MODAL_KINDS.has(modal.kind)) {
-    const ae = document.activeElement;
-    const focusedInsideModal = Boolean(
-      ae &&
-        (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT") &&
-        ae.closest(".inline-modal")
-    );
-    const mobileIdleSheet = isMobilePlatform(nextSnapshot.platform) && !isModalCloseBlocked(modal);
-    if (focusedInsideModal || mobileIdleSheet) {
-      return true;
+    if (isModalCloseBlocked(modal)) return false;
+    if (
+      modal.kind === "proxy-pool" &&
+      (modal.saving || modal.subFetching || modal.relaySaving)
+    ) {
+      return false;
     }
+    return true;
   }
   return false;
 }

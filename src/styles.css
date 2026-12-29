@@ -15287,3 +15287,17 @@ body.wx-split-dragging {
 .inline-modal .modal-input { border-radius: var(--radius-sm); }
 /* 弹窗遮罩去掉大面积 backdrop blur：叠在账号网页上时光标闪烁/滚动都会触发整层模糊重绘，CPU 飙高 */
 .inline-modal { backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* 弹窗打开期间关掉玻璃面板 backdrop blur 与背景光斑，避免输入光标/下拉框
+   触发整层模糊重绘导致 CPU 狂飙、界面卡死。 */
+.wx-desktop.has-modal .wx-rail,
+.wx-desktop.has-modal .wx-middle-col,
+.wx-desktop.has-modal .wx-split-social-list-col,
+.wx-desktop.has-modal .wx-stage,
+.wx-desktop.has-modal .wx-split-social-pane,
+.wx-desktop.has-modal .glass-topbar,
+.wx-desktop.has-modal .glass-split-left-card {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.wx-desktop.has-modal .lg-blobs { display: none; }

@@ -61,6 +61,11 @@ export function ensureGooFilter(): void {
   document.body.appendChild(svg);
 }
 
+export function detachAllLiquidLens(): void {
+  for (const cleanup of activeLensCleanup.values()) cleanup();
+  activeLensCleanup.clear();
+}
+
 export function attachLiquidLens(
   container: HTMLElement | null,
   key: string,
