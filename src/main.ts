@@ -5547,6 +5547,7 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
   return `
     <section class="middle-column wx-middle-col">
       <div class="wx-search-bar" data-wx-drag="1">
+        <button class="wx-plus-btn wx-list-collapse-btn" data-toggle-desktop-pane="list" title="${tHtml("收起左侧列表")}" aria-label="${tHtml("收起左侧列表")}" aria-expanded="true" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 6 9 12 15 18"/></svg></button>
         <div class="wx-search-box">
           <span class="wx-search-icon">${ICON_SEARCH}</span>
           <input id="desktop-search-input" class="wx-search-input" type="text" placeholder="${placeholder}" value="${escapeHtml(desktopSearchQuery)}" autocomplete="off" />
@@ -16108,19 +16109,6 @@ function render(): void {
         ${renderDesktopTopCapsuleBar(snapshot)}
         <div class="wx-workspace-body">
           ${splitLeftVisible ? renderDesktopLeftRail(snapshot) : ""}
-          ${
-            splitLeftVisible
-              ? `<div class="wx-seam-toggle-slot is-left">
-                  ${
-                    fullWidthExtStage
-                      ? ""
-                      : `<button class="wx-seam-toggle-btn is-left ${desktopSidebarLayout.listVisible ? "active" : ""}" data-toggle-desktop-pane="list" title="${desktopSidebarLayout.listVisible ? tHtml("收起左侧列表") : tHtml("展开左侧列表")}" aria-label="${desktopSidebarLayout.listVisible ? tHtml("收起左侧列表") : tHtml("展开左侧列表")}" aria-expanded="${desktopSidebarLayout.listVisible ? "true" : "false"}" type="button">
-                           <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
-                         </button>`
-                  }
-                </div>`
-              : ""
-          }
           ${!fullWidthExtStage && splitLeftVisible ? renderDesktopMiddleColumn(snapshot, provider) : ""}
           ${splitLeftVisible ? renderDesktopStageArea(snapshot, provider, isGroupsView) : ""}
           ${
