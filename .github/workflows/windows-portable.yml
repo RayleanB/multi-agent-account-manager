@@ -1,11 +1,9 @@
 # Windows portable (true portable: all app data lives in ./data
 # next to the executable) build for multi-agent-account-manager.
 #
-# Place this file at .github/workflows/windows-portable.yml in your
-# fork, together with src-tauri/tauri.portable.conf.json. No other
-# source changes are needed in the repo: the step below disables
-# in-app updates for the portable build at CI time, so the fork
-# stays clean and upstream merges never conflict in updater.rs.
+# In-app updates point at this fork's own Releases and self-update
+# from the portable ZIP (see src-tauri/src/updater.rs); no CI-time
+# updater patch is needed anymore.
 #
 # Run it manually from the Actions tab, or push a tag like
 # portable-v0.9.4 to also publish the ZIP to your fork's Releases.
@@ -47,63 +45,6 @@ jobs:
             Write-Error "src-tauri/tauri.portable.conf.json not found. Upload it together with this workflow."
             exit 1
           }
-
-      # A portable build must never download and run the upstream
-      # installer. Insert a guard into updater.rs in the CI checkout
-      # only (the repo itself is not modified). Fails loudly if the
-      # anchor lines disappear in a future upstream version.
-      - name: Disable in-app updates for portable build
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $path = "src-tauri/src/updater.rs"
-          $src = [System.IO.File]::ReadAllText((Resolve-Path $path))
-          if ($src.Contains("app_directories_override")) {
-            Write-Host "updater.rs already contains the portable guard, skipping."
-            exit 0
-          }
-          $nl = "`n"
-          if ($src.Contains("`r`n")) { $nl = "`r`n" }
-
-          $anchor1 = "  let platform_key = crate::platform::current_platform_name();" + $nl
-          $guard1 = $anchor1 + @'
-            // Portable builds set appDirectoriesOverride (see
-            // tauri.portable.conf.json). Never offer the upstream
-            // installer there; update by replacing the program files
-            // while keeping the data folder.
-            if app.config().app.app_directories_override.is_some() {
-              return Ok(UpdateCheckResult {
-                current_version: current_version.clone(),
-                latest_version: current_version,
-                has_update: false,
-                release_notes: "Portable build: in-app updates are disabled. Download the new portable ZIP and replace the program files, keeping the data folder.".to_string(),
-                pub_date: None,
-                download_url: None,
-                sha256: None,
-                filename: None,
-                size: None,
-                release_page_url: String::new(),
-              });
-            }
-          '@ + $nl
-
-          $anchor2 = ") -> Result<InstallUpdateOutcome, String> {" + $nl + "  let validated_url"
-          $guard2 = ") -> Result<InstallUpdateOutcome, String> {" + $nl + @'
-            if app.config().app.app_directories_override.is_some() {
-              return Err("Portable build: in-app updates are disabled. Download the new portable ZIP and replace the program files, keeping the data folder.".to_string());
-            }
-          '@ + $nl + "  let validated_url"
-
-          foreach ($anchor in @($anchor1, $anchor2)) {
-            $count = ([regex]::Matches($src, [regex]::Escape($anchor))).Count
-            if ($count -ne 1) {
-              Write-Error "Expected exactly one anchor in updater.rs, found $count. Upstream updater.rs changed; update this workflow step."
-              exit 1
-            }
-          }
-          $src = $src.Replace($anchor1, $guard1).Replace($anchor2, $guard2)
-          [System.IO.File]::WriteAllText((Resolve-Path $path), $src, [System.Text.UTF8Encoding]::new($false))
-          Write-Host "Portable updater guard inserted."
 
       # Account WebView2 profile directories are built from the
       # app_data_dir handed to SessionManager. With the portable
