@@ -38,6 +38,52 @@ jobs:
         with:
           persist-credentials: false
 
+      # Version numbers live in three places and must agree, or the
+      # in-app updater (comparing APP_VERSION against the Release
+      # tag) will offer the same update forever / never:
+      #   package.json version == APP_VERSION in updater.rs
+      #     == portable-v<version> tag (on tag pushes)
+      # Cargo.toml / tauri.conf.json stay on the semver base (first
+      # three segments) because they cannot carry a 4-segment version.
+      - name: Assert version consistency
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pkgVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $updater = Get-Content src-tauri/src/updater.rs -Raw
+          if ($updater -notmatch 'APP_VERSION:\s*&str\s*=\s*"([^"]+)"') {
+            Write-Error "APP_VERSION not found in src-tauri/src/updater.rs"
+            exit 1
+          }
+          $appVersion = $Matches[1]
+          if ($appVersion -ne $pkgVersion) {
+            Write-Error "Version mismatch: package.json=$pkgVersion APP_VERSION=$appVersion"
+            exit 1
+          }
+          if ($env:GITHUB_REF -like "refs/tags/*") {
+            $tagVersion = $env:GITHUB_REF_NAME -replace '^portable-v', '' -replace '^v', ''
+            if ($tagVersion -ne $pkgVersion) {
+              Write-Error "Version mismatch: tag=$env:GITHUB_REF_NAME package.json=$pkgVersion"
+              exit 1
+            }
+          }
+          $baseVersion = ($pkgVersion -split '\.')[0..2] -join '.'
+          $tauriVersion = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ($tauriVersion -ne $baseVersion) {
+            Write-Error "Version mismatch: tauri.conf.json=$tauriVersion expected base $baseVersion"
+            exit 1
+          }
+          $cargo = Get-Content src-tauri/Cargo.toml -Raw
+          if ($cargo -notmatch '(?m)^version\s*=\s*"([^"]+)"') {
+            Write-Error "version not found in src-tauri/Cargo.toml"
+            exit 1
+          }
+          if ($Matches[1] -ne $baseVersion) {
+            Write-Error "Version mismatch: Cargo.toml=$($Matches[1]) expected base $baseVersion"
+            exit 1
+          }
+          Write-Host "Version consistency OK: $pkgVersion (base $baseVersion)"
+
       - name: Check portable config is present
         shell: pwsh
         run: |
