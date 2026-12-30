@@ -167,8 +167,6 @@
     "allow-delete-mcp-server",
     "allow-test-mcp-server",
     "allow-pick-local-attachment-files",
-    "allow-stop-group-relay",
-    "allow-show-quota-popover",
-    "allow-hide-quota-popover"
+    "allow-stop-group-relay"
   ]
 }

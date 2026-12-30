@@ -46,7 +46,7 @@ use sync_bundle::{
   ExportSyncBundleResponse, LanSyncShareInfo, WebDavPushResult, WebDavTestResult,
 };
 #[cfg(desktop)]
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, State};
 use updater::{InstallUpdateOutcome, InstallUpdateRequest, UpdateCheckResult};
@@ -1257,142 +1257,6 @@ async fn set_web_page_background(
   Ok(())
 }
 
-
-// 折叠账号栏悬停额度详情的独立置顶小窗：manager DOM 伸到原生账号网页上方
-// 会被原生层盖住，网页让位又会 reflow；独立小窗浮在网页上方，两者都不动。
-// 代次计数防竞态：快速滑过多个账号/移开时，迟到的显示请求直接作废。
-#[cfg(desktop)]
-static QUOTA_POPOVER_GEN: AtomicU64 = AtomicU64::new(0);
-
-#[cfg(desktop)]
-fn quota_popover_apply(
-  app: &AppHandle,
-  gen: u64,
-  html: &str,
-  dark: bool,
-  x: f64,
-  y: f64,
-  width: f64,
-  height: f64,
-) {
-  if QUOTA_POPOVER_GEN.load(Ordering::SeqCst) != gen {
-    return;
-  }
-  let Some(win) = app.get_webview_window("quota-popover") else {
-    return;
-  };
-  // html 由 manager 前端拼装、字段均已转义；JSON 编码后作为 JS 字符串传入。
-  let html_json = serde_json::to_string(html).unwrap_or_else(|_| "\"\"".to_string());
-  let _ = win.eval(&format!(
-    "window.__setQuotaPopover && window.__setQuotaPopover({html_json}, {dark})"
-  ));
-  // 小窗四周留 12px 透明边距给卡片阴影，定位时相应外扩。
-  let _ = win.set_size(tauri::LogicalSize::new(width + 24.0, height + 24.0));
-  let _ = win.set_position(tauri::LogicalPosition::new(x - 12.0, y - 12.0));
-  let _ = win.show();
-}
-
-#[tauri::command]
-fn show_quota_popover(
-  app: AppHandle,
-  webview: tauri::Webview,
-  html: String,
-  dark: bool,
-  x: f64,
-  y: f64,
-  width: f64,
-  height: f64,
-  viewport_width: f64,
-  viewport_height: f64,
-) -> Result<(), String> {
-  if webview.label() != "manager" {
-    return Err("仅账号管理页可以显示额度详情".to_string());
-  }
-  #[cfg(desktop)]
-  {
-    let gen = QUOTA_POPOVER_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    // 前端坐标是 manager 视口 CSS px；换算到屏幕逻辑坐标需乘 UI 缩放
-    // （主窗逻辑尺寸 / 视口 CSS 尺寸）再加主窗内容区原点。
-    let main_win = app.get_window("main").ok_or("主窗口不存在")?;
-    let scale = main_win.scale_factor().unwrap_or(1.0).max(0.1);
-    let inner_pos = main_win.inner_position().map_err(|e| e.to_string())?;
-    let inner_size = main_win.inner_size().map_err(|e| e.to_string())?;
-    let zoom_x = if viewport_width > 0.0 {
-      ((inner_size.width as f64 / scale) / viewport_width).clamp(0.5, 3.0)
-    } else {
-      1.0
-    };
-    let zoom_y = if viewport_height > 0.0 {
-      ((inner_size.height as f64 / scale) / viewport_height).clamp(0.5, 3.0)
-    } else {
-      1.0
-    };
-    let sx = inner_pos.x as f64 / scale + x * zoom_x;
-    let sy = inner_pos.y as f64 / scale + y * zoom_y;
-    let sw = width * zoom_x;
-    let sh = height * zoom_y;
-
-    if app.get_webview_window("quota-popover").is_some() {
-      quota_popover_apply(&app, gen, &html, dark, sx, sy, sw, sh);
-      return Ok(());
-    }
-    // 首次创建：静态页加载需要一点时间，先隐藏建窗，延迟补一次内容+显示；
-    // 期间鼠标移开（代次变化）则不显示。后续悬停复用同一窗口即时显示。
-    tauri::WebviewWindowBuilder::new(
-      &app,
-      "quota-popover",
-      tauri::WebviewUrl::App("quota-popover.html".into()),
-    )
-    .title("")
-    .inner_size(sw + 24.0, sh + 24.0)
-    .position(sx - 12.0, sy - 12.0)
-    .decorations(false)
-    .transparent(true)
-    .always_on_top(true)
-    .resizable(false)
-    .skip_taskbar(true)
-    .focused(false)
-    .visible(false)
-    .disable_drag_drop_handler()
-    .on_navigation(|url| {
-      url.as_str() == "about:blank"
-        || url.scheme() == "tauri"
-        || url.domain() == Some("tauri.localhost")
-        || (cfg!(dev) && url.host_str() == Some("localhost"))
-    })
-    .build()
-    .map_err(|e| format!("创建额度详情小窗失败: {e}"))?;
-    let app_bg = app.clone();
-    tauri::async_runtime::spawn(async move {
-      tokio::time::sleep(std::time::Duration::from_millis(450)).await;
-      quota_popover_apply(&app_bg, gen, &html, dark, sx, sy, sw, sh);
-    });
-  }
-  #[cfg(not(desktop))]
-  {
-    let _ = (app, html, dark, x, y, width, height, viewport_width, viewport_height);
-  }
-  Ok(())
-}
-
-#[tauri::command]
-fn hide_quota_popover(app: AppHandle, webview: tauri::Webview) -> Result<(), String> {
-  if webview.label() != "manager" {
-    return Err("仅账号管理页可以隐藏额度详情".to_string());
-  }
-  #[cfg(desktop)]
-  {
-    QUOTA_POPOVER_GEN.fetch_add(1, Ordering::SeqCst);
-    if let Some(win) = app.get_webview_window("quota-popover") {
-      let _ = win.hide();
-    }
-  }
-  #[cfg(not(desktop))]
-  {
-    let _ = app;
-  }
-  Ok(())
-}
 
 #[tauri::command]
 async fn set_modal_active(
@@ -4075,8 +3939,6 @@ pub fn run() {
       set_modal_active,
       focus_manager_webview,
       set_web_page_background,
-      show_quota_popover,
-      hide_quota_popover,
       set_ui_zoom,
       set_desktop_drawer_open,
       set_desktop_left_pane_width,

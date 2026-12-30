@@ -4164,21 +4164,17 @@ let activeQuotaHoverKey = "";
 let activeQuotaHoverHtml = "";
 let suppressQuotaScrollHideUntil = 0;
 
-// 折叠账号栏时详情卡走独立置顶小窗（浮在原生网页上方，网页不让位不白屏）；
-// 账号栏展开时详情在栏内，用 manager DOM 即可。
-let quotaPopoverNativeShown = false;
-
+// 账号栏折叠时只显示额度环+百分比，不弹详情卡（让位/置顶小窗方案均已放弃）；
+// 展开时详情卡在栏内正常显示。
 function hideQuotaHoverPopover(): void {
   activeQuotaHoverKey = "";
   activeQuotaHoverHtml = "";
-  if (quotaPopoverNativeShown) {
-    quotaPopoverNativeShown = false;
-    void invoke<void>("hide_quota_popover").catch(() => {});
-  }
   const el = document.querySelector<HTMLElement>("#wx-quota-hover-popover");
   if (el) {
     el.style.display = "none";
   }
+  const top = document.querySelector<HTMLElement>("#wx-quota-topbar-detail");
+  if (top) top.innerHTML = "";
 }
 
 function showQuotaHoverPopover(stripEl: HTMLElement, fromRerender = false): void {
@@ -4186,6 +4182,9 @@ function showQuotaHoverPopover(stripEl: HTMLElement, fromRerender = false): void
     hideQuotaHoverPopover();
     return;
   }
+  // 折叠窄条：详情显示在顶栏右侧空白区，网页不让位不隐藏。
+  const hoverMiddleCol = stripEl.closest<HTMLElement>(".wx-middle-col");
+  const collapsedHover = stripEl.classList.contains("wx-mini-acc") || Boolean(hoverMiddleCol && hoverMiddleCol.getBoundingClientRect().width < 240);
   const providerId = stripEl.dataset.quotaHoverProvider;
   const uuid = stripEl.dataset.quotaHoverUuid;
   if (!providerId || !uuid) {
@@ -4234,6 +4233,24 @@ function showQuotaHoverPopover(stripEl: HTMLElement, fromRerender = false): void
       }`
     : `<div class="wx-quota-popover-fallback">${escapeHtml(tBackend(acc.quotaText || ""))}</div>`;
 
+  if (collapsedHover) {
+    const top = document.querySelector<HTMLElement>("#wx-quota-topbar-detail");
+    if (!top) { hideQuotaHoverPopover(); return; }
+    const d = acc.quotaDetail;
+    const plan = d ? `${tBackend(d.planLabel)} ${typeof d.planUsedPercent === "number" ? `${d.planUsedPercent}%` : tBackend(splitQuotaValue(d.planValue).main)}` : tBackend(acc.quotaText || "");
+    const reset = d ? (formatShortResetText(d.planSubtext ?? null) ?? "") : "";
+    const extra = d ? (formatShortExtraText(d, quotaState.extraDepleted) ?? "") : "";
+    const expiry = d?.extraSubtext ? tBackend(d.extraSubtext) : "";
+    const seg = (cls: string, txt: string) => txt ? `<span class="wx-qtd-seg ${cls}">${escapeHtml(txt)}</span>` : "";
+    top.innerHTML = seg("wx-qtd-name", localizeAccountAlias(acc.alias))
+      + seg("wx-qtd-sub", prov ? localizeProviderShortName(prov) : acc.providerId)
+      + `<span class="wx-qtd-badge ${badgeTone}"><i></i>${escapeHtml(badgeText)}</span>`
+      + seg("wx-qtd-plan", plan) + seg("wx-qtd-opt", reset) + seg("wx-qtd-opt", extra) + seg("wx-qtd-opt wx-qtd-expiry", expiry);
+    activeQuotaHoverKey = key;
+    const popEl = document.querySelector<HTMLElement>("#wx-quota-hover-popover");
+    if (popEl) popEl.style.display = "none";
+    return;
+  }
   const nextHtml = `
     <div class="wx-quota-popover-head">
       <div class="wx-quota-popover-title-wrap">
@@ -4248,17 +4265,12 @@ function showQuotaHoverPopover(stripEl: HTMLElement, fromRerender = false): void
   const rowRect = (stripEl.closest<HTMLElement>(".wx-chat-row, .wx-contact-row") || stripEl).getBoundingClientRect();
   const middleCol = stripEl.closest<HTMLElement>(".wx-middle-col");
   const colRect = middleCol?.getBoundingClientRect() ?? rowRect;
-  const insideList = colRect.width >= 240;
-  const width = insideList
-    ? Math.round(colRect.width - 16)
-    : Math.min(280, Math.max(220, window.innerWidth - 16));
-  let left = insideList ? Math.round(colRect.left + 8) : Math.round(colRect.right + 8);
+  const width = Math.round(colRect.width - 16);
+  let left = Math.round(colRect.left + 8);
   if (left + width > window.innerWidth - 8) {
     left = Math.max(8, Math.round(colRect.left - width - 8));
   }
-  const wasVisible =
-    (pop.style.display === "block" && pop.style.visibility !== "hidden") ||
-    quotaPopoverNativeShown;
+  const wasVisible = pop.style.display === "block" && pop.style.visibility !== "hidden";
 
   if (wasVisible && activeQuotaHoverKey === key && activeQuotaHoverHtml === nextHtml && !fromRerender) {
     return;
@@ -4272,7 +4284,7 @@ function showQuotaHoverPopover(stripEl: HTMLElement, fromRerender = false): void
 
   pop.style.left = `${left}px`;
   pop.style.width = `${width}px`;
-  // 先隐藏渲染量高度（折叠时量完交给独立小窗，DOM 本身不显示）。
+  // 先隐藏渲染量高度再定位显示。
   pop.style.visibility = "hidden";
   pop.style.display = "block";
 
@@ -4283,29 +4295,7 @@ function showQuotaHoverPopover(stripEl: HTMLElement, fromRerender = false): void
       : Math.max(8, Math.round(rowRect.top - popHeight - 6));
   pop.style.top = `${top}px`;
 
-  if (insideList) {
-    if (quotaPopoverNativeShown) {
-      quotaPopoverNativeShown = false;
-      void invoke<void>("hide_quota_popover").catch(() => {});
-    }
-    pop.style.visibility = "visible";
-    return;
-  }
-  pop.style.display = "none";
-  quotaPopoverNativeShown = true;
-  void invoke<void>("show_quota_popover", {
-    html: nextHtml,
-    dark: document.documentElement.dataset.theme === "dark",
-    x: left,
-    y: top,
-    width,
-    height: popHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-  }).catch((err) => {
-    console.warn("[quota-popover] show failed", err);
-    quotaPopoverNativeShown = false;
-  });
+  pop.style.visibility = "visible";
 }
 
 function renderGroupAvatarGrid(
@@ -6178,6 +6168,7 @@ function renderDesktopStageArea(
             }
             ${routeLabel ? `<span class="wx-stage-route-pill">${escapeHtml(routeLabel)}</span>` : ""}
           </div>
+          <div id="wx-quota-topbar-detail" class="wx-quota-topbar-detail" aria-live="polite"></div>
           <div class="wx-stage-actions">
             ${
               presence.state === "offline"
