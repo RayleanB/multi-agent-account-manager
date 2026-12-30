@@ -40,7 +40,7 @@ export function isLiquidReducedMotion(): boolean {
 }
 
 export function isLiquidPerfMode(): boolean {
-  return document.documentElement.dataset.perfMode === "true";
+  return document.documentElement.dataset.perfMode === "true" || document.documentElement.dataset.platform === "windows";
 }
 
 export function ensureGooFilter(): void {

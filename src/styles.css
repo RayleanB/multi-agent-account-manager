@@ -15359,3 +15359,56 @@ body.wx-split-dragging {
 .wx-desktop > .inline-modal .brain-modal-card,
 .wx-desktop > .inline-modal .settings-modal-card,
 .mobile-shell .inline-modal .brain-modal-card { overflow: hidden; }
+
+/* Windows 根治：彻底禁用一切 backdrop-filter 与液态透镜（移植上游
+   Windows 处理并加强为全局 !important）。0.9.5.5 的 has-modal 规则
+   已能压过 modal-card blur(10px)，但 toast/seam 等层仍带 blur，
+   且半透明玻璃层在 WebView2 合成路径上仍可能逐帧重绘。宁可牺牲
+   玻璃质感：Windows 全外壳/浮层改近不透明实色。 */
+:root[data-platform="windows"] *,
+:root[data-platform="windows"] *::before,
+:root[data-platform="windows"] *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+:root[data-platform="windows"] .lg-blobs,
+:root[data-platform="windows"] .lg-lens-layer { display: none !important; }
+:root[data-platform="windows"] [data-lg-goo="true"] > .lg-lens-layer { filter: none !important; }
+:root[data-platform="windows"] .wx-desktop .wx-rail,
+:root[data-platform="windows"] .wx-desktop .wx-middle-col,
+:root[data-platform="windows"] .wx-desktop .wx-split-social-list-col,
+:root[data-platform="windows"] .wx-desktop .wx-split-social-pane,
+:root[data-platform="windows"] .wx-desktop .wx-rail.wx-split-right-rail.lg-dock-rail,
+:root[data-platform="windows"] .wx-desktop .wx-stage,
+:root[data-platform="windows"] .wx-desktop .glass-topbar,
+:root[data-platform="windows"] .wx-desktop .glass-split-left-card {
+  background: rgba(255, 255, 255, 0.94) !important;
+}
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop .wx-rail,
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop .wx-middle-col,
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop .wx-split-social-list-col,
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop .wx-split-social-pane,
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop .wx-rail.wx-split-right-rail.lg-dock-rail,
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop .wx-stage,
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop .glass-topbar,
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop .glass-split-left-card {
+  background: rgba(19, 25, 40, 0.94) !important;
+}
+:root[data-platform="windows"] .wx-desktop > .inline-modal .modal-card,
+:root[data-platform="windows"] .wx-desktop .wx-plus-menu,
+:root[data-platform="windows"] .wx-desktop > .wx-top-toast,
+:root[data-platform="windows"] .wx-seam-toggle-btn {
+  background: #ffffff !important;
+}
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop > .inline-modal .modal-card,
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop .wx-plus-menu,
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop > .wx-top-toast,
+:root[data-platform="windows"][data-theme="dark"] .wx-seam-toggle-btn {
+  background: #1b2233 !important;
+}
+/* 非 blur 兜底：弹窗内 focus 不用 box-shadow 光晕（逐帧合成），只留边框色 */
+:root[data-platform="windows"] .inline-modal .modal-input:focus,
+:root[data-platform="windows"] .inline-modal select:focus,
+:root[data-platform="windows"] .inline-modal textarea:focus {
+  box-shadow: none !important;
+}

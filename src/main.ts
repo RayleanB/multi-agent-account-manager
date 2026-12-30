@@ -9165,7 +9165,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         <div class="notify-sound-row">
           <span class="notify-sound-label">${tHtml("毛玻璃模糊强度")}</span>
           <div class="notify-sound-controls">
-            <input id="appearance-blur-slider" class="notify-volume-slider" type="range" min="0" max="60" step="2" value="${appearanceConfig.glassBlurPx}" />
+            <input id="appearance-blur-slider" class="notify-volume-slider" type="range" min="0" max="60" step="2" value="${appearanceConfig.glassBlurPx}" ${state.platform === "windows" || appearanceConfig.performanceMode ? "disabled" : ""} />
             <span id="appearance-blur-val" class="notify-volume-pct">${appearanceConfig.glassBlurPx}px</span>
           </div>
         </div>
