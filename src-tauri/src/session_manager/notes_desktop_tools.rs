@@ -2817,7 +2817,7 @@ impl SessionManager {
       };
       if shortcut == old_shortcut {
         (old_active, None)
-      } else match Self::apply_global_shortcut_on(app, &shortcut).await {
+      } else { match Self::apply_global_shortcut_on(app, &shortcut).await {
         Ok(active) => (active, None),
         Err(err) => {
           if old_active && !old_shortcut.trim().is_empty() {
@@ -2825,7 +2825,7 @@ impl SessionManager {
           }
           return Err(err);
         }
-      }
+      } }
     };
 
     #[cfg(not(desktop))]
