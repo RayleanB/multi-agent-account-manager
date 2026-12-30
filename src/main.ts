@@ -2372,8 +2372,18 @@ const ACCENT_PRESETS: Array<{ label: string; color: string }> = [
   { label: "极简灰", color: "#64748b" },
 ];
 
+export const WEB_BG_PRESETS: Array<{ label: string; color: string }> = [
+  { label: "关闭", color: "off" },
+  { label: "护眼绿", color: "#c7edcc" },
+  { label: "暖米", color: "#f5ecd7" },
+  { label: "浅灰", color: "#eef0f2" },
+  { label: "雾蓝", color: "#dde8f2" },
+  { label: "雾灰", color: "#d8d8d8" },
+];
+
 const DEFAULT_APPEARANCE: AppearanceConfig = {
   accent: "#2563eb",
+  webBg: "off",
   density: "comfortable",
   glassBlurPx: 28,
   reduceMotion: false,
@@ -2393,8 +2403,14 @@ function loadAppearanceConfig(): AppearanceConfig {
     const glassBlurPx = Number.isFinite(Number(parsed.glassBlurPx))
       ? Math.max(0, Math.min(60, Math.round(Number(parsed.glassBlurPx))))
       : DEFAULT_APPEARANCE.glassBlurPx;
+    const webBg =
+      typeof parsed.webBg === "string" &&
+      WEB_BG_PRESETS.some((p) => p.color === parsed.webBg)
+        ? parsed.webBg
+        : DEFAULT_APPEARANCE.webBg;
     return {
       accent,
+      webBg,
       density,
       glassBlurPx,
       reduceMotion: Boolean(parsed.reduceMotion),
@@ -2471,8 +2487,21 @@ function updateAppearanceConfig(patch: Partial<AppearanceConfig>, rerender = tru
     // ignore storage errors
   }
   applyAppearance();
+  if (patch.webBg !== undefined) {
+    void invoke("set_web_page_background", {
+      color: appearanceConfig.webBg === "off" ? null : appearanceConfig.webBg,
+    }).catch(() => {});
+  }
   if (rerender && snapshot) {
     rerenderPreservingScroll();
+  }
+}
+
+export function applySavedWebPageBackground(): void {
+  if (appearanceConfig.webBg !== "off") {
+    void invoke("set_web_page_background", { color: appearanceConfig.webBg }).catch(
+      () => {}
+    );
   }
 }
 
@@ -4282,7 +4311,8 @@ function renderGroupAvatarGrid(
 }
 
 function renderAppLogoSvg(className: string): string {
-  return `<svg class="${className}" viewBox="0 0 512 512" aria-label="${tHtml("叠号")}" role="img"><rect x="20" y="20" width="472" height="472" rx="112" fill="#1556E8"/><rect x="127" y="130" width="302" height="210" rx="36" fill="#65DED0"/><rect x="83" y="172" width="302" height="210" rx="36" fill="#F7FAFF"/><circle cx="234" cy="247" r="33" fill="#1556E8"/><path d="M 167 333 C 167 308 190 290 220 290 H 248 C 278 290 301 308 301 333 Q 301 342 292 342 H 176 Q 167 342 167 333 Z" fill="#1556E8"/></svg>`;
+  // 新 logo：三张错位叠放的圆角卡片 = 多账号叠放；Google 式几何四色、扁平无渐变。
+  return `<svg class="${className}" viewBox="0 0 512 512" aria-label="${tHtml("叠号")}" role="img"><rect x="150" y="66" width="296" height="296" rx="64" fill="#fbbc04"/><rect x="106" y="110" width="296" height="296" rx="64" fill="#ea4335"/><rect x="62" y="154" width="296" height="296" rx="64" fill="#4285f4"/><circle cx="210" cy="262" r="42" fill="#ffffff"/><path d="M128 388c10-46 42-68 82-68s72 22 82 68c1.6 7.4-4 14-11.6 14H139.6C132 402 126.4 395.4 128 388z" fill="#ffffff"/><circle cx="398" cy="398" r="52" fill="#34a853"/><path d="M398 368v60M368 398h60" stroke="#ffffff" stroke-width="22" stroke-linecap="round"/></svg>`;
 }
 
 function normalizeCloudProviderUi(provider?: CloudSyncProvider | null): "self_hosted" | "webdav" {
@@ -4495,6 +4525,7 @@ function renderDesktopLeftRail(state: ManagerSnapshot): string {
         ${navItemsHtml}
       </nav>
       ${pagerHtml}
+      ${desktopSidebarLayout.railVisible ? `<div class="wx-rail-footer wx-left-rail-footer">${renderRailToggleButton("wx-rail-util-btn")}</div>` : ""}
     </aside>
   `;
 }
@@ -4637,9 +4668,8 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
   return `
     <header class="glass-topbar" data-wx-drag="1">
       <div class="glass-topbar-left" data-wx-drag="1">
-        <button class="glass-icon-pill ${desktopSidebarLayout.railVisible ? "active" : ""}" data-toggle-desktop-pane="rail" title="${desktopSidebarLayout.railVisible ? tHtml("隐藏平台栏") : tHtml("显示平台栏")}" aria-label="${tHtml("显示/隐藏平台栏")}" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg></button>
-        ${renderAppLogoSvg("glass-topbar-brand-img")}
-        <span class="glass-topbar-title">${tHtml("叠号")}</span>
+        <span class="glass-topbar-brand">${renderAppLogoSvg("glass-topbar-brand-img")}<span class="glass-topbar-title">${tHtml("叠号")}</span></span>
+        <span class="topbar-divider" aria-hidden="true"></span>
         <div class="lg-topbar-nav-chips">
           <button class="lg-topbar-chip ${desktopTab === "chats" ? "active" : ""}" data-desktop-tab="chats" type="button">${tHtml("聊天")}${unreadTotal > 0 ? `<span class="wx-chip-unread">${unreadTotal > 99 ? "99+" : unreadTotal}</span>` : ""}</button>
           <button class="lg-topbar-chip ${desktopTab === "contacts" ? "active" : ""}" data-desktop-tab="contacts" type="button">${tHtml("通讯录")}</button>
@@ -4648,7 +4678,10 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
           ${extTabsHtml}
           ${splitModeControlHtml}
         </div>
-        ${remoteCount > 0 ? `<span class="wx-stage-route-pill">💻 ${remoteCount}</span>` : ""}
+      </div>
+      <div class="glass-topbar-center">
+        <button id="sync-btn" class="topbar-status-pill ${syncInd?.dotClass === "online" ? "online" : ""}" title="${escapeHtml(syncInd ? syncInd.tooltip : t("多端加密同步"))}" type="button"><span class="topbar-status-dot ${syncInd?.dotClass ?? "idle"}"></span><span>${escapeHtml(syncInd ? syncInd.badgeText : t("同步"))}</span></button>
+        ${remoteCount > 0 ? `<span class="wx-stage-route-pill" title="${tHtml("远程电脑")}">💻 ${remoteCount}</span>` : ""}
       </div>
       <div class="glass-topbar-right">
         <button id="glass-cmd-palette-btn" class="glass-cmd-pill" title="${tHtml("打开快速命令与搜索")}" type="button">
@@ -4671,7 +4704,7 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
           }
           return `<button id="open-account-btn" class="glass-account-pill is-logged-in" title="${tHtml("管理叠号账号：{0}", acctName)}" type="button"><span class="glass-account-avatar">${escapeHtml(initial)}</span><span class="glass-account-name">${escapeHtml(acctName)}</span>${isPro ? `<span class="account-pro-badge">PRO</span>` : ""}</button>`;
         })()}
-        <button id="sync-btn" class="glass-icon-pill ${syncInd?.dotClass === "online" ? "active" : ""}" title="${escapeHtml(syncInd ? syncInd.tooltip : t("多端加密同步"))}" type="button">${ICON_SYNC}</button>
+        <span class="topbar-divider" aria-hidden="true"></span>
         ${updateState.result?.hasUpdate ? `<button id="check-update-btn" class="lg-topbar-chip active" title="${tHtml("发现新版本")}" type="button">${tHtml("更新")}</button>` : ""}
         <button id="rail-brain-btn" class="glass-icon-pill ${modal.kind === "brain" ? "active" : ""}" title="${tHtml("内置大脑 · 接入第三方模型与控制电脑")}" type="button">${ICON_BRAIN}${state.settings.computerUse?.enabled ? `<span class="brain-rail-dot" aria-hidden="true"></span>` : ""}</button>
         <button id="settings-btn" class="glass-icon-pill ${state.globalShortcutError || updateState.result?.hasUpdate ? "has-warn" : ""}" title="${state.globalShortcutError ? escapeHtml(state.globalShortcutError) : t("设置与外观")}" type="button">${ICON_SETTINGS}${state.globalShortcutError || updateState.result?.hasUpdate ? `<span class="warn-dot" aria-hidden="true"></span>` : ""}</button>
@@ -5002,6 +5035,15 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
               </span>
             </div>
             ${renderSidebarQuotaStrip(acc, sidebarQuota)}
+            <div class="wx-chat-meta">${escapeHtml(
+              [
+                acc.proxyPoolId ? t("代理池") : acc.proxyUrl ? t("独立代理") : t("直连"),
+                acc.proxyViaRelay ? t("经前置") : "",
+                acc.timezone ? acc.timezone : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            )}</div>
           </div>
         </div>
       `,
@@ -5125,7 +5167,27 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
     `;
   }
 
-  return `<div class="wx-chat-list">${entries.map((e) => e.html).join("")}${hitsHtml}</div>`;
+  const overviewHtml = (() => {
+    if (q || effectiveFilter === "group" || effectiveFilter === "external") return "";
+    const accs = state.accounts.filter((a) => {
+      const pr = providerMap.get(a.providerId);
+      return pr?.enabled && (effectiveFilter === "all" || a.providerId === effectiveFilter);
+    });
+    if (accs.length === 0) return "";
+    let online = 0;
+    let alert = 0;
+    const pcts: number[] = [];
+    for (const a of accs) {
+      const presence = resolveAccountPresence(state, a);
+      if (presence.state === "online" || presence.state === "low") online += 1;
+      if (presence.state === "offline" || presence.state === "limited") alert += 1;
+      const qs = buildSidebarQuotaSummary(a, presence, resolveQuotaState(a));
+      if (qs && qs.barPct !== null && qs.tone !== "limited") pcts.push(qs.barPct);
+    }
+    const avg = pcts.length ? Math.round(pcts.reduce((x, y) => x + y, 0) / pcts.length) : null;
+    return `<div class="wx-acc-overview"><span><strong>${accs.length}</strong> ${tHtml("账号")}</span><span class="wx-acc-ov-dot online"></span><span>${online} ${tHtml("在线")}</span>${alert > 0 ? `<span class="wx-acc-ov-alert">${alert} ${tHtml("需处理")}</span>` : ""}${avg !== null ? `<span class="wx-acc-ov-avg">${tHtml("平均已用")} ${avg}%</span>` : ""}</div>`;
+  })();
+  return `${overviewHtml}<div class="wx-chat-list">${entries.map((e) => e.html).join("")}${hitsHtml}</div>`;
 }
 
 function renderDesktopContactsTab(
@@ -5536,6 +5598,15 @@ function renderDesktopNotesTab(state: ManagerSnapshot, query: string): string {
   `;
 }
 
+// 平台栏折叠/展开：展开时在平台栏底部，隐藏时在账号栏底部
+// （账号栏折叠窄条时在窄条底部）。图标用侧栏面板形，与账号栏自身的
+// chevron 折叠钮区分；箭头/title 随平台栏显隐变化。
+function renderRailToggleButton(extraClass: string): string {
+  const visible = desktopSidebarLayout.railVisible;
+  const label = visible ? "隐藏平台栏" : "显示平台栏";
+  return `<button class="${extraClass} wx-rail-toggle-btn ${visible ? "active" : ""}" data-toggle-desktop-pane="rail" title="${tHtml(label)}" aria-label="${tHtml(label)}" aria-pressed="${visible}" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="9.5" y1="4" x2="9.5" y2="20"/><polyline points="${visible ? "16.5 9.5 14 12 16.5 14.5" : "14 9.5 16.5 12 14 14.5"}"/></svg></button>`;
+}
+
 function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInfo): string {
   if (!desktopSidebarLayout.listVisible) {
     // 折叠窄条：头像 + 状态点 + 额度环，点击切账号，顶部按钮展开。
@@ -5545,17 +5616,26 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
         const presence = resolveAccountPresence(state, acc);
         const quota = buildSidebarQuotaSummary(acc, presence, resolveQuotaState(acc));
         const pct = quota?.barPct ?? null;
+        const ringColor =
+          quota?.tone === "limited"
+            ? "var(--danger)"
+            : quota?.tone === "low"
+              ? "#e8a13a"
+              : quota?.tone === "extra"
+                ? "#8b5cf6"
+                : "var(--primary)";
         const ring =
           pct === null
             ? ""
-            : ` style="background: conic-gradient(var(--primary) ${Math.round(pct * 3.6)}deg, rgba(127,127,127,0.25) 0deg)"`;
+            : ` style="background: conic-gradient(${ringColor} ${Math.round(pct * 3.6)}deg, rgba(127,127,127,0.22) 0deg)"`;
+        const pctText = pct === null ? "" : `${Math.round(pct)}%`;
         const av = resolveAccountAvatarUrl(acc);
         const unread = getUnreadCount(unreadKeyForAccount(acc.providerId, acc.uuid));
         const active = isSameKey(state.activeAccount, acc);
         const tip = [localizeAccountAlias(acc.alias), quota ? quota.title : presence.label]
           .filter(Boolean)
           .join(" · ");
-        return `<button class="wx-mini-acc ${active ? "active" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-switch-uuid="${escapeHtml(acc.uuid)}" title="${escapeHtml(tip)}" type="button"><span class="wx-mini-ring"${ring}><span class="wx-mini-avatar">${av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" data-avatar-fallback="${escapeHtml(computeAvatarText(acc))}" />` : `<span>${escapeHtml(computeAvatarText(acc))}</span>`}</span></span>${unread > 0 ? `<span class="wx-mini-unread">${unread > 99 ? "99+" : unread}</span>` : ""}${renderPresencePip(presence)}</button>`;
+        return `<button class="wx-mini-acc ${active ? "active" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-switch-uuid="${escapeHtml(acc.uuid)}" data-quota-hover-provider="${escapeHtml(acc.providerId)}" data-quota-hover-uuid="${escapeHtml(acc.uuid)}" title="${escapeHtml(tip)}" type="button"><span class="wx-mini-ring"${ring}><span class="wx-mini-avatar">${av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" data-avatar-fallback="${escapeHtml(computeAvatarText(acc))}" />` : `<span>${escapeHtml(computeAvatarText(acc))}</span>`}</span></span>${pctText ? `<span class="wx-mini-pct ${quota?.tone ?? ""}">${pctText}</span>` : ""}${unread > 0 ? `<span class="wx-mini-unread">${unread > 99 ? "99+" : unread}</span>` : ""}${renderPresencePip(presence)}</button>`;
       })
       .join("");
     const groupUnread = state.groupChats.some(
@@ -5578,6 +5658,7 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
     <section class="middle-column wx-middle-col wx-mini-col">
       <button class="wx-mini-expand" data-toggle-desktop-pane="list" title="${tHtml("展开左侧列表")}" aria-label="${tHtml("展开左侧列表")}" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
       <div class="wx-mini-list account-list">${entriesHtml}${items}</div>
+      ${desktopSidebarLayout.railVisible ? "" : `<div class="wx-list-footer wx-mini-footer">${renderRailToggleButton("wx-mini-expand")}</div>`}
     </section>`;
   }
   const extTab = findDesktopExtensionTab(desktopTab);
@@ -5647,6 +5728,7 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
       <div class="wx-list-scroll account-list">
         ${bodyHtml}
       </div>
+      ${desktopSidebarLayout.railVisible ? "" : `<div class="wx-list-footer">${renderRailToggleButton("wx-plus-btn")}</div>`}
       <div id="wx-list-resizer" class="wx-col-resizer wx-list-resizer" title="${tHtml("拖拽缩放账号列表宽度（双击恢复默认，拖至最左收起）")}"></div>
     </section>
   `;
@@ -9162,6 +9244,18 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
           <label class="appearance-custom-color-label" title="${tHtml("自定义强调色")}">
             <input id="appearance-custom-accent" class="appearance-custom-color-input" type="color" value="${escapeHtml(appearanceConfig.accent)}" />
           </label>
+        </div>
+      </div>
+      <div class="appearance-section">
+        <div>
+          <div class="appearance-title">${tHtml("网页背景色")}</div>
+          <div class="appearance-sub">${tHtml("给账号网页外层背景换上护眼色，内容卡片保持原样；关闭恢复网页原色")}</div>
+        </div>
+        <div class="web-bg-swatches">
+          ${WEB_BG_PRESETS.map(
+            (p) =>
+              `<button class="web-bg-swatch ${appearanceConfig.webBg === p.color ? "active" : ""}" data-appearance-web-bg="${p.color}" title="${escapeHtml(t(p.label))}" type="button"><span class="web-bg-chip" style="background:${p.color === "off" ? "linear-gradient(135deg,#fff 55%,#d84a42 55%,#d84a42 65%,#fff 65%)" : p.color};"></span><span>${escapeHtml(t(p.label))}</span></button>`
+          ).join("")}
         </div>
       </div>
       <div class="appearance-section">
@@ -27046,6 +27140,12 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       });
     }
   });
+  document.querySelectorAll<HTMLButtonElement>("[data-appearance-web-bg]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const webBg = btn.dataset.appearanceWebBg;
+      if (webBg) updateAppearanceConfig({ webBg });
+    });
+  });
   document.querySelectorAll<HTMLButtonElement>("[data-appearance-density]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const d = btn.dataset.appearanceDensity as AppearanceDensity | undefined;
@@ -27918,6 +28018,7 @@ async function bootstrap(): Promise<void> {
   syncAndroidDocumentZoom(clampUiZoomPercent(snapshot.settings.uiZoomPercent));
   applyTheme();
   applyAppearance();
+  applySavedWebPageBackground();
   await withBootTimeout(syncNativeLanguage(), 2000, "syncNativeLanguage").catch(() => {});
   syncViewModeFromSnapshot(snapshot);
   if (isMobilePlatform(snapshot.platform)) {

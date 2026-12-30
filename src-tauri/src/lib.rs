@@ -1244,6 +1244,20 @@ async fn focus_manager_webview(webview: tauri::Webview) -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn set_web_page_background(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  color: Option<String>,
+) -> Result<(), String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以设置网页背景色".to_string());
+  }
+  mgr.set_web_page_background(&app, color);
+  Ok(())
+}
+
+#[tauri::command]
 async fn set_modal_active(
   app: AppHandle,
   mgr: State<'_, Arc<SessionManager>>,
@@ -3923,6 +3937,7 @@ pub fn run() {
       switch_account,
       set_modal_active,
       focus_manager_webview,
+      set_web_page_background,
       set_ui_zoom,
       set_desktop_drawer_open,
       set_desktop_left_pane_width,

@@ -1098,6 +1098,7 @@ pub struct SessionManager {
   last_sync_timestamp: AtomicU64,
   minimize_to_tray: AtomicBool,
   pub(crate) auto_approve: AtomicBool,
+  pub(crate) web_page_bg: std::sync::Mutex<Option<String>>,
   ui_zoom_percent: AtomicU16,
   protocol_capture: AtomicBool,
   main_window_focused: AtomicBool,
@@ -1288,6 +1289,7 @@ impl SessionManager {
       last_sync_timestamp: AtomicU64::new(0),
       minimize_to_tray: AtomicBool::new(initial_minimize),
       auto_approve: AtomicBool::new(initial_auto_approve),
+      web_page_bg: std::sync::Mutex::new(None),
       ui_zoom_percent: AtomicU16::new(initial_ui_zoom),
       protocol_capture: AtomicBool::new(false),
       main_window_focused: AtomicBool::new(true),
@@ -1628,6 +1630,62 @@ impl SessionManager {
       .recent_muse_activity_ms
       .retain(|_, ts| now.saturating_sub(*ts) <= 300_000);
     res
+  }
+
+  /// 网页背景色（护眼色）：只改 html/body 外层背景，内容卡片保持原样。
+  pub(crate) fn web_page_bg_css(color: &str) -> String {
+    format!(
+      "html, body {{ background-color: {color} !important; }}"
+    )
+  }
+
+  pub(crate) fn web_page_bg_apply_js(color: Option<&str>) -> String {
+    match color {
+      Some(c) => {
+        let css = Self::web_page_bg_css(c);
+        format!(
+          "(() => {{ try {{ let el = document.getElementById('maam-web-bg'); if (!el) {{ el = document.createElement('style'); el.id = 'maam-web-bg'; (document.head || document.documentElement).appendChild(el); }} el.textContent = {}; }} catch (_) {{}} }})();",
+          serde_json::json!(css)
+        )
+      }
+      None => "(() => { try { document.getElementById('maam-web-bg')?.remove(); } catch (_) {} })();".to_string(),
+    }
+  }
+
+  pub(crate) fn web_page_bg_init_js(&self) -> String {
+    let color = self
+      .web_page_bg
+      .lock()
+      .ok()
+      .and_then(|g| g.clone());
+    match color {
+      Some(c) => {
+        let apply = Self::web_page_bg_apply_js(Some(&c));
+        format!(
+          "(() => {{ const run = () => {{ {apply} }}; if (document.readyState === 'loading') {{ document.addEventListener('DOMContentLoaded', run, {{ once: true }}); }} else {{ run(); }} }})();"
+        )
+      }
+      None => String::new(),
+    }
+  }
+
+  pub fn set_web_page_background(&self, app: &AppHandle, color: Option<String>) {
+    // 白名单校验：只接受 #rrggbb，避免任意 CSS 注入。
+    let valid = color.filter(|c| {
+      c.len() == 7
+        && c.starts_with('#')
+        && c[1..].chars().all(|ch| ch.is_ascii_hexdigit())
+    });
+    if let Ok(mut guard) = self.web_page_bg.lock() {
+      *guard = valid.clone();
+    }
+    let js = Self::web_page_bg_apply_js(valid.as_deref());
+    for (label, wv) in app.webviews() {
+      if label == "manager" {
+        continue;
+      }
+      let _ = wv.eval(&js);
+    }
   }
 
   fn start_webview_auto_approve_watcher(self: &Arc<Self>, app: AppHandle) {

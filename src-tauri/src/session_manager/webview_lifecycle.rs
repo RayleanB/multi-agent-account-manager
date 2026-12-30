@@ -1672,7 +1672,8 @@ impl SessionManager {
     .initialization_script(BACKGROUND_RAF_INIT_JS)
     .initialization_script(crate::site_adapters::NET_HOOK_INIT_JS)
     .initialization_script(desktop_bridge_js.to_string())
-    .initialization_script(external_links_script);
+    .initialization_script(external_links_script)
+    .initialization_script(self.web_page_bg_init_js());
 
     if key_for_load.provider_id.is_hark() {
       builder = builder

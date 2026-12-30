@@ -16444,3 +16444,138 @@ body.wx-split-dragging {
   font-size: 11px;
   font-weight: 550;
 }
+
+/* =====================================================================
+   界面大改第二轮（0.9.5.13 候选）
+   1. 平台栏折叠钮统一在顶栏最左端，一个按钮切换显示/隐藏
+   2. 顶栏三组：左品牌+页签 / 中同步状态 / 右工具
+   3. 折叠窄条：额度环按状态着色 + 百分比文字 + 悬停额度详情
+   4. 账号栏概览条 + 行内代理/时区 meta
+   5. 配色：亮色浅灰分层（侧栏最深/底居中/网页弹窗最亮），
+      暗色 Win10 雾灰（中性灰，不偏暖不纯黑）
+   ===================================================================== */
+:root {
+  --nt-rail: #e8eaed;
+  --nt-bg: #f1f3f4;
+  --nt-panel: #f8f9fa;
+  --nt-card: #ffffff;
+  --nt-hover: rgba(60, 64, 67, 0.055);
+  --nt-active: rgba(60, 64, 67, 0.11);
+  --nt-seg-bg: rgba(60, 64, 67, 0.09);
+  --nt-seg-active: #ffffff;
+  --modal-footer-bg: #f8f9fa;
+  --border: #dadce0;
+  --border-strong: #bdc1c6;
+  --text-main: #202124;
+  --text-sub: #5f6368;
+  --text-muted: #80868b;
+  --rail-bg: #e8eaed;
+  --list-bg: #f1f3f4;
+  --stage-bg: #f8f9fa;
+  --glass-surface: #f1f3f4;
+  --glass-surface-strong: #ffffff;
+  --glass-border: #dadce0;
+}
+:root[data-theme="dark"] {
+  --nt-rail: #2b2b2b;
+  --nt-bg: #333333;
+  --nt-panel: #3b3b3b;
+  --nt-card: #454545;
+  --nt-hover: rgba(255, 255, 255, 0.06);
+  --nt-active: rgba(255, 255, 255, 0.12);
+  --nt-seg-bg: rgba(255, 255, 255, 0.09);
+  --nt-seg-active: #565656;
+  --modal-footer-bg: #3b3b3b;
+  --border: #4a4a4a;
+  --border-strong: #5f5f5f;
+  --text-main: #f0f0f0;
+  --text-sub: #c8c8c8;
+  --text-muted: #9a9a9a;
+  --rail-bg: #2b2b2b;
+  --list-bg: #333333;
+  --stage-bg: #3b3b3b;
+  --glass-surface: #333333;
+  --glass-surface-strong: #454545;
+  --glass-border: #4a4a4a;
+}
+/* Windows 实色层同步新配色（压过上方冷白/冷黑规则） */
+:root[data-platform="windows"] .wx-desktop .wx-rail { background: var(--nt-rail) !important; }
+:root[data-platform="windows"] .wx-desktop .wx-middle-col,
+:root[data-platform="windows"] .wx-desktop .wx-split-social-list-col { background: var(--nt-bg) !important; }
+:root[data-platform="windows"] .wx-desktop .wx-stage,
+:root[data-platform="windows"] .wx-desktop .glass-topbar { background: var(--nt-panel) !important; }
+:root[data-platform="windows"] .wx-desktop > .inline-modal .modal-card,
+:root[data-platform="windows"] .wx-desktop .wx-plus-menu { background: var(--nt-card) !important; }
+
+/* 顶栏三组 */
+.wx-desktop .glass-topbar { display: flex; align-items: center; gap: 8px; }
+.wx-desktop .glass-topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wx-desktop .glass-topbar-brand { display: inline-flex; align-items: center; gap: 7px; }
+.wx-desktop .glass-topbar-center {
+  display: flex; align-items: center; gap: 6px;
+}
+.wx-desktop .glass-topbar-right { display: flex; align-items: center; gap: 4px; }
+.wx-desktop .topbar-divider {
+  width: 1px; height: 18px; margin: 0 4px;
+  background: var(--border); flex-shrink: 0;
+}
+.wx-desktop .topbar-status-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 24px; padding: 0 9px;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: var(--nt-bg); color: var(--text-sub);
+  font-size: 11.5px; font-weight: 550; cursor: pointer;
+}
+.wx-desktop .topbar-status-pill:hover { color: var(--text-main); border-color: var(--border-strong); }
+.wx-desktop .topbar-status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); }
+.wx-desktop .topbar-status-dot.online { background: #34a853; }
+.wx-desktop .topbar-status-dot.connecting { background: #f9ab00; }
+
+/* 折叠窄条百分比 */
+.wx-desktop .wx-mini-acc { position: relative; }
+.wx-desktop .wx-mini-pct {
+  display: block; margin-top: 2px;
+  font-size: 9.5px; font-weight: 650; line-height: 1;
+  color: var(--text-sub); text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.wx-desktop .wx-mini-pct.low { color: #e8a13a; }
+.wx-desktop .wx-mini-pct.limited { color: var(--danger); }
+.wx-desktop .wx-mini-pct.extra { color: #8b5cf6; }
+
+/* 账号概览条 + 行 meta */
+.wx-desktop .wx-acc-overview {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  margin: 8px 10px 4px; padding: 7px 10px;
+  background: var(--nt-card); border: 1px solid var(--border); border-radius: 8px;
+  font-size: 11.5px; color: var(--text-sub);
+}
+.wx-desktop .wx-acc-overview strong { color: var(--text-main); font-size: 12.5px; }
+.wx-desktop .wx-acc-ov-dot { width: 7px; height: 7px; border-radius: 50%; margin-left: 4px; }
+.wx-desktop .wx-acc-ov-dot.online { background: #34a853; }
+.wx-desktop .wx-acc-ov-alert { color: var(--danger); font-weight: 600; }
+.wx-desktop .wx-acc-ov-avg { margin-left: auto; font-variant-numeric: tabular-nums; }
+.wx-desktop .wx-chat-meta {
+  margin-top: 2px; font-size: 10.5px; color: var(--text-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* 网页背景色色板 */
+.web-bg-swatches { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.web-bg-swatch {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 10px 5px 6px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--nt-card);
+  color: var(--text-sub); font-size: 12px; cursor: pointer;
+}
+.web-bg-swatch:hover { color: var(--text-main); border-color: var(--border-strong); }
+.web-bg-swatch.active { color: var(--text-main); border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.web-bg-chip { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--border); }
+
+/* 平台栏折叠钮：展开时平台栏底部，隐藏时账号栏/窄条底部 */
+.wx-desktop .wx-rail-toggle-btn { flex: 0 0 auto; }
+.wx-desktop .wx-rail-toggle-btn.active { color: var(--text-main); }
+
+.wx-desktop .wx-left-rail-footer { display: flex; justify-content: center; padding: 6px 0 2px; margin-top: auto; }
+.wx-desktop .wx-list-footer { display: flex; justify-content: flex-start; padding: 6px 8px; border-top: 1px solid var(--border); flex: 0 0 auto; }
+.wx-desktop .wx-mini-footer { justify-content: center; padding: 6px 0 0; width: 100%; }
