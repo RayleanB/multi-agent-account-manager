@@ -4173,8 +4173,6 @@ function hideQuotaHoverPopover(): void {
   if (el) {
     el.style.display = "none";
   }
-  const top = document.querySelector<HTMLElement>("#wx-quota-topbar-detail");
-  if (top) top.innerHTML = "";
 }
 
 function showQuotaHoverPopover(stripEl: HTMLElement, fromRerender = false): void {
@@ -4234,21 +4232,8 @@ function showQuotaHoverPopover(stripEl: HTMLElement, fromRerender = false): void
     : `<div class="wx-quota-popover-fallback">${escapeHtml(tBackend(acc.quotaText || ""))}</div>`;
 
   if (collapsedHover) {
-    const top = document.querySelector<HTMLElement>("#wx-quota-topbar-detail");
-    if (!top) { hideQuotaHoverPopover(); return; }
-    const d = acc.quotaDetail;
-    const plan = d ? `${tBackend(d.planLabel)} ${typeof d.planUsedPercent === "number" ? `${d.planUsedPercent}%` : tBackend(splitQuotaValue(d.planValue).main)}` : tBackend(acc.quotaText || "");
-    const reset = d ? (formatShortResetText(d.planSubtext ?? null) ?? "") : "";
-    const extra = d ? (formatShortExtraText(d, quotaState.extraDepleted) ?? "") : "";
-    const expiry = d?.extraSubtext ? tBackend(d.extraSubtext) : "";
-    const seg = (cls: string, txt: string) => txt ? `<span class="wx-qtd-seg ${cls}">${escapeHtml(txt)}</span>` : "";
-    top.innerHTML = seg("wx-qtd-name", localizeAccountAlias(acc.alias))
-      + seg("wx-qtd-sub", prov ? localizeProviderShortName(prov) : acc.providerId)
-      + `<span class="wx-qtd-badge ${badgeTone}"><i></i>${escapeHtml(badgeText)}</span>`
-      + seg("wx-qtd-plan", plan) + seg("wx-qtd-opt", reset) + seg("wx-qtd-opt", extra) + seg("wx-qtd-opt wx-qtd-expiry", expiry);
-    activeQuotaHoverKey = key;
-    const popEl = document.querySelector<HTMLElement>("#wx-quota-hover-popover");
-    if (popEl) popEl.style.display = "none";
+    // 折叠窄条悬停不弹详情；重置/额外信息常驻顶栏（当前账号）。
+    hideQuotaHoverPopover();
     return;
   }
   const nextHtml = `
@@ -4339,8 +4324,8 @@ function renderGroupAvatarGrid(
 }
 
 function renderAppLogoSvg(className: string): string {
-  // 新 logo：三张错位叠放的圆角卡片 = 多账号叠放；Google 式几何四色、扁平无渐变。
-  return `<svg class="${className}" viewBox="0 0 512 512" aria-label="${tHtml("叠号")}" role="img"><rect x="150" y="66" width="296" height="296" rx="64" fill="#fbbc04"/><rect x="106" y="110" width="296" height="296" rx="64" fill="#ea4335"/><rect x="62" y="154" width="296" height="296" rx="64" fill="#4285f4"/><circle cx="210" cy="262" r="42" fill="#ffffff"/><path d="M128 388c10-46 42-68 82-68s72 22 82 68c1.6 7.4-4 14-11.6 14H139.6C132 402 126.4 395.4 128 388z" fill="#ffffff"/><circle cx="398" cy="398" r="52" fill="#34a853"/><path d="M398 368v60M368 398h60" stroke="#ffffff" stroke-width="22" stroke-linecap="round"/></svg>`;
+  // logo：三张等大圆角卡片错位叠放（前面完整露出、后面只露边）= 多账号叠放；Google 式几何四色、扁平无渐变。
+  return `<svg class="${className}" viewBox="0 0 512 512" aria-label="${tHtml("叠号")}" role="img"><rect x="82" y="10" width="420" height="420" rx="92" fill="#fbbc04"/><rect x="46" y="46" width="420" height="420" rx="92" fill="#ea4335"/><rect x="10" y="82" width="420" height="420" rx="92" fill="#4285f4"/><circle cx="220" cy="238" r="56" fill="#ffffff"/><path d="M108 452c10-90 54-126 112-126s102 36 112 126z" fill="#ffffff"/><circle cx="408" cy="408" r="60" fill="#34a853"/><path d="M408 378v60M378 408h60" stroke="#ffffff" stroke-width="24" stroke-linecap="round"/></svg>`;
 }
 
 function normalizeCloudProviderUi(provider?: CloudSyncProvider | null): "self_hosted" | "webdav" {
@@ -4696,7 +4681,7 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
   return `
     <header class="glass-topbar" data-wx-drag="1">
       <div class="glass-topbar-left" data-wx-drag="1">
-        <span class="glass-topbar-brand">${renderAppLogoSvg("glass-topbar-brand-img")}<span class="glass-topbar-title">${tHtml("叠号")}</span></span>
+        <span class="glass-topbar-brand" title="${tHtml("叠号")}">${renderAppLogoSvg("glass-topbar-brand-img")}</span>
         <span class="topbar-divider" aria-hidden="true"></span>
         <div class="lg-topbar-nav-chips">
           <button class="lg-topbar-chip ${desktopTab === "chats" ? "active" : ""}" data-desktop-tab="chats" type="button">${tHtml("聊天")}${unreadTotal > 0 ? `<span class="wx-chip-unread">${unreadTotal > 99 ? "99+" : unreadTotal}</span>` : ""}</button>
@@ -5663,7 +5648,7 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
         const tip = [localizeAccountAlias(acc.alias), quota ? quota.title : presence.label]
           .filter(Boolean)
           .join(" · ");
-        return `<button class="wx-mini-acc ${active ? "active" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-switch-uuid="${escapeHtml(acc.uuid)}" data-quota-hover-provider="${escapeHtml(acc.providerId)}" data-quota-hover-uuid="${escapeHtml(acc.uuid)}" aria-label="${escapeHtml(tip)}" type="button"><span class="wx-mini-ring"${ring}><span class="wx-mini-avatar">${av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" data-avatar-fallback="${escapeHtml(computeAvatarText(acc))}" />` : `<span>${escapeHtml(computeAvatarText(acc))}</span>`}</span></span>${pctText ? `<span class="wx-mini-pct ${quota?.tone ?? ""}">${pctText}</span>` : ""}${unread > 0 ? `<span class="wx-mini-unread">${unread > 99 ? "99+" : unread}</span>` : ""}${renderPresencePip(presence)}</button>`;
+        return `<button class="wx-mini-acc ${active ? "active" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-switch-uuid="${escapeHtml(acc.uuid)}" aria-label="${escapeHtml(tip)}" type="button"><span class="wx-mini-ring"${ring}><span class="wx-mini-avatar">${av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" data-avatar-fallback="${escapeHtml(computeAvatarText(acc))}" />` : `<span>${escapeHtml(computeAvatarText(acc))}</span>`}</span></span>${pctText ? `<span class="wx-mini-pct ${quota?.tone ?? ""}">${pctText}</span>` : ""}${unread > 0 ? `<span class="wx-mini-unread">${unread > 99 ? "99+" : unread}</span>` : ""}${renderPresencePip(presence)}</button>`;
       })
       .join("");
     const groupUnread = state.groupChats.some(
@@ -6168,7 +6153,19 @@ function renderDesktopStageArea(
             }
             ${routeLabel ? `<span class="wx-stage-route-pill">${escapeHtml(routeLabel)}</span>` : ""}
           </div>
-          <div id="wx-quota-topbar-detail" class="wx-quota-topbar-detail" aria-live="polite"></div>
+          <div id="wx-quota-topbar-detail" class="wx-quota-topbar-detail" aria-live="polite">${(() => {
+            const d = activeAcc.quotaDetail;
+            if (!d) return "";
+            const reset = formatShortResetText(d.planSubtext ?? null);
+            const extra = formatShortExtraText(d, quotaState.extraDepleted) ?? "";
+            const text = [reset, extra].filter(Boolean).join(" · ");
+            if (!text) return "";
+            const parts: string[] = [];
+            if (reset) parts.push(`<span class="wx-qtd-reset">${escapeHtml(reset)}</span>`);
+            if (reset && extra) parts.push(`<span class="wx-qtd-dot">·</span>`);
+            if (extra) parts.push(`<span class="wx-qtd-extra">${escapeHtml(extra)}</span>`);
+            return `<span class="wx-qtd-seg" title="${escapeHtml(text)}">${parts.join("")}</span>`;
+          })()}</div>
           <div class="wx-stage-actions">
             ${
               presence.state === "offline"
@@ -18453,10 +18450,9 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
 
   document.querySelector("#settings-update-btn")?.addEventListener("click", async () => {
     await setModal({ kind: "update" });
-    const stale =
-      !updateState.result ||
-      (!updateState.result.hasUpdate && Date.now() - updateState.lastCheckedAt > 5 * 60 * 1000);
-    if (stale && !updateState.checking && !updateState.installing) {
+    // 手动点击检查更新：无条件强制复查最新 Release，
+    // 不能因已有旧结果（如已发现 17）就跳过，否则新版 18 要重启才可见。
+    if (!updateState.checking && !updateState.installing) {
       await runCheckForUpdates(false);
     }
   });
@@ -23230,10 +23226,9 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
   document.querySelector("#check-update-btn")?.addEventListener("click", async () => {
     if (modal.kind !== "none") return;
     await setModal({ kind: "update" });
-    const stale =
-      !updateState.result ||
-      (!updateState.result.hasUpdate && Date.now() - updateState.lastCheckedAt > 5 * 60 * 1000);
-    if (stale && !updateState.checking && !updateState.installing) {
+    // 手动点击检查更新：无条件强制复查最新 Release，
+    // 不能因已有旧结果（如已发现 17）就跳过，否则新版 18 要重启才可见。
+    if (!updateState.checking && !updateState.installing) {
       await runCheckForUpdates(false);
     }
   });

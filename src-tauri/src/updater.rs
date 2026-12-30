@@ -8,7 +8,7 @@ use url::Url;
 
 /// 便携版自有版本号（四段）。Cargo/tauri.conf 仍用 semver 0.9.5，
 /// 更新比较以此为准，与 package.json 版本保持一致。
-pub const APP_VERSION: &str = "0.9.5.18";
+pub const APP_VERSION: &str = "0.9.5.19";
 
 const LATEST_MANIFEST_URL: &str =
   "https://github.com/RayleanB/multi-agent-account-manager/releases/latest/download/latest.json";
@@ -333,7 +333,10 @@ async fn fetch_text_with_status(
   {
     let _ = app;
     let client = build_http_client(user_agent, 25)?;
-    let mut req = client.get(url);
+    let mut req = client
+      .get(url)
+      .header("Cache-Control", "no-cache")
+      .header("Pragma", "no-cache");
     if let Some(acc) = accept {
       req = req.header("Accept", acc);
     }
@@ -397,8 +400,14 @@ pub async fn check_for_updates(app: &AppHandle) -> Result<UpdateCheckResult, Str
   let platform_key = crate::platform::current_platform_name();
   let user_agent = format!("multi-agent-account-manager/{current_version}");
 
+  // 时间戳参数绕过 GitHub latest 重定向/CDN 缓存，保证每次检查拿到最新 Release。
+  let cache_bust = std::time::SystemTime::now()
+    .duration_since(std::time::UNIX_EPOCH)
+    .map(|d| d.as_secs())
+    .unwrap_or(0);
+  let manifest_url = format!("{LATEST_MANIFEST_URL}?t={cache_bust}");
   if let Ok((200..=299, body)) =
-    fetch_text_with_status(app, LATEST_MANIFEST_URL, &user_agent, Some("application/json")).await
+    fetch_text_with_status(app, &manifest_url, &user_agent, Some("application/json")).await
   {
     if let Ok(manifest) = serde_json::from_str::<LatestManifest>(&body) {
       if let Some(res) = manifest_to_update_result(app, &current_version, platform_key, manifest) {
@@ -407,9 +416,10 @@ pub async fn check_for_updates(app: &AppHandle) -> Result<UpdateCheckResult, Str
     }
   }
 
+  let api_url = format!("{GITHUB_LATEST_API_URL}?t={cache_bust}");
   let (status, body) = fetch_text_with_status(
     app,
-    GITHUB_LATEST_API_URL,
+    &api_url,
     &user_agent,
     Some("application/vnd.github+json"),
   )

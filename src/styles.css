@@ -16598,19 +16598,41 @@ body.wx-split-dragging {
 .wx-desktop .wx-mini-expand { width: 38px; height: 30px; flex-basis: 30px; }
 .wx-quota-popover { max-width: calc(100vw - 16px); }
 
-/* 折叠悬停详情：顶栏右侧空白区单行显示 */
+/* 顶栏常驻详情：当前账号重置时间+额外额度，右对齐在刷新按钮左侧 */
 .wx-desktop .wx-stage-title-wrap { flex: 0 1 auto; }
-.wx-quota-topbar-detail { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; overflow: hidden; white-space: nowrap; font-size: 12px; color: var(--wx-text-sub, var(--text-sub)); }
+.wx-quota-topbar-detail { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: flex-end; overflow: hidden; white-space: nowrap; font-size: 12px; color: var(--wx-text-sub, var(--text-sub)); padding-right: 2px; }
 .wx-qtd-seg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wx-qtd-name { font-weight: 600; color: var(--wx-text, var(--text-main)); flex: 0 1 auto; }
-.wx-qtd-sub, .wx-qtd-plan { flex: 0 0 auto; }
-.wx-qtd-plan { font-weight: 600; }
-.wx-qtd-opt { flex: 0 1 auto; min-width: 0; }
-.wx-qtd-opt::before { content: "·"; margin-right: 8px; opacity: .55; }
-.wx-qtd-badge { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; background: rgba(52,168,83,.14); color: #2e7d46; font-size: 11px; }
-.wx-qtd-badge i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.wx-qtd-badge.low { background: rgba(232,161,58,.16); color: #b97a1e; }
-.wx-qtd-badge.limited { background: rgba(234,67,53,.14); color: #c5221f; }
-.wx-qtd-badge.extra { background: rgba(139,92,246,.14); color: #7c4dff; }
-@media (max-width: 1100px) { .wx-qtd-expiry { display: none; } }
-@media (max-width: 900px) { .wx-qtd-sub { display: none; } }
+.wx-qtd-reset { color: #3c4043; font-weight: 600; }
+.wx-qtd-dot { color: #bdc1c6; margin: 0 5px; font-weight: 400; }
+.wx-qtd-extra { color: #1a73e8; font-weight: 600; }
+:root[data-theme="dark"] .wx-qtd-reset { color: #e8eaed; }
+:root[data-theme="dark"] .wx-qtd-dot { color: #5f6368; }
+:root[data-theme="dark"] .wx-qtd-extra { color: #8ab4f8; }
+
+/* 左上角只显示 logo 并加大（顶栏 44px 内） */
+.wx-desktop .glass-topbar-brand { gap: 0; }
+.wx-desktop .glass-topbar-brand-img { width: 32px; height: 32px; border-radius: 7px; }
+
+/* 选中账号高亮：展开行浅蓝底+左边条+名字加粗，折叠窄条头像蓝色外环 */
+.wx-desktop .wx-contact-row.account-row.active {
+  background: #e8f0fe;
+  box-shadow: inset 3px 0 0 #1a73e8;
+}
+.wx-desktop .wx-contact-row.account-row.active:hover { background: #dbe9fd; }
+.wx-desktop .wx-contact-row.account-row.active .wx-contact-name { font-weight: 700; color: #174ea6; }
+.wx-desktop .wx-mini-acc.active { background: #e8f0fe; }
+.wx-desktop .wx-mini-acc.active .wx-mini-avatar {
+  box-shadow: 0 0 0 2px #1a73e8, 0 0 0 4px rgba(26, 115, 232, 0.18);
+}
+.wx-desktop .wx-mini-acc.active .wx-mini-pct { color: #174ea6; font-weight: 700; }
+:root[data-theme="dark"] .wx-desktop .wx-contact-row.account-row.active {
+  background: rgba(138, 180, 248, 0.16);
+  box-shadow: inset 3px 0 0 #8ab4f8;
+}
+:root[data-theme="dark"] .wx-desktop .wx-contact-row.account-row.active:hover { background: rgba(138, 180, 248, 0.22); }
+:root[data-theme="dark"] .wx-desktop .wx-contact-row.account-row.active .wx-contact-name { color: #aecbfa; }
+:root[data-theme="dark"] .wx-desktop .wx-mini-acc.active { background: rgba(138, 180, 248, 0.16); }
+:root[data-theme="dark"] .wx-desktop .wx-mini-acc.active .wx-mini-avatar {
+  box-shadow: 0 0 0 2px #8ab4f8, 0 0 0 4px rgba(138, 180, 248, 0.22);
+}
+:root[data-theme="dark"] .wx-desktop .wx-mini-acc.active .wx-mini-pct { color: #aecbfa; }
