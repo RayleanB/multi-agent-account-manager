@@ -15411,3 +15411,165 @@ body.wx-split-dragging {
 :root[data-platform="windows"] .inline-modal textarea:focus {
   box-shadow: none !important;
 }
+
+/* ===== 界面美化：暖灰中性中间调（浅不纯白、深不纯黑）=====
+   实色精致化：细边框+轻阴影+背景色差做层次，不恢复 backdrop
+   blur/液态透镜（Windows 全局禁用规则在上方保持不变）。
+   只改颜色/圆角/字体/图标，不动布局尺寸与 bounds 偏移。 */
+:root {
+  --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px; --radius-xl: 20px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px;
+  --shadow-sm: 0 1px 2px rgba(74, 64, 52, 0.06), 0 1px 6px rgba(74, 64, 52, 0.05);
+  --shadow-md: 0 4px 16px rgba(74, 64, 52, 0.10), 0 1px 4px rgba(74, 64, 52, 0.06);
+  --shadow-lg: 0 16px 44px rgba(74, 64, 52, 0.16), 0 2px 8px rgba(74, 64, 52, 0.08);
+  /* 暖灰阶（浅色中间调） */
+  --rail-bg: #efeae3; --rail-hover: #e6ded2; --rail-active: #e8eef7;
+  --list-bg: #faf7f2; --stage-bg: #f3efe8;
+  --card-hover: #f4efe6; --card-active: #e9eff8; --card-active-border: #b9cde8;
+  --border: #e3dccf; --border-strong: #cec3b0;
+  --text-main: #33302b; --text-sub: #6f6a5f; --text-muted: #9a9486;
+  --primary: #2f6fd0; --primary-hover: #265fae;
+  --primary-soft: rgba(47, 111, 208, 0.12);
+  --online: #2e9e6b; --danger: #d84a42; --danger-hover: #bf3a33;
+  --danger-soft: #f9e9e6;
+  --warn-bg: #f8efdb; --warn-border: #e6cf9a; --warn-text: #7c5a16;
+  --glass-surface: #f6f2ea; --glass-surface-strong: #fbf8f3;
+  --glass-border: #e3dccf; --glass-inner-border: rgba(74, 64, 52, 0.10);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  --glass-shadow: var(--shadow-md); --glass-modal-shadow: var(--shadow-lg);
+  --lg-item-bg: rgba(74, 64, 52, 0.045); --lg-item-hover: rgba(74, 64, 52, 0.08);
+  --modal-footer-bg: #fbf8f3;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  font-size: 13.5px; line-height: 1.5; letter-spacing: 0.1px;
+}
+:root[data-theme="dark"] {
+  --rail-bg: #2b2926; --rail-hover: #37342f; --rail-active: #33415c;
+  --list-bg: #322f2b; --stage-bg: #292724;
+  --card-hover: #3a3733; --card-active: #36455f; --card-active-border: #4d648c;
+  --border: #45413b; --border-strong: #5a554d;
+  --text-main: #ece7dd; --text-sub: #b3ab9c; --text-muted: #857e70;
+  --primary: #6ea3e8; --primary-hover: #8ab4ee;
+  --primary-soft: rgba(110, 163, 232, 0.20);
+  --online: #4cc38a; --danger: #e87a72; --danger-hover: #f0938c;
+  --danger-soft: rgba(216, 74, 66, 0.18);
+  --warn-bg: rgba(214, 164, 65, 0.16); --warn-border: rgba(214, 164, 65, 0.40);
+  --warn-text: #ecca8a;
+  --glass-surface: #322f2b; --glass-surface-strong: #3a3733;
+  --glass-border: #45413b; --glass-inner-border: rgba(255, 250, 240, 0.09);
+  --glass-highlight: inset 0 1px 0 rgba(255, 250, 240, 0.06);
+  --glass-shadow: 0 4px 16px rgba(0, 0, 0, 0.32);
+  --glass-modal-shadow: 0 16px 44px rgba(0, 0, 0, 0.42);
+  --lg-item-bg: rgba(255, 250, 240, 0.045); --lg-item-hover: rgba(255, 250, 240, 0.08);
+  --modal-footer-bg: #3a3733;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.25); --shadow-md: 0 4px 16px rgba(0,0,0,0.32);
+  --shadow-lg: 0 16px 44px rgba(0,0,0,0.42);
+}
+/* 外壳背景：暖灰渐变替代冷蓝紫 */
+.desktop-shell.wx-desktop {
+  background: linear-gradient(135deg, #f0ebe2 0%, #f6f2ea 52%, #ece6da 100%);
+}
+:root[data-theme="dark"] .desktop-shell.wx-desktop {
+  background: linear-gradient(135deg, #2e2b28 0%, #33302c 52%, #292724 100%);
+}
+/* Windows 实色层同步暖灰（压过上方 0.94 冷白/冷黑） */
+:root[data-platform="windows"] .wx-desktop .wx-rail,
+:root[data-platform="windows"] .wx-desktop .wx-middle-col,
+:root[data-platform="windows"] .wx-desktop .wx-split-social-list-col,
+:root[data-platform="windows"] .wx-desktop .wx-split-social-pane,
+:root[data-platform="windows"] .wx-desktop .wx-rail.wx-split-right-rail.lg-dock-rail,
+:root[data-platform="windows"] .wx-desktop .wx-stage,
+:root[data-platform="windows"] .wx-desktop .glass-topbar,
+:root[data-platform="windows"] .wx-desktop .glass-split-left-card {
+  background: #f6f2ea !important;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop .wx-rail,
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop .wx-middle-col,
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop .wx-split-social-list-col,
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop .wx-split-social-pane,
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop .wx-rail.wx-split-right-rail.lg-dock-rail,
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop .wx-stage,
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop .glass-topbar,
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop .glass-split-left-card {
+  background: #322f2b !important;
+}
+:root[data-platform="windows"] .wx-desktop > .inline-modal .modal-card,
+:root[data-platform="windows"] .wx-desktop .wx-plus-menu,
+:root[data-platform="windows"] .wx-desktop > .wx-top-toast,
+:root[data-platform="windows"] .wx-seam-toggle-btn {
+  background: #fbf8f3 !important;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  border-radius: var(--radius-lg);
+}
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop > .inline-modal .modal-card,
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop .wx-plus-menu,
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop > .wx-top-toast,
+:root[data-platform="windows"][data-theme="dark"] .wx-seam-toggle-btn {
+  background: #3a3733 !important;
+}
+/* 形态统一：按钮/输入/卡片圆角与边框 */
+.btn, .mini-btn, .icon-btn, .ghost-icon-btn { border-radius: var(--radius-sm); }
+.modal-input, select.modal-input, textarea.modal-input { border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--list-bg); color: var(--text-main); }
+.modal-input:focus { border-color: var(--primary); outline: none; }
+.account-row, .wx-account-row { border-radius: var(--radius-md); }
+.modal-title { font-size: 16px; font-weight: 650; letter-spacing: 0.2px; }
+.modal-desc { font-size: 12.5px; color: var(--text-sub); line-height: 1.55; }
+/* 图标尺寸/线宽统一（窄改：只约束按钮内 svg，不动 logo/头像） */
+.btn svg, .mini-btn svg, .icon-btn svg, .ghost-icon-btn svg,
+.glass-icon-pill svg, .wx-rail-util-btn svg, .modal-close-x svg {
+  width: 16px; height: 16px; stroke-width: 1.9; flex-shrink: 0;
+}
+.glass-icon-pill svg, .wx-rail-util-btn svg { width: 15px; height: 15px; }
+/* 滚动条暖灰细化 */
+.wx-desktop ::-webkit-scrollbar { width: 8px; height: 8px; }
+.wx-desktop ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 4px; }
+.wx-desktop ::-webkit-scrollbar-track { background: transparent; }
+
+/* === Chrome 设置页式布局（桌面） === */
+.wx-desktop > .inline-modal .settings-modal-card.is-two-col {
+  width: min(880px, calc(100vw - 48px));
+  height: min(640px, 86vh, calc(100vh - 48px));
+  border-radius: 12px;
+}
+.settings-nav-col { width: 200px; flex-basis: 200px; padding: 16px 8px 12px; gap: 2px; }
+.settings-nav-title { font-size: 15px; font-weight: 600; padding: 4px 12px 14px; }
+.settings-nav-item { border: none; border-radius: 0 999px 999px 0; padding: 8px 12px 8px 16px; font-weight: 500; box-shadow: none; }
+.settings-nav-item.active { background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); border: none; box-shadow: none; font-weight: 600; }
+.settings-nav-dot { display: none; }
+.settings-content-col { padding: 0; }
+.settings-content-head { padding: 16px 24px 12px; margin: 0; font-size: 15px; font-weight: 600; border-bottom: 1px solid var(--border); }
+.settings-content-col .settings-tab-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px; }
+.settings-content-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 24px; border-top: 1px solid var(--border); flex-shrink: 0; background: inherit; }
+.settings-tab-body .setting-row, .settings-tab-body .form-row { padding: 10px 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.settings-tab-body .setting-row:last-child, .settings-tab-body .form-row:last-child { border-bottom: none; }
+@media (max-width: 720px) {
+  .settings-shell { flex-direction: column; }
+  .settings-nav-col { width: 100%; flex-basis: auto; flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); }
+  .settings-nav-item { border-radius: 999px; white-space: nowrap; }
+  .settings-nav-footer { margin: 0; border-top: none; padding: 0; }
+}
+/* 账号列表信息密度 */
+.account-row { padding: 7px 10px; gap: 9px; border-radius: 8px; }
+.account-row .avatar { width: 32px; height: 32px; flex-shrink: 0; }
+
+/* === 焕然气质：Chrome式干净实色整壳（纯CSS覆盖） === */
+.wx-desktop .glass-panel, .wx-desktop .wx-rail, .wx-desktop .wx-sidebar, .wx-desktop .wx-topbar {
+  background: var(--surface) !important;
+  border-color: var(--border) !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+.wx-desktop .btn { border-radius: 999px; border: 1px solid var(--border); box-shadow: none; font-weight: 500; }
+.wx-desktop .btn.primary { background: var(--primary); border-color: transparent; color: #fff; }
+.wx-desktop .modal-input, .wx-desktop select.modal-input, .wx-desktop textarea.modal-input {
+  border-radius: 8px; border: 1px solid var(--border); box-shadow: none; background: var(--surface);
+}
+.wx-desktop .modal-card { border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 12px 40px rgba(60,50,35,.18); }
+.account-row { border: 1px solid transparent; background: transparent; box-shadow: none; }
+.account-row:hover { background: color-mix(in srgb, var(--primary) 6%, transparent); }
+.account-row.active { background: color-mix(in srgb, var(--primary) 12%, transparent); border-color: transparent; box-shadow: none; }
+.settings-tab-btn { border-radius: 999px; border: none; box-shadow: none; }
+.settings-tab-btn.active { background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); }

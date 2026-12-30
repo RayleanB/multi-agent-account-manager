@@ -3343,6 +3343,35 @@ async fn window_control(
   Ok(())
 }
 
+
+#[cfg(desktop)]
+#[derive(serde::Serialize, serde::Deserialize, Default)]
+struct WindowState { width: f64, height: f64, x: Option<i32>, y: Option<i32>, maximized: bool }
+#[cfg(desktop)]
+fn load_window_state(dir: &std::path::Path) -> Option<WindowState> {
+  let raw = std::fs::read_to_string(dir.join("window-state.json")).ok()?;
+  let st: WindowState = serde_json::from_str(&raw).ok()?;
+  if st.width >= 760.0 && st.height >= 520.0 { Some(st) } else { None }
+}
+#[cfg(desktop)]
+fn save_window_state(dir: &std::path::Path, win: &tauri::Window) {
+  let maximized = win.is_maximized().unwrap_or(false);
+  // 最大化时不覆盖保存的普通尺寸，只更新 maximized 标志
+  let prev = load_window_state(dir);
+  let (width, height, x, y) = if maximized {
+    match prev { Some(p) => (p.width, p.height, p.x, p.y), None => (1240.0, 800.0, None, None) }
+  } else {
+    let scale = win.scale_factor().unwrap_or(1.0);
+    let size = win.inner_size().unwrap_or_default();
+    let pos = win.outer_position().ok();
+    ((size.width as f64 / scale), (size.height as f64 / scale), pos.map(|p| p.x), pos.map(|p| p.y))
+  };
+  let st = WindowState { width, height, x, y, maximized };
+  if let Ok(raw) = serde_json::to_string(&st) {
+    let _ = std::fs::create_dir_all(dir);
+    let _ = std::fs::write(dir.join("window-state.json"), raw);
+  }
+}
 #[cfg(desktop)]
 fn resolve_default_app_data_dir() -> Option<std::path::PathBuf> {
   #[cfg(target_os = "macos")]
@@ -3487,7 +3516,7 @@ pub fn run() {
   builder
     .setup(|app| {
       let app_data_dir = app.path().app_data_dir()?;
-      let session_mgr = Arc::new(SessionManager::new(app_data_dir));
+      let session_mgr = Arc::new(SessionManager::new(app_data_dir.clone()));
       app.manage(Arc::clone(&session_mgr));
 
       #[cfg(desktop)]
@@ -3533,10 +3562,18 @@ pub fn run() {
         });
         SessionManager::register_desktop_stop_shortcut(app.handle());
 
-        let main_window_builder = tauri::window::WindowBuilder::new(app, "main")
+        let saved_win = load_window_state(&app_data_dir);
+        let (init_w, init_h) = saved_win.as_ref().map(|s| (s.width, s.height)).unwrap_or((1240.0, 800.0));
+        let mut main_window_builder = tauri::window::WindowBuilder::new(app, "main")
           .title(APP_TITLE)
-          .inner_size(1240.0, 800.0)
+          .inner_size(init_w, init_h)
           .min_inner_size(760.0, 520.0);
+        if let Some(st) = saved_win.as_ref() {
+          if let (Some(x), Some(y)) = (st.x, st.y) {
+            main_window_builder = main_window_builder.position(x as f64, y as f64);
+          }
+          if st.maximized { main_window_builder = main_window_builder.maximized(true); }
+        }
         #[cfg(target_os = "macos")]
         let main_window_builder = main_window_builder
           .title_bar_style(tauri::TitleBarStyle::Overlay)
@@ -3689,12 +3726,17 @@ pub fn run() {
         #[cfg(not(windows))]
         let _ = _manager_wv.set_zoom(initial_zoom);
 
+        let win_state_dir = app_data_dir.clone();
         let app_for_resize = app.handle().clone();
         let mgr_for_resize = Arc::clone(&session_mgr);
         let resize_seq = Arc::new(std::sync::atomic::AtomicU64::new(0));
         main_window.on_window_event(move |event| match event {
+          tauri::WindowEvent::Moved(_) => {
+            if let Some(win) = app_for_resize.get_window("main") { save_window_state(&win_state_dir, &win); }
+          }
           tauri::WindowEvent::Resized(_)
           | tauri::WindowEvent::ScaleFactorChanged { .. } => {
+            if let Some(win) = app_for_resize.get_window("main") { save_window_state(&win_state_dir, &win); }
             #[cfg(target_os = "macos")]
             if let Some(win) = app_for_resize.get_window("main") {
               let z = mgr_for_resize.ui_zoom_factor();
