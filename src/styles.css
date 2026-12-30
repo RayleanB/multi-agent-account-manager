@@ -15573,3 +15573,874 @@ body.wx-split-dragging {
 .account-row.active { background: color-mix(in srgb, var(--primary) 12%, transparent); border-color: transparent; box-shadow: none; }
 .settings-tab-btn { border-radius: 999px; border: none; box-shadow: none; }
 .settings-tab-btn.active { background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); }
+
+/* =====================================================================
+   界面大改第一轮：Notion + macOS 气质（桌面）
+   - 外壳从「浮动玻璃卡片」改为贴边分栏：细分隔线、实色暖灰、小圆角
+   - 页签改 macOS segmented control；账号栏改 Notion 列表行
+   - 设置改 Notion 式左导航（分组+图标）+ 分组卡片表单
+   - 控件统一：小圆角按钮/输入、macOS toggle、克制阴影
+   约束：不恢复 backdrop blur/透镜（Windows 全局禁用规则保持）；
+   栏宽/顶栏高/平台钮 pitch 不变；外壳去 padding/gap 后网页面积变大，
+   bounds 由 syncDesktopLeftPaneWidthToBackend 实测 DOM 同步。
+   全部作用域限定 .wx-desktop，移动端不受影响。
+   ===================================================================== */
+:root {
+  --nt-bg: #f7f4ee;        /* 侧栏/列表底 */
+  --nt-panel: #fbf9f5;     /* 主面板/弹窗底 */
+  --nt-card: #fffdf9;      /* 分组卡片 */
+  --nt-rail: #f1ece3;      /* 平台栏 */
+  --nt-hover: rgba(74, 64, 52, 0.055);
+  --nt-active: rgba(74, 64, 52, 0.105);
+  --nt-seg-bg: rgba(74, 64, 52, 0.08);
+  --nt-seg-active: #fffdf9;
+  --modal-footer-bg: #fbf9f5;
+}
+:root[data-theme="dark"] {
+  --nt-bg: #2e2b28;
+  --nt-panel: #35322e;
+  --nt-card: #3a3733;
+  --nt-rail: #2a2825;
+  --nt-hover: rgba(255, 250, 240, 0.06);
+  --nt-active: rgba(255, 250, 240, 0.115);
+  --nt-seg-bg: rgba(255, 250, 240, 0.09);
+  --nt-seg-active: #4a4640;
+  --modal-footer-bg: #35322e;
+}
+/* wx 变量整体切到暖灰（此前账号栏/平台栏仍是冷灰+微信绿，是「没变化」主因） */
+.desktop-shell.wx-desktop,
+:root[data-theme="dark"] .desktop-shell.wx-desktop {
+  --wx-rail-bg: var(--nt-rail);
+  --wx-rail-icon: var(--text-sub);
+  --wx-rail-hover: var(--nt-hover);
+  --wx-rail-hover-text: var(--text-main);
+  --wx-rail-active: var(--primary);
+  --wx-rail-divider: var(--border);
+  --wx-list-bg: var(--nt-bg);
+  --wx-list-hover: var(--nt-hover);
+  --wx-list-active: var(--nt-active);
+  --wx-stage-bg: var(--nt-panel);
+  --wx-header-bg: var(--nt-panel);
+  --wx-drawer-bg: var(--nt-panel);
+  --wx-composer-bg: var(--nt-panel);
+  --wx-card-bg: var(--nt-card);
+  --wx-input-bg: var(--nt-card);
+  --wx-border: var(--border);
+  --wx-text: var(--text-main);
+  --wx-text-sub: var(--text-sub);
+  --wx-text-muted: var(--text-muted);
+  --wx-accent: var(--primary);
+  --wx-accent-hover: var(--primary-hover);
+}
+
+/* ---- 外壳：贴边分栏，去浮卡 ---- */
+.desktop-shell.wx-desktop {
+  padding: 0;
+  gap: 0;
+  background: var(--nt-bg);
+}
+.wx-desktop .lg-blobs,
+.wx-desktop .lg-lens-layer { display: none !important; }
+.wx-desktop .wx-workspace-body { gap: 0; }
+.wx-desktop .wx-rail,
+.wx-desktop .wx-middle-col,
+.wx-desktop .wx-split-social-list-col,
+.wx-desktop .wx-stage,
+.wx-desktop .wx-split-social-pane,
+.wx-desktop .glass-topbar,
+.wx-desktop .glass-split-left-card,
+:root[data-platform="windows"] .wx-desktop .wx-rail,
+:root[data-platform="windows"] .wx-desktop .wx-middle-col,
+:root[data-platform="windows"] .wx-desktop .wx-split-social-list-col,
+:root[data-platform="windows"] .wx-desktop .wx-split-social-pane,
+:root[data-platform="windows"] .wx-desktop .wx-rail.wx-split-right-rail.lg-dock-rail,
+:root[data-platform="windows"] .wx-desktop .wx-stage,
+:root[data-platform="windows"] .wx-desktop .glass-topbar,
+:root[data-platform="windows"] .wx-desktop .glass-split-left-card {
+  border-radius: 0 !important;
+  border: none;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.wx-desktop .wx-rail,
+:root[data-platform="windows"] .wx-desktop .wx-rail { background: var(--nt-rail) !important; border-right: 1px solid var(--border); }
+.wx-desktop .wx-rail.wx-split-right-rail,
+:root[data-platform="windows"] .wx-desktop .wx-rail.wx-split-right-rail.lg-dock-rail {
+  background: var(--nt-rail) !important; border-right: none; border-left: 1px solid var(--border);
+}
+.wx-desktop .wx-middle-col,
+:root[data-platform="windows"] .wx-desktop .wx-middle-col { background: var(--nt-bg) !important; border-right: 1px solid var(--border); }
+.wx-desktop .wx-split-social-list-col,
+:root[data-platform="windows"] .wx-desktop .wx-split-social-list-col { background: var(--nt-bg) !important; border-left: 1px solid var(--border); }
+.wx-desktop .wx-stage,
+.wx-desktop .wx-split-social-pane,
+.wx-desktop .glass-split-left-card,
+:root[data-platform="windows"] .wx-desktop .wx-stage,
+:root[data-platform="windows"] .wx-desktop .wx-split-social-pane,
+:root[data-platform="windows"] .wx-desktop .glass-split-left-card { background: var(--nt-panel) !important; }
+.wx-desktop .glass-topbar,
+:root[data-platform="windows"] .wx-desktop .glass-topbar {
+  background: var(--nt-panel) !important;
+  border-bottom: 1px solid var(--border);
+}
+.wx-desktop .wx-middle-col .wx-search-bar,
+.wx-desktop .wx-split-social-list-col .wx-search-bar,
+.wx-desktop .wx-middle-col .wx-list-scroll,
+.wx-desktop .wx-split-social-list-col .wx-list-scroll { border-radius: 0; }
+.wx-desktop .wx-search-bar,
+.wx-desktop .wx-stage-header {
+  background: transparent;
+  border-bottom: 1px solid var(--border);
+}
+.wx-desktop .wx-list-scroll { padding: 2px 0 12px; }
+
+/* ---- 顶栏：macOS 工具栏 + segmented 页签 ---- */
+.wx-desktop .glass-topbar-title { font-size: 13px; font-weight: 650; letter-spacing: 0.1px; }
+.wx-desktop .glass-topbar-brand-img { width: 20px; height: 20px; border-radius: 5px; }
+.wx-desktop .lg-topbar-nav-chips {
+  background: var(--nt-seg-bg);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 1px;
+  margin-left: 10px;
+}
+.wx-desktop .lg-topbar-chip {
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: var(--text-sub);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+}
+.wx-desktop .lg-topbar-chip:hover { background: transparent; color: var(--text-main); }
+.wx-desktop .lg-topbar-chip.active {
+  background: var(--nt-seg-active);
+  color: var(--text-main);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(74, 64, 52, 0.14), 0 0 0 0.5px rgba(74, 64, 52, 0.06);
+}
+.wx-desktop .glass-seg-pill {
+  background: var(--nt-seg-bg);
+  border: none;
+  border-radius: 7px;
+  padding: 2px;
+  gap: 1px;
+  box-shadow: none;
+}
+.wx-desktop .lg-topbar-nav-chips .glass-seg-pill {
+  background: transparent;
+  border-left: 1px solid var(--border-strong);
+  border-radius: 0;
+  margin-left: 5px;
+  padding: 0 0 0 5px;
+}
+.wx-desktop .glass-seg-btn {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-sub);
+}
+.wx-desktop .glass-seg-btn:hover { color: var(--text-main); }
+.wx-desktop .glass-seg-btn.active,
+:root[data-theme="dark"] .wx-desktop .glass-seg-btn.active {
+  background: var(--nt-seg-active);
+  color: var(--text-main);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(74, 64, 52, 0.14), 0 0 0 0.5px rgba(74, 64, 52, 0.06);
+}
+.wx-desktop .glass-seg-btn.icon-pill { padding: 0 7px; }
+.wx-desktop .glass-icon-pill {
+  width: 27px; height: 27px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-sub);
+  box-shadow: none;
+}
+.wx-desktop .glass-icon-pill:hover { background: var(--nt-hover); color: var(--text-main); }
+.wx-desktop .glass-icon-pill.active { background: var(--nt-active); color: var(--text-main); }
+.wx-desktop .glass-cmd-pill {
+  height: 26px;
+  padding: 0 6px 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--nt-bg);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+}
+.wx-desktop .glass-cmd-pill:hover { color: var(--text-main); border-color: var(--border-strong); }
+.wx-desktop .glass-cmd-kbd {
+  font-size: 10.5px; font-weight: 550;
+  padding: 1px 5px; border-radius: 4px;
+  background: var(--nt-card); border: 1px solid var(--border); color: var(--text-sub);
+}
+.wx-desktop .glass-account-pill {
+  height: 27px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 12.5px;
+  font-weight: 550;
+  box-shadow: none;
+}
+.wx-desktop .glass-account-pill:hover { background: var(--nt-hover); }
+.wx-desktop .wx-chip-unread { background: var(--danger); }
+
+/* ---- 平台栏：扁平图标钮（34px pitch 不变） ---- */
+.wx-desktop .wx-rail .wx-rail-btn,
+.wx-desktop .wx-rail .wx-rail-util-btn { border-radius: 7px; }
+.wx-desktop .wx-rail .wx-rail-btn:hover,
+.wx-desktop .wx-rail .wx-rail-util-btn:hover { background: var(--nt-hover); color: var(--text-main); }
+.wx-desktop .wx-rail .wx-rail-btn.active { background: var(--nt-active); color: var(--text-main); }
+.wx-desktop .wx-rail .wx-rail-util-btn.active { background: var(--nt-active); color: var(--primary); }
+.wx-desktop .lg-dock-app-tile {
+  width: 28px; height: 28px;
+  border-radius: 7px;
+  box-shadow: none;
+}
+.wx-desktop .lg-dock-app-tile.ai-prov {
+  background: var(--nt-card);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+}
+.wx-desktop .wx-rail-btn.active .lg-dock-app-tile.ai-prov {
+  border-color: color-mix(in srgb, var(--primary) 50%, var(--border));
+}
+.wx-desktop .lg-dock-provider-logo { width: 20px; height: 20px; border-radius: 5px; }
+.wx-desktop .lg-dock-domain-switch {
+  background: var(--nt-seg-bg);
+  border: none;
+  border-radius: 7px;
+  padding: 2px;
+}
+.wx-desktop .lg-dock-domain-btn { border-radius: 5px; color: var(--text-sub); }
+.wx-desktop .lg-dock-domain-btn:hover { background: transparent; color: var(--text-main); }
+.wx-desktop .lg-dock-domain-btn.active,
+:root[data-theme="dark"] .wx-desktop .lg-dock-domain-btn.active {
+  background: var(--nt-seg-active);
+  color: var(--text-main);
+  box-shadow: 0 1px 2px rgba(74, 64, 52, 0.14);
+}
+.wx-desktop .wx-rail-dock-toggle,
+.wx-desktop .lg-dock-pager-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 6px;
+  color: var(--text-sub);
+  box-shadow: none;
+}
+.wx-desktop .wx-rail-dock-toggle:hover,
+.wx-desktop .lg-dock-pager-btn:hover { background: var(--nt-hover); color: var(--text-main); border-color: transparent; }
+.wx-desktop .lg-dock-dot { border-color: var(--nt-rail); }
+.wx-desktop .lg-dock-dot.unread { background: var(--danger); }
+
+/* ---- 账号栏：Notion 列表行 ---- */
+.wx-desktop .wx-search-box {
+  height: 28px;
+  background: var(--nt-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0 8px;
+}
+.wx-desktop .wx-search-box:focus-within { border-color: var(--primary); }
+.wx-desktop .wx-search-input { font-size: 12.5px; color: var(--text-main); }
+.wx-desktop .wx-plus-btn {
+  width: 28px; height: 28px; flex-basis: 28px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-sub);
+  box-shadow: none;
+}
+.wx-desktop .wx-plus-btn:hover { background: var(--nt-hover); color: var(--text-main); }
+.wx-desktop .wx-plus-btn.active { background: var(--nt-active); color: var(--text-main); }
+.wx-desktop .wx-group-head {
+  padding: 14px 10px 4px 12px;
+  gap: 5px;
+  border-radius: 0;
+}
+.wx-desktop .wx-group-head:hover { background: transparent; }
+.wx-desktop .wx-group-head:hover .wx-group-title { color: var(--text-main); }
+.wx-desktop .wx-chevron { color: var(--text-muted); }
+.wx-desktop .wx-chevron svg { width: 11px; height: 11px; }
+.wx-desktop .wx-group-logo-wrap { width: 15px; height: 15px; }
+.wx-desktop .wx-group-logo { width: 14px; height: 14px; border-radius: 4px; }
+.wx-desktop .wx-group-icon-pill { width: 15px; height: 15px; border-radius: 4px; background: var(--text-muted); }
+.wx-desktop .wx-group-icon-pill.ext { background: var(--primary); }
+.wx-desktop .wx-group-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--text-sub);
+}
+.wx-desktop .wx-group-count {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.wx-desktop .wx-group-add-btn {
+  width: 20px; height: 20px;
+  border-radius: 5px;
+  color: var(--text-muted);
+}
+.wx-desktop .wx-group-add-btn:hover { background: var(--nt-hover); color: var(--text-main); }
+.wx-desktop .wx-contact-row,
+.wx-desktop .wx-contact-row.account-row,
+.wx-desktop .wx-chat-row {
+  margin: 1px 6px;
+  padding: 6px 8px;
+  gap: 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+}
+.wx-desktop .wx-contact-row:hover,
+.wx-desktop .wx-contact-row.account-row:hover,
+.wx-desktop .wx-chat-row:hover { background: var(--nt-hover); }
+.wx-desktop .wx-contact-row.active,
+.wx-desktop .wx-contact-row.account-row.active,
+.wx-desktop .wx-chat-row.active { background: var(--nt-active); }
+.wx-desktop .wx-chat-row.pinned { background: var(--nt-hover); }
+.wx-desktop .wx-contact-avatar {
+  width: 30px; height: 30px; flex-basis: 30px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: none;
+}
+.wx-desktop .wx-chat-avatar {
+  width: 34px; height: 34px; flex-basis: 34px;
+  border-radius: 7px;
+  box-shadow: none;
+}
+.wx-desktop .wx-avatar-img { border-radius: 7px; }
+.wx-desktop .wx-ext-avatar { background: var(--primary); }
+.wx-desktop .wx-group-avatar { background: var(--online); }
+.wx-desktop .wx-contact-meta, .wx-desktop .wx-chat-body { gap: 1px; }
+.wx-desktop .wx-contact-name, .wx-desktop .wx-chat-name {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text-main);
+}
+.wx-desktop .wx-contact-row.active .wx-contact-name { font-weight: 650; }
+.wx-desktop .wx-contact-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.wx-desktop .wx-presence-dot { border-color: var(--nt-bg); }
+.wx-desktop .wx-contact-row.active .wx-presence-dot { border-color: var(--nt-bg); }
+.wx-desktop .wx-quota-strip { margin-top: 4px; gap: 7px; }
+.wx-desktop .wx-quota-bar {
+  width: 46px; height: 3px;
+  background: color-mix(in srgb, var(--border-strong) 55%, transparent);
+}
+.wx-desktop .wx-quota-bar > i { background: var(--online); }
+.wx-desktop .wx-quota-bar.low > i { background: #d99a2b; }
+.wx-desktop .wx-quota-bar.extra > i { background: var(--primary); }
+.wx-desktop .wx-quota-bar.limited > i { background: var(--danger); }
+.wx-desktop .wx-quota-text { font-size: 11px; color: var(--text-sub); }
+.wx-desktop .wx-row-op-btn {
+  width: 22px; height: 22px;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+}
+.wx-desktop .wx-row-op-btn:hover { background: var(--nt-card); color: var(--text-main); }
+.wx-desktop .wx-row-op-btn.danger:hover { color: var(--danger); }
+.wx-desktop .wx-contact-empty {
+  margin: 1px 6px;
+  padding: 6px 8px 6px 32px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.wx-desktop .wx-contact-empty:hover { background: var(--nt-hover); color: var(--primary); }
+.wx-desktop .reorder-btn { border-radius: 4px; color: var(--text-muted); background: transparent; border: none; }
+.wx-desktop .reorder-btn:hover:not(:disabled) { background: var(--nt-hover); color: var(--text-main); }
+/* 折叠窄条 */
+.wx-desktop .wx-mini-acc { border-radius: 8px; }
+.wx-desktop .wx-mini-acc:hover { background: var(--nt-hover); }
+.wx-desktop .wx-mini-acc.active { border-color: transparent; background: var(--nt-active); }
+.wx-desktop .wx-mini-ring { border-radius: 9px; background: transparent; padding: 0; }
+.wx-desktop .wx-mini-avatar { width: 32px; height: 32px; border-radius: 8px; background: var(--nt-card); color: var(--text-main); }
+.wx-desktop .wx-mini-expand {
+  border-radius: 6px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-sub);
+}
+.wx-desktop .wx-mini-expand:hover { background: var(--nt-hover); color: var(--text-main); }
+
+/* ---- 控件统一 ---- */
+.wx-desktop .btn {
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--nt-card);
+  color: var(--text-main);
+  font-size: 12.5px;
+  font-weight: 550;
+  box-shadow: none;
+}
+.wx-desktop .btn:hover:not(:disabled) { background: var(--nt-hover); }
+.wx-desktop .btn.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+  box-shadow: none;
+}
+.wx-desktop .btn.primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+.wx-desktop .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.wx-desktop .btn.danger:hover:not(:disabled) { background: var(--danger-hover); border-color: var(--danger-hover); }
+.wx-desktop .btn.danger-outline {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  color: var(--danger);
+}
+.wx-desktop .btn.danger-outline:hover:not(:disabled) { background: var(--danger-soft); }
+.wx-desktop .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.wx-desktop .mini-btn {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: var(--nt-card);
+  color: var(--text-main);
+  font-size: 11.5px;
+  font-weight: 550;
+  box-shadow: none;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.wx-desktop .mini-btn:hover:not(:disabled) { background: var(--nt-hover); }
+.wx-desktop .icon-btn, .wx-desktop .ghost-icon-btn { border-radius: 6px; box-shadow: none; }
+.wx-desktop .modal-input,
+.wx-desktop select.modal-input,
+.wx-desktop textarea.modal-input {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--nt-card);
+  color: var(--text-main);
+  font-size: 13px;
+  box-shadow: none;
+}
+.wx-desktop textarea.modal-input { height: auto; padding: 8px 10px; line-height: 1.55; }
+.wx-desktop .modal-input:hover:not(:disabled) { border-color: color-mix(in srgb, var(--border-strong) 70%, var(--text-muted)); }
+.wx-desktop .modal-input:focus {
+  border-color: var(--primary);
+  background: var(--nt-card);
+  outline: none;
+  box-shadow: none;
+}
+.wx-desktop select.modal-input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 26px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%239a9486' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  cursor: pointer;
+}
+/* macOS toggle */
+.wx-desktop .setting-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 36px; height: 21px;
+  flex: 0 0 36px;
+  border-radius: 999px;
+  border: none;
+  background: color-mix(in srgb, var(--border-strong) 75%, transparent);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.16s ease;
+  accent-color: auto;
+}
+.wx-desktop .setting-checkbox::after {
+  content: "";
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 17px; height: 17px;
+  border-radius: 50%;
+  background: #fffdf9;
+  box-shadow: 0 1px 3px rgba(74, 64, 52, 0.28);
+  transition: transform 0.16s ease;
+}
+.wx-desktop .setting-checkbox:checked { background: var(--primary); }
+.wx-desktop .setting-checkbox:checked::after { transform: translateX(15px); }
+.wx-desktop .setting-checkbox:disabled { opacity: 0.45; cursor: not-allowed; }
+.wx-desktop .setting-checkbox:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* 普通复选框 */
+.wx-desktop input[type="checkbox"]:not(.setting-checkbox) {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 15px; height: 15px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--nt-card);
+  cursor: pointer;
+  vertical-align: -2px;
+}
+.wx-desktop input[type="checkbox"]:not(.setting-checkbox):checked {
+  background-color: var(--primary);
+  border-color: var(--primary);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+}
+.wx-desktop input[type="range"] { accent-color: var(--primary); }
+.wx-desktop button:focus-visible,
+.wx-desktop [role="tab"]:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+/* ---- 弹窗 / 菜单 / toast ---- */
+.wx-desktop > .inline-modal {
+  background: rgba(51, 48, 43, 0.34);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+:root[data-theme="dark"] .wx-desktop > .inline-modal { background: rgba(20, 18, 16, 0.5); }
+.wx-desktop > .inline-modal .modal-card,
+:root[data-platform="windows"] .wx-desktop > .inline-modal .modal-card {
+  background: var(--nt-panel) !important;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 18px 48px rgba(51, 44, 34, 0.22), 0 2px 8px rgba(51, 44, 34, 0.10);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+:root[data-theme="dark"] .wx-desktop > .inline-modal .modal-card,
+:root[data-platform="windows"][data-theme="dark"] .wx-desktop > .inline-modal .modal-card {
+  background: var(--nt-panel) !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.wx-desktop .modal-title { font-size: 15px; font-weight: 650; }
+.wx-desktop .modal-close-x {
+  width: 26px; height: 26px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+.wx-desktop .modal-close-x:hover { background: var(--nt-hover); color: var(--text-main); }
+.wx-desktop .inline-modal .modal-footer {
+  background: var(--nt-panel);
+  border-top: 1px solid var(--border);
+  padding: 12px 0 2px;
+}
+.wx-desktop .wx-plus-menu,
+:root[data-platform="windows"] .wx-desktop .wx-plus-menu {
+  background: var(--nt-panel) !important;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 10px 32px rgba(51, 44, 34, 0.18), 0 1px 4px rgba(51, 44, 34, 0.08);
+  padding: 5px;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.wx-desktop .wx-plus-item {
+  border-radius: 5px;
+  padding: 6px 9px;
+  font-size: 12.5px;
+  color: var(--text-main);
+}
+.wx-desktop .wx-plus-item:hover { background: var(--nt-hover); }
+.wx-desktop .wx-plus-divider { background: var(--border); margin: 4px 6px; }
+.wx-desktop > .wx-top-toast,
+:root[data-platform="windows"] .wx-desktop > .wx-top-toast {
+  background: var(--nt-card) !important;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 10px 32px rgba(51, 44, 34, 0.18);
+  color: var(--text-main);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.wx-desktop .wx-seam-toggle-btn,
+:root[data-platform="windows"] .wx-desktop .wx-seam-toggle-btn {
+  background: var(--nt-card) !important;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgba(51, 44, 34, 0.12);
+  color: var(--text-sub);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.wx-desktop .wx-seam-toggle-btn:hover { color: var(--primary); background: var(--nt-card) !important; }
+.wx-desktop .wx-quota-popover {
+  background: var(--nt-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-main);
+  box-shadow: 0 10px 32px rgba(51, 44, 34, 0.18);
+}
+.wx-desktop .preset-chip,
+.wx-desktop .notify-preset-btn {
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--nt-card);
+  color: var(--text-main);
+  font-weight: 550;
+  box-shadow: none;
+}
+.wx-desktop .preset-chip:hover,
+.wx-desktop .notify-preset-btn:hover { background: var(--nt-hover); }
+.wx-desktop .preset-chip.active,
+.wx-desktop .notify-preset-btn.active {
+  background: var(--primary-soft);
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  color: var(--primary);
+}
+.wx-desktop .appearance-seg {
+  background: var(--nt-seg-bg);
+  border: none;
+  border-radius: 7px;
+  padding: 2px;
+  gap: 1px;
+}
+.wx-desktop .appearance-seg-btn {
+  border: none;
+  border-radius: 5px;
+  padding: 4px 11px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-sub);
+}
+.wx-desktop .appearance-seg-btn:hover { color: var(--text-main); }
+.wx-desktop .appearance-seg-btn.active {
+  background: var(--nt-seg-active);
+  color: var(--text-main);
+  font-weight: 600;
+  border-color: transparent;
+  box-shadow: 0 1px 2px rgba(74, 64, 52, 0.14);
+}
+.wx-desktop .appearance-swatch { box-shadow: none; border: 1px solid var(--border); }
+.wx-desktop .appearance-swatch:hover { transform: none; }
+.wx-desktop .appearance-swatch.active { box-shadow: 0 0 0 2px var(--nt-panel), 0 0 0 3.5px var(--primary); }
+
+/* ---- 设置弹窗：Notion 左导航 + 分组卡片 ---- */
+.wx-desktop > .inline-modal .settings-modal-card.is-two-col {
+  width: min(920px, calc(100vw - 48px));
+  height: min(660px, 88vh, calc(100vh - 48px));
+  border-radius: 10px;
+  padding: 0;
+}
+.wx-desktop .settings-nav-col {
+  width: 208px;
+  flex: 0 0 208px;
+  padding: 14px 8px 12px;
+  gap: 1px;
+  background: var(--nt-bg);
+  border-right: 1px solid var(--border);
+}
+.wx-desktop .settings-nav-title {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-main);
+  padding: 2px 10px 6px;
+}
+.wx-desktop .settings-nav-group {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  padding: 14px 10px 4px;
+}
+.wx-desktop .settings-nav-item {
+  height: 30px;
+  padding: 0 10px;
+  gap: 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-sub);
+  font-size: 13px;
+  font-weight: 450;
+  box-shadow: none;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  cursor: pointer;
+}
+.wx-desktop .settings-nav-item:hover:not(:disabled) { background: var(--nt-hover); color: var(--text-main); }
+.wx-desktop .settings-nav-item.active {
+  background: var(--nt-active);
+  color: var(--text-main);
+  font-weight: 600;
+  border: none;
+  box-shadow: none;
+}
+.wx-desktop .settings-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px; height: 16px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+.wx-desktop .settings-nav-item.active .settings-nav-icon { color: var(--primary); }
+.wx-desktop .settings-nav-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-desktop .settings-nav-footer { border-top: 1px solid var(--border); padding-top: 8px; margin-top: auto; }
+.wx-desktop .settings-nav-link {
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  color: var(--text-sub);
+  font-size: 13px;
+  font-weight: 450;
+}
+.wx-desktop .settings-nav-link:hover { background: var(--nt-hover); color: var(--text-main); }
+.wx-desktop .settings-nav-badge {
+  border-radius: 5px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 600;
+}
+.wx-desktop .settings-content-col { padding: 0; background: var(--nt-panel); }
+.wx-desktop .settings-content-head {
+  padding: 18px 28px 2px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: 0.1px;
+  border-bottom: none;
+}
+.wx-desktop .settings-content-col .settings-tab-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 28px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wx-desktop .settings-content-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 28px;
+  border-top: 1px solid var(--border);
+  background: var(--nt-panel);
+  flex-shrink: 0;
+}
+.wx-desktop .settings-content-col .settings-tab-body > * { flex-shrink: 0; }
+/* 分组卡片 + 桌面密度列表行 */
+.wx-desktop .settings-tab-body .appearance-section,
+.wx-desktop .settings-tab-body .notify-sound-panel {
+  background: var(--nt-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px 14px;
+  gap: 0;
+}
+.wx-desktop .settings-tab-body .setting-row {
+  background: var(--nt-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  gap: 16px;
+}
+.wx-desktop .settings-tab-body .appearance-section .setting-row,
+.wx-desktop .settings-tab-body .notify-sound-panel .setting-row {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 10px 0 !important;
+}
+.wx-desktop .settings-tab-body .appearance-row-head,
+.wx-desktop .settings-tab-body .notify-sound-row {
+  padding: 10px 0;
+}
+.wx-desktop .settings-tab-body .appearance-section > *:not(:last-child),
+.wx-desktop .settings-tab-body .notify-sound-panel > *:not(:last-child) {
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+}
+.wx-desktop .settings-tab-body .setting-field {
+  background: var(--nt-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+.wx-desktop .appearance-title { font-size: 13px; font-weight: 550; }
+.wx-desktop .appearance-sub { font-size: 12px; color: var(--text-muted); line-height: 1.5; margin-top: 1px; }
+.wx-desktop .setting-label { font-size: 13px; font-weight: 550; }
+.wx-desktop .notify-sound-label { font-size: 13px; font-weight: 550; color: var(--text-main); height: auto; }
+.wx-desktop .settings-tab-body .modal-hint { font-size: 11.5px; color: var(--text-muted); }
+@media (max-width: 720px) {
+  .wx-desktop .settings-nav-col { width: 100%; flex-basis: auto; }
+  .wx-desktop .settings-nav-group { display: none; }
+}
+
+/* ---- 大改补丁：筛选/舞台头/群聊 ---- */
+.wx-desktop .wx-chat-filter-bar { padding: 7px 10px; gap: 3px; background: transparent; }
+.wx-desktop .wx-chat-filter-pill {
+  height: 23px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-sub);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.wx-desktop .wx-chat-filter-pill:hover { background: var(--nt-hover); color: var(--text-main); }
+.wx-desktop .wx-chat-filter-pill.active { background: var(--nt-active); color: var(--text-main); font-weight: 600; }
+.wx-desktop .wx-chat-filter-config-btn {
+  width: 23px; height: 23px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+}
+.wx-desktop .wx-chat-filter-config-btn:hover { background: var(--nt-hover); color: var(--text-main); }
+.wx-desktop .wx-hdr-btn {
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-sub);
+  box-shadow: none;
+  font-weight: 550;
+}
+.wx-desktop .wx-hdr-btn:hover { background: var(--nt-hover); color: var(--text-main); }
+.wx-desktop .wx-hdr-btn.active { background: var(--nt-active); color: var(--text-main); }
+.wx-desktop .wx-hdr-btn.danger:hover { color: var(--danger); background: var(--danger-soft); }
+.wx-desktop .settings-tab-body .appearance-section > .appearance-swatches,
+.wx-desktop .settings-tab-body .appearance-section > .preset-chips { padding: 10px 0; }
+.wx-desktop .wx-pools-head-card,
+.wx-desktop .wx-pool-card {
+  background: var(--nt-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: none;
+}
+.wx-desktop .group-input-row {
+  background: var(--nt-card);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: none;
+}
+.wx-desktop .group-input-row:focus-within { border-color: var(--primary); }
+.wx-desktop .group-send-btn { border-radius: 6px; }
+.wx-desktop .group-bubble { border-radius: 10px; box-shadow: none; }
+.wx-desktop .group-bubble.assistant { background: var(--nt-card); border: 1px solid var(--border); }
+.wx-desktop .group-bubble.user { background: var(--primary); }
+.wx-desktop .wx-stage-route-pill {
+  border-radius: 6px;
+  background: var(--nt-hover);
+  color: var(--text-sub);
+  font-size: 11px;
+  font-weight: 550;
+}

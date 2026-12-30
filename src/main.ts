@@ -2074,6 +2074,15 @@ const ICON_TEMPLATE = `<svg width="13" height="13" viewBox="0 0 24 24" fill="non
 const ICON_HISTORY = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>`;
 const ICON_BRAIN = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/><path d="M17.599 6.5a3 3 0 0 0 .399-1.375"/><path d="M6.003 5.125A3 3 0 0 0 6.401 6.5"/><path d="M3.477 10.896a4 4 0 0 1 .585-.396"/><path d="M19.938 10.5a4 4 0 0 1 .585.396"/><path d="M6 18a4 4 0 0 1-1.967-.516"/><path d="M19.967 17.484A4 4 0 0 1 18 18"/></svg>`;
 const ICON_NOTEBOOK_SM = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="8" y1="7" x2="15" y2="7"/></svg>`;
+// 设置左导航图标（Notion 式：15px 线性图标，统一 1.8 线宽）
+const SETTINGS_TAB_ICONS: Record<string, string> = {
+  general: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2.2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="7" cy="18" r="2.2"/></svg>`,
+  appearance: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/></svg>`,
+  notifications: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>`,
+  automation: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+  integrations: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v5"/></svg>`,
+  network: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18"/></svg>`,
+};
 
 const CUSTOM_SITE_PRESETS: Array<{ name: string; shortName: string; entryUrl: string; allowedHosts: string }> = [
   { name: "ChatGPT", shortName: "GPT", entryUrl: "https://chatgpt.com/", allowedHosts: "auth.openai.com, openai.com" },
@@ -8702,13 +8711,13 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
     const mhWebCount = mhAccounts.length - mhLightweightCount;
     const isMobile = isMobilePlatform(state.platform);
     const supportsProxy = supportsAccountProxy(state.platform);
-    const settingsTabs: Array<{ id: SettingsTab; label: string }> = [
-      { id: "general", label: t("常规") },
-      { id: "appearance", label: t("外观") },
-      { id: "automation", label: t("智能与保活") },
-      { id: "notifications", label: t("消息提醒") },
-      ...(!isMobile ? [{ id: "integrations" as const, label: t("扩展与通道") }] : []),
-      { id: "network" as const, label: t("网络与诊断") },
+    const settingsTabs: Array<{ id: SettingsTab; label: string; group: string }> = [
+      { id: "general", label: t("常规"), group: t("偏好") },
+      { id: "appearance", label: t("外观"), group: t("偏好") },
+      { id: "notifications", label: t("消息提醒"), group: t("偏好") },
+      { id: "automation", label: t("智能与保活"), group: t("高级") },
+      ...(!isMobile ? [{ id: "integrations" as const, label: t("扩展与通道"), group: t("高级") }] : []),
+      { id: "network" as const, label: t("网络与诊断"), group: t("高级") },
     ];
     const requestedTab = modal.tab;
     const activeTab: SettingsTab = settingsTabs.some((tb) => tb.id === requestedTab)
@@ -9257,10 +9266,11 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                 <div class="settings-nav-title">${tHtml("设置")}</div>
                 ${settingsTabs
                   .map(
-                    (tb) => `
+                    (tb, tbIdx) => `
+                      ${tbIdx === 0 || settingsTabs[tbIdx - 1].group !== tb.group ? `<div class="settings-nav-group">${escapeHtml(tb.group)}</div>` : ""}
                       <button class="settings-nav-item${activeTab === tb.id ? " active" : ""}" type="button" role="tab" aria-selected="${activeTab === tb.id ? "true" : "false"}" data-settings-tab="${tb.id}" ${saving ? "disabled" : ""}>
-                        <span class="settings-nav-dot" aria-hidden="true"></span>
-                        <span>${escapeHtml(tb.label)}</span>
+                        <span class="settings-nav-icon" aria-hidden="true">${SETTINGS_TAB_ICONS[tb.id] ?? ""}</span>
+                        <span class="settings-nav-label">${escapeHtml(tb.label)}</span>
                       </button>
                     `
                   )
@@ -16373,7 +16383,7 @@ function renderNow(): void {
       goo: false,
       itemSelector: ".settings-nav-item",
       activeSelector: ".settings-nav-item.active",
-      iconSelector: ".settings-nav-dot",
+      iconSelector: ".settings-nav-icon",
       onSelect: (el) => el.click(),
     });
     if (shouldAnimateModal && modal.kind !== "none") {
