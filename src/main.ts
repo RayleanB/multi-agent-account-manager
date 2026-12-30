@@ -2657,7 +2657,7 @@ const SYNC_INCLUDE_FULL_CONFIG_KEY = "maam_sync_include_full_config_v1";
 const DESKTOP_RAIL_DEFAULT_W = 44;
 const DESKTOP_RAIL_MIN_W = 40;
 const DESKTOP_RAIL_MAX_W = 64;
-const DESKTOP_LIST_MINI_W = 56;
+const DESKTOP_LIST_MINI_W = 64;
 const DESKTOP_RAIL_COLLAPSE_THRESHOLD = 36;
 const DESKTOP_LIST_DEFAULT_W = 268;
 const DESKTOP_LIST_MIN_W = 180;
@@ -3665,6 +3665,7 @@ function buildDesktopExtensionContext(state: ManagerSnapshot): DesktopExtensionC
 function syncDesktopOverlayActive(): void {
   if (!snapshot || isMobilePlatform(snapshot.platform)) return;
   const shouldHide =
+    quotaPopoverOverlayActive ||
     modal.kind !== "none" ||
     hasActiveExtensionModal() ||
     Boolean(findDesktopExtensionTab(desktopTab)?.hidesNativeWebview) ||
@@ -4161,11 +4162,16 @@ function renderSidebarQuotaStrip(acc: AccountRecord, summary: SidebarQuotaSummar
 }
 
 let activeQuotaHoverKey = "";
+let quotaPopoverOverlayActive = false;
 let activeQuotaHoverHtml = "";
 let suppressQuotaScrollHideUntil = 0;
 
 function hideQuotaHoverPopover(): void {
   activeQuotaHoverKey = "";
+  if (quotaPopoverOverlayActive) {
+    quotaPopoverOverlayActive = false;
+    syncDesktopOverlayActive();
+  }
   activeQuotaHoverHtml = "";
   const el = document.querySelector<HTMLElement>("#wx-quota-hover-popover");
   if (el) {
@@ -4240,8 +4246,22 @@ function showQuotaHoverPopover(stripEl: HTMLElement, fromRerender = false): void
   const rowRect = (stripEl.closest<HTMLElement>(".wx-chat-row, .wx-contact-row") || stripEl).getBoundingClientRect();
   const middleCol = stripEl.closest<HTMLElement>(".wx-middle-col");
   const colRect = middleCol?.getBoundingClientRect() ?? rowRect;
-  const left = Math.max(8, Math.round(colRect.left + 8));
-  const width = Math.max(168, Math.round(colRect.width - 16));
+  const insideList = colRect.width >= 240;
+  const width = insideList
+    ? Math.round(colRect.width - 16)
+    : Math.min(280, Math.max(220, window.innerWidth - 16));
+  let left = insideList ? Math.round(colRect.left + 8) : Math.round(colRect.right + 8);
+  if (left + width > window.innerWidth - 8) {
+    left = Math.max(8, Math.round(colRect.left - width - 8));
+  }
+  // 详情框超出账号栏时会伸到原生账号网页上方，manager DOM 会被原生层盖住；
+  // 此时临时走 modal overlay 通道隐藏原生网页，关框时恢复。
+  const stageLeft = document.querySelector<HTMLElement>(".wx-stage")?.getBoundingClientRect().left ?? window.innerWidth;
+  const needsOverlay = left + width > stageLeft + 2;
+  if (needsOverlay !== quotaPopoverOverlayActive) {
+    quotaPopoverOverlayActive = needsOverlay;
+    syncDesktopOverlayActive();
+  }
   const wasVisible = pop.style.display === "block" && pop.style.visibility !== "hidden";
 
   if (wasVisible && activeQuotaHoverKey === key && activeQuotaHoverHtml === nextHtml && !fromRerender) {

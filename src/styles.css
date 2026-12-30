@@ -16579,3 +16579,21 @@ body.wx-split-dragging {
 .wx-desktop .wx-left-rail-footer { display: flex; justify-content: center; padding: 6px 0 2px; margin-top: auto; }
 .wx-desktop .wx-list-footer { display: flex; justify-content: flex-start; padding: 6px 8px; border-top: 1px solid var(--border); flex: 0 0 auto; }
 .wx-desktop .wx-mini-footer { justify-content: center; padding: 6px 0 0; width: 100%; }
+
+/* 0.9.5.13 实机反馈：窄条加宽/图标加大、顶栏加高 */
+.wx-desktop .glass-topbar { height: 44px; flex: 0 0 44px; }
+.wx-desktop .glass-topbar .glass-icon-pill { width: 30px; height: 30px; }
+.wx-desktop .glass-topbar .glass-icon-pill svg,
+.wx-desktop .glass-topbar .glass-account-pill svg { width: 18px; height: 18px; }
+.wx-desktop .glass-topbar-brand-img { width: 23px; height: 23px; }
+.wx-desktop .glass-topbar .lg-topbar-chip,
+.wx-desktop .glass-topbar .glass-seg-btn { height: 25px; font-size: 12.5px; }
+.wx-desktop .glass-topbar .glass-cmd-pill,
+.wx-desktop .glass-topbar .glass-account-pill,
+.wx-desktop .topbar-status-pill { height: 29px; }
+.wx-desktop .wx-mini-acc { width: 50px; height: 56px; flex: 0 0 56px; flex-direction: column; gap: 1px; }
+.wx-desktop .wx-mini-ring { width: 42px; height: 42px; }
+.wx-desktop .wx-mini-avatar { width: 38px; height: 38px; border-radius: 10px; font-size: 14px; }
+.wx-desktop .wx-mini-pct { font-size: 10.5px; }
+.wx-desktop .wx-mini-expand { width: 38px; height: 30px; flex-basis: 30px; }
+.wx-quota-popover { max-width: calc(100vw - 16px); }

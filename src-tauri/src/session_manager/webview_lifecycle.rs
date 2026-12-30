@@ -2050,6 +2050,9 @@ impl SessionManager {
             }
           );
           let _ = wv.eval(&sync_auto_js);
+          if let Some(bg_js) = mgr_for_load.web_page_bg_current_apply_js() {
+            let _ = wv.eval(&bg_js);
+          }
           if !handle_page_load {
             return;
           }

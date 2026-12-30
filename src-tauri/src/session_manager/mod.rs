@@ -1635,7 +1635,7 @@ impl SessionManager {
   /// 网页背景色（护眼色）：只改 html/body 外层背景，内容卡片保持原样。
   pub(crate) fn web_page_bg_css(color: &str) -> String {
     format!(
-      "html, body {{ background-color: {color} !important; }}"
+      "html, body, #root, #__next, #app, main, [role='main'] {{ background-color: {color} !important; }}"
     )
   }
 
@@ -1667,6 +1667,11 @@ impl SessionManager {
       }
       None => String::new(),
     }
+  }
+
+  pub(crate) fn web_page_bg_current_apply_js(&self) -> Option<String> {
+    let color = self.web_page_bg.lock().ok().and_then(|g| g.clone())?;
+    Some(Self::web_page_bg_apply_js(Some(&color)))
   }
 
   pub fn set_web_page_background(&self, app: &AppHandle, color: Option<String>) {
