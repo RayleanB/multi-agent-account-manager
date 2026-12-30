@@ -60,6 +60,8 @@ const APP_COMMANDS: &[&str] = &[
   "pick_download_directory",
   "switch_account",
   "set_modal_active",
+  "show_quota_popover",
+  "hide_quota_popover",
   "set_ui_zoom",
   "set_desktop_drawer_open",
   "set_desktop_left_pane_width",

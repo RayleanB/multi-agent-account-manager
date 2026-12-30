@@ -2868,9 +2868,6 @@ let observedDesktopStageEl: HTMLElement | null = null;
 let lastSyncedDesktopLayoutKey = "";
 let desktopLayoutSyncRetryKey = "";
 let desktopLayoutSyncRetryCount = 0;
-// 折叠账号栏悬停额度详情时，临时把原生网页右移让出详情框位置（不隐藏网页，避免白屏）；
-// 移开鼠标恢复 0。由 show/hideQuotaHoverPopover 维护，syncDesktopLeftPaneWidthToBackend 下发。
-let quotaPopoverWebviewShiftPx = 0;
 // 点非聊天页签时临时展开账号栏（不落盘），回聊天页签恢复折叠偏好。
 let desktopListAutoExpandedForTab = false;
 
@@ -2994,9 +2991,7 @@ function syncDesktopLeftPaneWidthToBackend(immediate = false): void {
     const rawTop = headerEl ? headerEl.getBoundingClientRect().bottom : 108;
     const rawRightInset = stageRect && vw > 0 ? vw - stageRect.right + 1 : 15;
     const rawBottomInset = stageRect && vh > 0 ? vh - stageRect.bottom + 1 : 15;
-    const width =
-      (Number.isFinite(rawWidth) ? Math.max(0, rawWidth) : getDesktopLeftPaneWidth()) +
-      quotaPopoverWebviewShiftPx;
+    const width = Number.isFinite(rawWidth) ? Math.max(0, rawWidth) : getDesktopLeftPaneWidth();
     const topOffset = Number.isFinite(rawTop) && rawTop > 0 ? rawTop : 108;
     const rightInset = Number.isFinite(rawRightInset) ? Math.max(0, rawRightInset) : 15;
     const bottomInset = Number.isFinite(rawBottomInset) ? Math.max(0, rawBottomInset) : 15;
@@ -4169,13 +4164,17 @@ let activeQuotaHoverKey = "";
 let activeQuotaHoverHtml = "";
 let suppressQuotaScrollHideUntil = 0;
 
+// 折叠账号栏时详情卡走独立置顶小窗（浮在原生网页上方，网页不让位不白屏）；
+// 账号栏展开时详情在栏内，用 manager DOM 即可。
+let quotaPopoverNativeShown = false;
+
 function hideQuotaHoverPopover(): void {
   activeQuotaHoverKey = "";
-  if (quotaPopoverWebviewShiftPx !== 0) {
-    quotaPopoverWebviewShiftPx = 0;
-    syncDesktopLeftPaneWidthToBackend(true);
-  }
   activeQuotaHoverHtml = "";
+  if (quotaPopoverNativeShown) {
+    quotaPopoverNativeShown = false;
+    void invoke<void>("hide_quota_popover").catch(() => {});
+  }
   const el = document.querySelector<HTMLElement>("#wx-quota-hover-popover");
   if (el) {
     el.style.display = "none";
@@ -4250,32 +4249,16 @@ function showQuotaHoverPopover(stripEl: HTMLElement, fromRerender = false): void
   const middleCol = stripEl.closest<HTMLElement>(".wx-middle-col");
   const colRect = middleCol?.getBoundingClientRect() ?? rowRect;
   const insideList = colRect.width >= 240;
-  let width = insideList
+  const width = insideList
     ? Math.round(colRect.width - 16)
     : Math.min(280, Math.max(220, window.innerWidth - 16));
   let left = insideList ? Math.round(colRect.left + 8) : Math.round(colRect.right + 8);
   if (left + width > window.innerWidth - 8) {
     left = Math.max(8, Math.round(colRect.left - width - 8));
   }
-  // 详情框超出账号栏时会伸到原生账号网页上方，manager DOM 会被原生层盖住。
-  // 不隐藏网页（会白屏）：临时把网页 bounds 右移/缩窄让出详情框位置，移开恢复。
-  const stageLeft = document.querySelector<HTMLElement>(".wx-stage")?.getBoundingClientRect().left ?? window.innerWidth;
-  let shiftPx = Math.max(0, Math.round(left + width + 8 - stageLeft));
-  if (shiftPx > 0) {
-    // 给网页至少留 300px 可见宽度；窗口太窄时先收窄详情框，不够再封顶让位。
-    const maxShift = Math.max(0, Math.round(window.innerWidth - 300 - stageLeft));
-    if (shiftPx > maxShift) {
-      const shrink = Math.min(shiftPx - maxShift, Math.max(0, width - 220));
-      width -= shrink;
-      shiftPx -= shrink;
-    }
-    shiftPx = Math.min(shiftPx, maxShift);
-  }
-  if (shiftPx !== quotaPopoverWebviewShiftPx) {
-    quotaPopoverWebviewShiftPx = shiftPx;
-    syncDesktopLeftPaneWidthToBackend(true);
-  }
-  const wasVisible = pop.style.display === "block" && pop.style.visibility !== "hidden";
+  const wasVisible =
+    (pop.style.display === "block" && pop.style.visibility !== "hidden") ||
+    quotaPopoverNativeShown;
 
   if (wasVisible && activeQuotaHoverKey === key && activeQuotaHoverHtml === nextHtml && !fromRerender) {
     return;
@@ -4289,10 +4272,9 @@ function showQuotaHoverPopover(stripEl: HTMLElement, fromRerender = false): void
 
   pop.style.left = `${left}px`;
   pop.style.width = `${width}px`;
-  if (!wasVisible) {
-    pop.style.visibility = "hidden";
-    pop.style.display = "block";
-  }
+  // 先隐藏渲染量高度（折叠时量完交给独立小窗，DOM 本身不显示）。
+  pop.style.visibility = "hidden";
+  pop.style.display = "block";
 
   const popHeight = pop.offsetHeight || 96;
   const top =
@@ -4300,7 +4282,30 @@ function showQuotaHoverPopover(stripEl: HTMLElement, fromRerender = false): void
       ? Math.round(rowRect.bottom + 6)
       : Math.max(8, Math.round(rowRect.top - popHeight - 6));
   pop.style.top = `${top}px`;
-  pop.style.visibility = "visible";
+
+  if (insideList) {
+    if (quotaPopoverNativeShown) {
+      quotaPopoverNativeShown = false;
+      void invoke<void>("hide_quota_popover").catch(() => {});
+    }
+    pop.style.visibility = "visible";
+    return;
+  }
+  pop.style.display = "none";
+  quotaPopoverNativeShown = true;
+  void invoke<void>("show_quota_popover", {
+    html: nextHtml,
+    dark: document.documentElement.dataset.theme === "dark",
+    x: left,
+    y: top,
+    width,
+    height: popHeight,
+    viewportWidth: window.innerWidth,
+    viewportHeight: window.innerHeight,
+  }).catch((err) => {
+    console.warn("[quota-popover] show failed", err);
+    quotaPopoverNativeShown = false;
+  });
 }
 
 function renderGroupAvatarGrid(
@@ -5668,7 +5673,7 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
         const tip = [localizeAccountAlias(acc.alias), quota ? quota.title : presence.label]
           .filter(Boolean)
           .join(" · ");
-        return `<button class="wx-mini-acc ${active ? "active" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-switch-uuid="${escapeHtml(acc.uuid)}" data-quota-hover-provider="${escapeHtml(acc.providerId)}" data-quota-hover-uuid="${escapeHtml(acc.uuid)}" title="${escapeHtml(tip)}" type="button"><span class="wx-mini-ring"${ring}><span class="wx-mini-avatar">${av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" data-avatar-fallback="${escapeHtml(computeAvatarText(acc))}" />` : `<span>${escapeHtml(computeAvatarText(acc))}</span>`}</span></span>${pctText ? `<span class="wx-mini-pct ${quota?.tone ?? ""}">${pctText}</span>` : ""}${unread > 0 ? `<span class="wx-mini-unread">${unread > 99 ? "99+" : unread}</span>` : ""}${renderPresencePip(presence)}</button>`;
+        return `<button class="wx-mini-acc ${active ? "active" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-switch-uuid="${escapeHtml(acc.uuid)}" data-quota-hover-provider="${escapeHtml(acc.providerId)}" data-quota-hover-uuid="${escapeHtml(acc.uuid)}" aria-label="${escapeHtml(tip)}" type="button"><span class="wx-mini-ring"${ring}><span class="wx-mini-avatar">${av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" data-avatar-fallback="${escapeHtml(computeAvatarText(acc))}" />` : `<span>${escapeHtml(computeAvatarText(acc))}</span>`}</span></span>${pctText ? `<span class="wx-mini-pct ${quota?.tone ?? ""}">${pctText}</span>` : ""}${unread > 0 ? `<span class="wx-mini-unread">${unread > 99 ? "99+" : unread}</span>` : ""}${renderPresencePip(presence)}</button>`;
       })
       .join("");
     const groupUnread = state.groupChats.some(
