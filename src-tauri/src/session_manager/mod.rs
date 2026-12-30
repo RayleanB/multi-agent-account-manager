@@ -1635,7 +1635,7 @@ impl SessionManager {
   /// 网页背景色（护眼色）：只改 html/body 外层背景，内容卡片保持原样。
   pub(crate) fn web_page_bg_css(color: &str) -> String {
     format!(
-      "html, body, #root, #__next, #app, main, [role='main'] {{ background-color: {color} !important; }}"
+      "html, body, #root, #__next, #app, main, [role='main'], body > div, body > div > div, main > div, [class*='bg-white'], [class*='bg-bg'] {{ background-color: {color} !important; background-image: none !important; }}"
     )
   }
 
@@ -1685,12 +1685,16 @@ impl SessionManager {
       *guard = valid.clone();
     }
     let js = Self::web_page_bg_apply_js(valid.as_deref());
+    let mut injected = 0usize;
     for (label, wv) in app.webviews() {
       if label == "manager" {
         continue;
       }
-      let _ = wv.eval(&js);
+      if wv.eval(&js).is_ok() {
+        injected += 1;
+      }
     }
+    eprintln!("[web-bg] color={valid:?} injected_webviews={injected}");
   }
 
   fn start_webview_auto_approve_watcher(self: &Arc<Self>, app: AppHandle) {

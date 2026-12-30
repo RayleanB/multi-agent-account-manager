@@ -2490,7 +2490,7 @@ function updateAppearanceConfig(patch: Partial<AppearanceConfig>, rerender = tru
   if (patch.webBg !== undefined) {
     void invoke("set_web_page_background", {
       color: appearanceConfig.webBg === "off" ? null : appearanceConfig.webBg,
-    }).catch(() => {});
+    }).catch((e) => console.warn("[web-bg] invoke failed", e));
   }
   if (rerender && snapshot) {
     rerenderPreservingScroll();
@@ -2868,6 +2868,9 @@ let observedDesktopStageEl: HTMLElement | null = null;
 let lastSyncedDesktopLayoutKey = "";
 let desktopLayoutSyncRetryKey = "";
 let desktopLayoutSyncRetryCount = 0;
+// 折叠账号栏悬停额度详情时，临时把原生网页右移让出详情框位置（不隐藏网页，避免白屏）；
+// 移开鼠标恢复 0。由 show/hideQuotaHoverPopover 维护，syncDesktopLeftPaneWidthToBackend 下发。
+let quotaPopoverWebviewShiftPx = 0;
 // 点非聊天页签时临时展开账号栏（不落盘），回聊天页签恢复折叠偏好。
 let desktopListAutoExpandedForTab = false;
 
@@ -2991,7 +2994,9 @@ function syncDesktopLeftPaneWidthToBackend(immediate = false): void {
     const rawTop = headerEl ? headerEl.getBoundingClientRect().bottom : 108;
     const rawRightInset = stageRect && vw > 0 ? vw - stageRect.right + 1 : 15;
     const rawBottomInset = stageRect && vh > 0 ? vh - stageRect.bottom + 1 : 15;
-    const width = Number.isFinite(rawWidth) ? Math.max(0, rawWidth) : getDesktopLeftPaneWidth();
+    const width =
+      (Number.isFinite(rawWidth) ? Math.max(0, rawWidth) : getDesktopLeftPaneWidth()) +
+      quotaPopoverWebviewShiftPx;
     const topOffset = Number.isFinite(rawTop) && rawTop > 0 ? rawTop : 108;
     const rightInset = Number.isFinite(rawRightInset) ? Math.max(0, rawRightInset) : 15;
     const bottomInset = Number.isFinite(rawBottomInset) ? Math.max(0, rawBottomInset) : 15;
@@ -3665,7 +3670,6 @@ function buildDesktopExtensionContext(state: ManagerSnapshot): DesktopExtensionC
 function syncDesktopOverlayActive(): void {
   if (!snapshot || isMobilePlatform(snapshot.platform)) return;
   const shouldHide =
-    quotaPopoverOverlayActive ||
     modal.kind !== "none" ||
     hasActiveExtensionModal() ||
     Boolean(findDesktopExtensionTab(desktopTab)?.hidesNativeWebview) ||
@@ -4162,15 +4166,14 @@ function renderSidebarQuotaStrip(acc: AccountRecord, summary: SidebarQuotaSummar
 }
 
 let activeQuotaHoverKey = "";
-let quotaPopoverOverlayActive = false;
 let activeQuotaHoverHtml = "";
 let suppressQuotaScrollHideUntil = 0;
 
 function hideQuotaHoverPopover(): void {
   activeQuotaHoverKey = "";
-  if (quotaPopoverOverlayActive) {
-    quotaPopoverOverlayActive = false;
-    syncDesktopOverlayActive();
+  if (quotaPopoverWebviewShiftPx !== 0) {
+    quotaPopoverWebviewShiftPx = 0;
+    syncDesktopLeftPaneWidthToBackend(true);
   }
   activeQuotaHoverHtml = "";
   const el = document.querySelector<HTMLElement>("#wx-quota-hover-popover");
@@ -4247,20 +4250,30 @@ function showQuotaHoverPopover(stripEl: HTMLElement, fromRerender = false): void
   const middleCol = stripEl.closest<HTMLElement>(".wx-middle-col");
   const colRect = middleCol?.getBoundingClientRect() ?? rowRect;
   const insideList = colRect.width >= 240;
-  const width = insideList
+  let width = insideList
     ? Math.round(colRect.width - 16)
     : Math.min(280, Math.max(220, window.innerWidth - 16));
   let left = insideList ? Math.round(colRect.left + 8) : Math.round(colRect.right + 8);
   if (left + width > window.innerWidth - 8) {
     left = Math.max(8, Math.round(colRect.left - width - 8));
   }
-  // 详情框超出账号栏时会伸到原生账号网页上方，manager DOM 会被原生层盖住；
-  // 此时临时走 modal overlay 通道隐藏原生网页，关框时恢复。
+  // 详情框超出账号栏时会伸到原生账号网页上方，manager DOM 会被原生层盖住。
+  // 不隐藏网页（会白屏）：临时把网页 bounds 右移/缩窄让出详情框位置，移开恢复。
   const stageLeft = document.querySelector<HTMLElement>(".wx-stage")?.getBoundingClientRect().left ?? window.innerWidth;
-  const needsOverlay = left + width > stageLeft + 2;
-  if (needsOverlay !== quotaPopoverOverlayActive) {
-    quotaPopoverOverlayActive = needsOverlay;
-    syncDesktopOverlayActive();
+  let shiftPx = Math.max(0, Math.round(left + width + 8 - stageLeft));
+  if (shiftPx > 0) {
+    // 给网页至少留 300px 可见宽度；窗口太窄时先收窄详情框，不够再封顶让位。
+    const maxShift = Math.max(0, Math.round(window.innerWidth - 300 - stageLeft));
+    if (shiftPx > maxShift) {
+      const shrink = Math.min(shiftPx - maxShift, Math.max(0, width - 220));
+      width -= shrink;
+      shiftPx -= shrink;
+    }
+    shiftPx = Math.min(shiftPx, maxShift);
+  }
+  if (shiftPx !== quotaPopoverWebviewShiftPx) {
+    quotaPopoverWebviewShiftPx = shiftPx;
+    syncDesktopLeftPaneWidthToBackend(true);
   }
   const wasVisible = pop.style.display === "block" && pop.style.visibility !== "hidden";
 
