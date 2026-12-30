@@ -27149,6 +27149,32 @@ async function bootstrap(): Promise<void> {
   };
   document.addEventListener("compositionend", finishComposition, true);
   document.addEventListener("focusout", finishComposition, true);
+  let lastManagerFocusReqMs = 0;
+  const ensureDesktopManagerInputFocus = (ev: Event): void => {
+    if (snapshot && isMobilePlatform(snapshot.platform)) return;
+    if (document.hasFocus()) return;
+    const target = ev.target;
+    if (!(target instanceof HTMLElement)) return;
+    const editable =
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLSelectElement ||
+      target.isContentEditable
+        ? target
+        : target.closest<HTMLElement>("input, textarea, select, [contenteditable]");
+    if (!editable) return;
+    const now = Date.now();
+    if (now - lastManagerFocusReqMs < 200) return;
+    lastManagerFocusReqMs = now;
+    void invoke<void>("focus_manager_webview")
+      .then(() => {
+        if (editable.isConnected && document.hasFocus() && document.activeElement !== editable) {
+          editable.focus({ preventScroll: true });
+        }
+      })
+      .catch(() => {});
+  };
+  document.addEventListener("pointerdown", ensureDesktopManagerInputFocus, true);
   window.addEventListener("dragover", (ev) => {
     if (hasTransferFiles(ev.dataTransfer)) {
       ev.preventDefault();

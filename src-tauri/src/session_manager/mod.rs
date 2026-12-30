@@ -3851,7 +3851,7 @@ impl SessionManager {
             if locked.modal_active && extra_rects.is_empty() {
               if let Some(mgr_wv) = app.get_webview("manager") {
                 platform::raise_desktop_webview_to_front(&mgr_wv);
-                let _ = mgr_wv.set_focus();
+                platform::focus_desktop_webview(&mgr_wv);
               }
             }
           } else {
@@ -3951,7 +3951,7 @@ impl SessionManager {
       if extra_rects.is_empty() && (!has_active_committed || locked.modal_active) {
         if let Some(mgr_wv) = app.get_webview("manager") {
           platform::raise_desktop_webview_to_front(&mgr_wv);
-          let _ = mgr_wv.set_focus();
+          platform::focus_desktop_webview(&mgr_wv);
         }
       }
     }
