@@ -3712,10 +3712,22 @@ pub fn run() {
               let app_inner = app_for_resize.clone();
               let mgr_inner = Arc::clone(&mgr_for_resize);
               tauri::async_runtime::spawn(async move {
-                // 窗口切回前台时重算账号网页 WebView 位置/尺寸，
+                // 窗口切回前台时强制重算账号网页 WebView 位置/尺寸，
                 // 避免后台期间窗口状态变化后网页层错位盖住账号列表。
+                // 必须走 forced 路径先失效布局缓存：普通重算算出的
+                // rect 与缓存相同会跳过 set_bounds，原生窗口在后台
+                // 漂移后就永远修不回来。
                 #[cfg(windows)]
-                mgr_inner.recompute_desktop_bounds(&app_inner).await;
+                {
+                  mgr_inner.recompute_desktop_bounds_forced(&app_inner).await;
+                  // Focused 可能在最小化恢复完成前触发（此时窗口仍
+                  // minimized，布局函数直接返回、什么都没应用），且
+                  // 恢复后的 Resized 若先于 Focused 到达又会被缓存
+                  // 短路。延迟再强制一遍兜底这两种时序；rect 相同
+                  // 时重复 set_bounds/show 无副作用。
+                  tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                  mgr_inner.recompute_desktop_bounds_forced(&app_inner).await;
+                }
                 mgr_inner.trigger_silent_sync(&app_inner, false).await;
                 mgr_inner.trigger_cloud_pull_on_resume(&app_inner, 60_000);
               });

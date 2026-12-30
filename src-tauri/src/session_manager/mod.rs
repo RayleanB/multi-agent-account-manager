@@ -50,7 +50,14 @@ const AUTO_ROUTE_STICKY_MAX_USED_PCT: u8 = 85;
 const AUTO_ROUTE_COOLDOWN_MS: u64 = 120_000;
 const LEFT_PANE_WIDTH: f64 = 340.0;
 #[cfg_attr(not(desktop), allow(dead_code))]
-const DESKTOP_WEBVIEW_TOP_OFFSET: f64 = 40.0;
+// Steady-state top of the account WebView in CSS px, measured from the
+// manager DOM: shell padding 14 + glass-topbar 40 + gap 14 +
+// wx-stage-header 40 = 108. This is only the pre-sync default (and the
+// offscreen warm-up rect); the frontend overwrites it via
+// set_desktop_left_pane_width once it measures the real header bottom.
+// The old 40 default placed the native WebView over the topbar/header
+// until that first sync landed. Keep in step with styles.css heights.
+const DESKTOP_WEBVIEW_TOP_OFFSET: f64 = 108.0;
 #[cfg(desktop)]
 const DESKTOP_RIGHT_DRAWER_WIDTH: f64 = 258.0;
 #[cfg(desktop)]
@@ -3962,6 +3969,41 @@ impl SessionManager {
   #[cfg(desktop)]
   pub async fn recompute_desktop_bounds(&self, app: &AppHandle) {
     let locked = self.inner.lock().await;
+    Self::apply_desktop_layout_locked(app, &locked);
+  }
+
+  /// Recompute after the main window returns to the foreground.
+  ///
+  /// The layout cache records the rect we last *asked* for, but while
+  /// the window was in the background / minimized / hidden to tray the
+  /// native child WebView can drift (or be resized by the OS) without
+  /// any event reaching us. A plain recompute then computes the same
+  /// rect, hits the cache in should_apply_webview_bounds /
+  /// should_hide_webview, and skips set_bounds/hide/show entirely, so
+  /// the drift (web page layer covering the account list) persists.
+  /// Clearing the layout cache first forces every bounds/visibility
+  /// decision to be re-applied to the native windows.
+  ///
+  /// The extra-zoom cache is deliberately NOT cleared: apply uses it
+  /// (take_reset_extra_zoom) to know which WebViews need their zoom
+  /// reset to base, and clearing it would lose that reset.
+  ///
+  /// If the window is still minimized when this runs (Focused can
+  /// fire before the restore completes), apply_desktop_layout_locked
+  /// returns early and applies nothing -- but the cache is already
+  /// cleared, so the Resized event that follows the restore (or the
+  /// caller's delayed second pass) re-applies instead of hitting a
+  /// stale cache entry.
+  #[cfg(desktop)]
+  pub async fn recompute_desktop_bounds_forced(&self, app: &AppHandle) {
+    let locked = self.inner.lock().await;
+    {
+      let mut cache = locked
+        .desktop_layout_cache
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+      cache.clear();
+    }
     Self::apply_desktop_layout_locked(app, &locked);
   }
 

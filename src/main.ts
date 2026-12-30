@@ -2454,7 +2454,7 @@ systemDarkQuery.addEventListener("change", () => {
   if (themeMode === "system") {
     applyTheme();
     if (snapshot) {
-      rerenderPreservingScroll();
+      requestBackgroundRender();
     }
   }
 });
@@ -2809,6 +2809,10 @@ let desktopBackendWidthRaf: number | null = null;
 let desktopStageResizeObserver: ResizeObserver | null = null;
 let observedDesktopStageEl: HTMLElement | null = null;
 let lastSyncedDesktopLayoutKey = "";
+let desktopLayoutSyncRetryKey = "";
+let desktopLayoutSyncRetryCount = 0;
+// 点非聊天页签时临时展开账号栏（不落盘），回聊天页签恢复折叠偏好。
+let desktopListAutoExpandedForTab = false;
 
 function attachDesktopStageResizeObserver(): void {
   if (typeof ResizeObserver === "undefined" || !snapshot || isMobilePlatform(snapshot.platform)) {
@@ -2927,11 +2931,11 @@ function syncDesktopLeftPaneWidthToBackend(immediate = false): void {
     const vw = Number.isFinite(window.innerWidth) ? window.innerWidth : 0;
     const vh = Number.isFinite(window.innerHeight) ? window.innerHeight : 0;
     const rawWidth = stageRect ? stageRect.left + 1 : getDesktopLeftPaneWidth();
-    const rawTop = headerEl ? headerEl.getBoundingClientRect().bottom : 40;
+    const rawTop = headerEl ? headerEl.getBoundingClientRect().bottom : 108;
     const rawRightInset = stageRect && vw > 0 ? vw - stageRect.right + 1 : 15;
     const rawBottomInset = stageRect && vh > 0 ? vh - stageRect.bottom + 1 : 15;
     const width = Number.isFinite(rawWidth) ? Math.max(0, rawWidth) : getDesktopLeftPaneWidth();
-    const topOffset = Number.isFinite(rawTop) && rawTop > 0 ? rawTop : 40;
+    const topOffset = Number.isFinite(rawTop) && rawTop > 0 ? rawTop : 108;
     const rightInset = Number.isFinite(rawRightInset) ? Math.max(0, rawRightInset) : 15;
     const bottomInset = Number.isFinite(rawBottomInset) ? Math.max(0, rawBottomInset) : 15;
     const key = `${width.toFixed(1)}|${topOffset.toFixed(1)}|${rightInset.toFixed(1)}|${bottomInset.toFixed(1)}|${vw.toFixed(1)}|${vh.toFixed(1)}`;
@@ -2944,7 +2948,25 @@ function syncDesktopLeftPaneWidthToBackend(immediate = false): void {
       bottomInset,
       viewportWidth: vw > 0 ? vw : undefined,
       viewportHeight: vh > 0 ? vh : undefined,
-    }).catch(() => {});
+    })
+      .then(() => {
+        desktopLayoutSyncRetryKey = "";
+        desktopLayoutSyncRetryCount = 0;
+      })
+      .catch(() => {
+        // 同步失败不能把 key 留着当已同步，否则网页 bounds 一直错位且不再重试。
+        if (lastSyncedDesktopLayoutKey !== key) return;
+        lastSyncedDesktopLayoutKey = "";
+        if (desktopLayoutSyncRetryKey !== key) {
+          desktopLayoutSyncRetryKey = key;
+          desktopLayoutSyncRetryCount = 0;
+        }
+        desktopLayoutSyncRetryCount += 1;
+        if (desktopLayoutSyncRetryCount <= 3) {
+          window.setTimeout(() => syncDesktopLeftPaneWidthToBackend(true), 300);
+        }
+        // 超过 3 次停手：key 已清，下一次布局变化/缩放会自然再试。
+      });
   };
   if (immediate) {
     if (desktopBackendWidthRaf !== null) {
@@ -3435,23 +3457,35 @@ let lastDockNavAvailHeight = 0;
 let lastSplitRightNavAvailHeight = 0;
 let lastDockWheelAt = 0;
 
+// 平台栏现行尺寸（styles.css 末尾改版块）：图标钮 34px、nav 间距 6px、nav 上下 padding 各 2px。
+const DOCK_ENTRY_PITCH = 40; // 34 + 6
+const DOCK_PAGER_RESERVE = 34; // 翻页钮 28 + rail gap 6
+
+function dockNavCapacity(availNavH: number, reservePager: boolean): number {
+  const usable = availNavH - (reservePager ? DOCK_PAGER_RESERVE : 0);
+  // n 项占 n*34 + (n-1)*6 + nav padding 4 <= usable
+  return Math.max(2, Math.floor((usable + 2) / DOCK_ENTRY_PITCH));
+}
+
 function computeDockNavAvailableHeight(selector = ".wx-left-rail.lg-dock-rail"): number {
   const isRight = selector.includes("wx-split-right-rail");
   const rail = document.querySelector<HTMLElement>(selector);
-  if (rail && rail.clientHeight > 120) {
-    const footer = rail.querySelector<HTMLElement>(".wx-rail-footer");
-    const domain = rail.querySelector<HTMLElement>(
-      ".lg-dock-domain-stack, .lg-dock-domain-switch, .wx-rail-dock-toggle"
-    );
-    const used = (footer?.offsetHeight ?? (isRight ? 194 : 236)) + (domain ? domain.offsetHeight + 8 : 0) + 40;
-    const avail = Math.max(96, rail.clientHeight - used);
+  const nav = rail?.querySelector<HTMLElement>(".wx-rail-nav");
+  if (rail && nav && rail.clientHeight > 120 && nav.clientHeight > 0) {
+    // nav 是 flex:1，实测高度已扣除 util/domain 区与（右栏）footer，左栏已无 footer；
+    // 翻页钮在场时把它的高度加回，得到无翻页钮时的可用高。
+    const pager = rail.querySelector<HTMLElement>(".lg-dock-pager-btn");
+    const avail = Math.max(96, nav.clientHeight + (pager ? pager.offsetHeight + 6 : 0));
     if (isRight) lastSplitRightNavAvailHeight = avail;
     else lastDockNavAvailHeight = avail;
     return avail;
   }
   if (isRight && lastSplitRightNavAvailHeight > 96) return lastSplitRightNavAvailHeight;
   if (!isRight && lastDockNavAvailHeight > 96) return lastDockNavAvailHeight;
-  return Math.max(96, window.innerHeight - (isRight ? 360 : 340));
+  // 首帧无 DOM 时按现行布局估算：外壳 padding 28 + 顶栏 40 + gap 14 = 82；
+  // 左栏再扣 rail padding 16 + util 40 + domain 区 60 + nav padding 4；
+  // 右栏扣 rail padding 20 + 切换钮 30 + footer 约 169 + nav padding 4。
+  return Math.max(96, window.innerHeight - (isRight ? 305 : 202));
 }
 
 let lastSyncedDesktopOverlayActive = false;
@@ -4389,11 +4423,11 @@ function renderDesktopLeftRail(state: ManagerSnapshot): string {
       : "";
 
   const availNavH = computeDockNavAvailableHeight(".wx-left-rail.lg-dock-rail");
-  const maxFitDirect = Math.max(2, Math.floor((availNavH + 6) / 48));
+  const maxFitDirect = dockNavCapacity(availNavH, false);
   let visibleEntries = dockEntries;
   let pagerHtml = "";
   if (dockEntries.length > maxFitDirect) {
-    const pageSize = Math.max(2, Math.floor((availNavH - 36 + 6) / 48));
+    const pageSize = dockNavCapacity(availNavH, true);
     const totalPages = Math.max(1, Math.ceil(dockEntries.length / pageSize));
     const curPage = Math.max(0, Math.min(totalPages - 1, desktopRailAiPage));
     desktopRailAiPage = curPage;
@@ -4447,11 +4481,11 @@ function renderDesktopSplitRightRail(
     hasAlert: Boolean(item.hasAlert),
   }));
   const availNavH = computeDockNavAvailableHeight(".wx-split-right-rail.lg-dock-rail");
-  const maxFitDirect = Math.max(2, Math.floor((availNavH + 6) / 48));
+  const maxFitDirect = dockNavCapacity(availNavH, false);
   let visibleEntries = dockEntries;
   let pagerHtml = "";
   if (dockEntries.length > maxFitDirect) {
-    const pageSize = Math.max(2, Math.floor((availNavH - 36 + 6) / 48));
+    const pageSize = dockNavCapacity(availNavH, true);
     const totalPages = Math.max(1, Math.ceil(dockEntries.length / pageSize));
     const curPage = Math.max(0, Math.min(totalPages - 1, desktopSplitRightRailPage));
     desktopSplitRightRailPage = curPage;
@@ -4545,6 +4579,7 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
   const kbdText = isMac ? "⌘K" : "Ctrl K";
   const syncInd = getCloudSyncIndicator(state);
   const remoteCount = (state.remoteHosts ?? []).length;
+  const unreadTotal = totalUnreadCount();
   const winControls = renderWindowsCaptionControls(state.platform);
 
   const extCtx = buildDesktopExtensionContext(state);
@@ -4578,6 +4613,7 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
         ${renderAppLogoSvg("glass-topbar-brand-img")}
         <span class="glass-topbar-title">${tHtml("叠号")}</span>
         <div class="lg-topbar-nav-chips">
+          <button class="lg-topbar-chip ${desktopTab === "chats" ? "active" : ""}" data-desktop-tab="chats" type="button">${tHtml("聊天")}${unreadTotal > 0 ? `<span class="wx-chip-unread">${unreadTotal > 99 ? "99+" : unreadTotal}</span>` : ""}</button>
           <button class="lg-topbar-chip ${desktopTab === "contacts" ? "active" : ""}" data-desktop-tab="contacts" type="button">${tHtml("通讯录")}</button>
           <button class="lg-topbar-chip ${desktopTab === "pools" ? "active" : ""}" data-desktop-tab="pools" type="button">${tHtml("代理池")}</button>
           <button class="lg-topbar-chip ${desktopTab === "notes" ? "active" : ""}" data-desktop-tab="notes" type="button">${tHtml("笔记本")}</button>
@@ -5486,17 +5522,34 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
             ? ""
             : ` style="background: conic-gradient(var(--primary) ${Math.round(pct * 3.6)}deg, rgba(127,127,127,0.25) 0deg)"`;
         const av = resolveAccountAvatarUrl(acc);
+        const unread = getUnreadCount(unreadKeyForAccount(acc.providerId, acc.uuid));
         const active = isSameKey(state.activeAccount, acc);
         const tip = [localizeAccountAlias(acc.alias), quota ? quota.title : presence.label]
           .filter(Boolean)
           .join(" · ");
-        return `<button class="wx-mini-acc ${active ? "active" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-switch-uuid="${escapeHtml(acc.uuid)}" title="${escapeHtml(tip)}" type="button"><span class="wx-mini-ring"${ring}><span class="wx-mini-avatar">${av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" data-avatar-fallback="${escapeHtml(computeAvatarText(acc))}" />` : `<span>${escapeHtml(computeAvatarText(acc))}</span>`}</span></span>${renderPresencePip(presence)}</button>`;
+        return `<button class="wx-mini-acc ${active ? "active" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-switch-uuid="${escapeHtml(acc.uuid)}" title="${escapeHtml(tip)}" type="button"><span class="wx-mini-ring"${ring}><span class="wx-mini-avatar">${av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" data-avatar-fallback="${escapeHtml(computeAvatarText(acc))}" />` : `<span>${escapeHtml(computeAvatarText(acc))}</span>`}</span></span>${unread > 0 ? `<span class="wx-mini-unread">${unread > 99 ? "99+" : unread}</span>` : ""}${renderPresencePip(presence)}</button>`;
       })
       .join("");
+    const groupUnread = state.groupChats.some(
+      (g) => getUnreadCount(unreadKeyForGroup(g.id)) > 0
+    );
+    const extAgents = state.externalAgents ?? [];
+    const extUnread = extAgents.some(
+      (e) => getUnreadCount(unreadKeyForAccount(e.kind === "openai_api" ? "api" : "cli", e.id)) > 0
+    );
+    const entriesHtml = `${
+      state.groupChats.length > 0
+        ? `<button class="wx-mini-acc wx-mini-entry" data-chat-filter="group" title="${tHtml("群聊")}" type="button">${ICON_GROUP}${groupUnread ? `<span class="lg-dock-dot unread" aria-hidden="true"></span>` : ""}</button>`
+        : ""
+    }${
+      extAgents.length > 0
+        ? `<button class="wx-mini-acc wx-mini-entry" data-chat-filter="external" title="${tHtml("API / CLI 成员")}" type="button">API${extUnread ? `<span class="lg-dock-dot unread" aria-hidden="true"></span>` : ""}</button>`
+        : ""
+    }`;
     return `
     <section class="middle-column wx-middle-col wx-mini-col">
       <button class="wx-mini-expand" data-toggle-desktop-pane="list" title="${tHtml("展开左侧列表")}" aria-label="${tHtml("展开左侧列表")}" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
-      <div class="wx-mini-list account-list">${items}</div>
+      <div class="wx-mini-list account-list">${entriesHtml}${items}</div>
     </section>`;
   }
   const extTab = findDesktopExtensionTab(desktopTab);
@@ -7492,6 +7545,20 @@ function rerenderPreservingScroll(): void {
   render();
 }
 
+// 统一后台渲染 gate：任何弹窗打开期间，后台事件（下载完成、AI 回复
+// 通知、群流式兜底、桌面控制、窗口 resize/focus、系统主题变化等）
+// 不得全量重建 DOM——会销毁弹窗内 input/select，原生下拉被打断卡死、
+// 输入框闪烁。延迟合并，弹窗关闭时由 setModal 补渲染一次。
+// 弹窗自身显式 render()（保存/测速/页签切换等）不走此 gate，不受影响。
+let pendingBackgroundRenderAfterModalClose = false;
+function requestBackgroundRender(): void {
+  if (modal.kind !== "none" && modal.kind !== "cue-auth") {
+    pendingBackgroundRenderAfterModalClose = true;
+    return;
+  }
+  rerenderPreservingScroll();
+}
+
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
   const units = ["B", "KB", "MB", "GB"];
@@ -7602,13 +7669,24 @@ async function runDownloadAndInstall(): Promise<void> {
 function isModalCloseBlocked(m: ModalMode): boolean {
   if (m.kind === "none") return false;
   if (m.kind === "update") return updateState.installing;
+  if (m.kind === "add" || m.kind === "rename") {
+    return Boolean(m.saving || m.proxyTesting || m.proxyRotating || m.cookieImporting);
+  }
+  if (m.kind === "proxy-pool") {
+    return Boolean(m.saving || m.testing || m.subFetching || m.relaySaving);
+  }
+  if (m.kind === "account") {
+    return Boolean(m.busy || m.proBusy || m.devicesBusy || m.revokingDeviceId);
+  }
+  if (m.kind === "brain") {
+    return Boolean(m.saving || m.fetchingModels || m.mcpTestingId || m.gwPoolTestingId);
+  }
+  if (m.kind === "external-agents") {
+    return Boolean(m.saving || m.fetchingModels);
+  }
   if (
-    m.kind === "add" ||
-    m.kind === "rename" ||
     m.kind === "group" ||
     m.kind === "group-knowledge" ||
-    m.kind === "brain" ||
-    m.kind === "external-agents" ||
     m.kind === "custom-provider" ||
     m.kind === "prompt-templates" ||
     m.kind === "note-editor"
@@ -7616,7 +7694,9 @@ function isModalCloseBlocked(m: ModalMode): boolean {
     return Boolean(m.saving);
   }
   if (m.kind === "settings") {
-    return Boolean(m.saving || m.bridgeSaving || m.imSaving);
+    return Boolean(
+      m.saving || m.bridgeSaving || m.imSaving || m.diagBusy || m.pickingDownloadDirectory
+    );
   }
   if (m.kind === "sync") {
     return Boolean(
@@ -7736,6 +7816,10 @@ async function setModal(
     }
   }
   render();
+  if (next.kind === "none" && pendingBackgroundRenderAfterModalClose) {
+    // 关闭渲染已包含延迟期间接受的快照/后台状态，补渲染已合并完成。
+    pendingBackgroundRenderAfterModalClose = false;
+  }
   if (next.kind === "add" || next.kind === "rename") {
     const input = document.querySelector<HTMLInputElement>("#modal-alias-input");
     if (input) {
@@ -16798,17 +16882,25 @@ function bindGroupMessageRegionEvents(
 
 function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
   // 遮罩层点击关闭：点卡片外关闭，未保存修改直接丢弃（与取消同语义）。
+  // 必须按下与松开都在遮罩上才关，避免在卡片里拖选文字松手到遮罩误关。
   document.querySelectorAll<HTMLElement>(".inline-modal").forEach((overlay) => {
+    let downOnOverlay = false;
+    overlay.addEventListener("pointerdown", (ev) => {
+      downOnOverlay = ev.target === overlay;
+    });
     overlay.addEventListener("click", (ev) => {
-      if (ev.target === overlay && modal.kind !== "none" && !isModalCloseBlocked(modal)) {
+      const shouldClose = downOnOverlay && ev.target === overlay;
+      downOnOverlay = false;
+      if (shouldClose && modal.kind !== "none" && !isModalCloseBlocked(modal)) {
         void closeCurrentModal();
       }
     });
   });
-  // 手机端弹窗补 × 关闭按钮（已有 .modal-close-x 的不重复添加）。
-  if (isMobilePlatform(state.platform) && modal.kind !== "none") {
+  // 手机端弹窗补 × 关闭按钮（已有 .modal-close-x / 返回按钮的不重复添加；
+  // cue-auth 自带返回 ←，不再补 ×）。
+  if (isMobilePlatform(state.platform) && modal.kind !== "none" && modal.kind !== "cue-auth") {
     const card = document.querySelector<HTMLElement>(".inline-modal .modal-card");
-    if (card && !card.querySelector(".modal-close-x")) {
+    if (card && !card.querySelector(".modal-close-x, .mobile-chat-back-btn")) {
       const btn = document.createElement("button");
       btn.className = "modal-close-x modal-close-x-floating";
       btn.type = "button";
@@ -17143,10 +17235,14 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       trackFeature(`tab.${next}`);
       changeDesktopTab(next);
       // 非聊天页签（通讯录/代理池/笔记本/扩展）内容在中间栏，
-      // 账号栏折叠时窄条会挡住它，点页签即自动展开。
+      // 账号栏折叠时窄条会挡住它，点页签即临时展开（不落盘，保留折叠偏好）；
+      // 回聊天页签时恢复折叠。手动展开/折叠或拖拽会清除临时标记。
       if (next !== "chats" && !desktopSidebarLayout.listVisible) {
         desktopSidebarLayout.listVisible = true;
-        saveDesktopSidebarLayout();
+        desktopListAutoExpandedForTab = true;
+      } else if (next === "chats" && desktopListAutoExpandedForTab) {
+        desktopSidebarLayout.listVisible = false;
+        desktopListAutoExpandedForTab = false;
       }
       desktopRailAiPage = 0;
       desktopQuickMenuOpen = false;
@@ -17397,7 +17493,9 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
           saveDesktopSplitSocialState();
         }
         if (!desktopSidebarLayout.listVisible) {
+          // 点平台图标是明确回聊天看列表，按手动展开落盘。
           desktopSidebarLayout.listVisible = true;
+          desktopListAutoExpandedForTab = false;
           saveDesktopSidebarLayout();
         }
         syncDesktopOverlayActive();
@@ -17848,6 +17946,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         desktopSidebarLayout.railVisible = !desktopSidebarLayout.railVisible;
       } else if (pane === "list") {
         desktopSidebarLayout.listVisible = !desktopSidebarLayout.listVisible;
+        desktopListAutoExpandedForTab = false;
       } else {
         return;
       }
@@ -17873,8 +17972,17 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     el.addEventListener("dblclick", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
+      const wasRailVisible = desktopSidebarLayout.railVisible;
+      const wasListVisible = desktopSidebarLayout.listVisible;
       onReset();
+      desktopListAutoExpandedForTab = false;
       saveDesktopSidebarLayout();
+      if (
+        desktopSidebarLayout.railVisible !== wasRailVisible ||
+        desktopSidebarLayout.listVisible !== wasListVisible
+      ) {
+        rerenderPreservingScroll();
+      }
       applyDesktopSidebarDom(false);
       lastSyncedDesktopLayoutKey = "";
       syncDesktopLeftPaneWidthToBackend(true);
@@ -17894,6 +18002,8 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       const startX = ev.clientX;
       const startRail = desktopSidebarLayout.railWidth;
       const startList = desktopSidebarLayout.listWidth;
+      const startRailVisible = desktopSidebarLayout.railVisible;
+      const startListVisible = desktopSidebarLayout.listVisible;
       const handleMove = (mv: PointerEvent) => {
         onMove(mv.clientX - startX, startRail, startList);
         applyDesktopSidebarDom(false);
@@ -17905,7 +18015,16 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         el.removeEventListener("pointermove", handleMove);
         el.removeEventListener("pointerup", handleUp);
         el.removeEventListener("pointercancel", handleUp);
+        desktopListAutoExpandedForTab = false;
         saveDesktopSidebarLayout();
+        // 拖过折叠阈值后松手必须重绘：窄条/完整列表是两套 DOM，只改宽度会挤压旧内容。
+        // 不在拖动中途重绘，避免被拖元素被替换后 pointer capture 丢失、拖不回来。
+        if (
+          desktopSidebarLayout.railVisible !== startRailVisible ||
+          desktopSidebarLayout.listVisible !== startListVisible
+        ) {
+          rerenderPreservingScroll();
+        }
         applyDesktopSidebarDom(false);
         syncDesktopLeftPaneWidthToBackend(true);
         syncDrawerIfNeeded();
@@ -21603,6 +21722,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     document.querySelector<HTMLInputElement>("#pool-sub-filter-input")?.addEventListener("input", (ev) => {
       if (modal.kind !== "proxy-pool") return;
       modal.subFilterDraft = (ev.currentTarget as HTMLInputElement).value;
+      if (imeComposing) { pendingRenderAfterComposition = true; return; }
       render();
     });
     document.querySelector("#pool-sub-fetch-btn")?.addEventListener("click", async () => {
@@ -25763,18 +25883,12 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
           ev.preventDefault();
           document.querySelector<HTMLButtonElement>("#modal-confirm-btn")?.click();
         } else if (ev.key === "Escape") {
-          if (
-            (modal.kind === "add" ||
-              modal.kind === "rename" ||
-              modal.kind === "group" ||
-              modal.kind === "settings") &&
-            modal.saving
-          ) {
+          if (isModalCloseBlocked(modal)) {
             return;
           }
           ev.preventDefault();
           ev.stopPropagation();
-          await setModal({ kind: "none" });
+          await closeCurrentModal();
         }
       });
     });
@@ -26293,12 +26407,14 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
   document.querySelector<HTMLInputElement>("#notes-mobile-search-input")?.addEventListener("input", (ev) => {
     if (modal.kind === "notes-mobile") {
       modal.query = (ev.currentTarget as HTMLInputElement).value;
+      if (imeComposing) { pendingRenderAfterComposition = true; return; }
       render();
     }
   });
   document.querySelector<HTMLInputElement>("#note-picker-search-input")?.addEventListener("input", (ev) => {
     if (modal.kind === "note-picker") {
       modal.query = (ev.currentTarget as HTMLInputElement).value;
+      if (imeComposing) { pendingRenderAfterComposition = true; return; }
       render();
     }
   });
@@ -26893,6 +27009,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
   document.querySelector<HTMLInputElement>("#cmd-palette-input")?.addEventListener("input", (ev) => {
     if (modal.kind === "command-palette") {
       modal.query = (ev.currentTarget as HTMLInputElement).value;
+      if (imeComposing) { pendingRenderAfterComposition = true; return; }
       render();
     }
   });
@@ -26942,193 +27059,29 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
   bindChatMessageScrollTracking();
 }
 
-function groupModalVisualSignature(s: ManagerSnapshot): string {
-  return JSON.stringify({
-    selectedProviderId: s.selectedProviderId,
-    activeGroupId: s.activeGroupId,
-    notice: s.notice,
-    conflicts: s.conflicts,
-    providers: s.providers.map((p) => [p.id, p.enabled, p.shortName]),
-    accounts: s.accounts.map((a) => [
-      a.providerId,
-      a.uuid,
-      a.alias,
-      a.authState,
-      a.avatarUrl,
-      a.cookieExpiresAtMs,
-      a.cookieSessionOnly,
-    ]),
-    accountErrors: s.accountErrors,
-    externalAgents: (s.externalAgents ?? []).map((e) => [
-      e.id,
-      e.kind,
-      e.name,
-      e.model,
-      e.command,
-    ]),
-    groupChats: s.groupChats.map((g) => [
-      g.id,
-      g.name,
-      g.members.length,
-      g.messages.length,
-      g.messages.slice(-5).map((m) => [m.id, m.status, m.content.length, m.media?.length ?? 0]),
-    ]),
-  });
-}
-
-function accountModalVisualSignature(s: ManagerSnapshot): string {
-  const acct = s.cloudAccount;
-  return JSON.stringify({
-    officialServerUrl: s.officialServerUrl ?? "",
-    cloudAccount: acct
-      ? [
-          acct.loggedIn,
-          acct.username,
-          acct.isOfficial,
-          acct.serverUrl,
-          acct.planExpiresAtMs,
-          acct.maxDevices,
-        ]
-      : null,
-  });
-}
-
-function brainModalVisualSignature(s: ManagerSnapshot): string {
-  return JSON.stringify({
-    accounts: s.accounts.map((a) => [a.providerId, a.uuid, a.alias, a.authState]),
-    externalAgents: (s.externalAgents ?? []).map((e) => [
-      e.id,
-      e.name,
-      e.kind,
-      e.model,
-      e.hostDeviceId ?? "",
-    ]),
-    mcpServers: (s.settings.mcpServers ?? []).map((m) => [m.id, m.name, m.enabled, m.transport]),
-    remoteControlSyncAllowed: Boolean(s.remoteControlSyncAllowed),
-  });
-}
-
-function syncModalVisualSignature(s: ManagerSnapshot): string {
-  const wd = s.settings.webdav;
-  const acct = s.cloudAccount;
-  const sh = s.selfHostedSyncStatus;
-  return JSON.stringify({
-    accountsCount: s.accounts.length,
-    cloudAccount: acct
-      ? [acct.loggedIn, acct.username, acct.isOfficial, acct.serverUrl, acct.planExpiresAtMs]
-      : null,
-    webdav: wd
-      ? [
-          wd.provider,
-          wd.url,
-          wd.username,
-          wd.autoSyncEnabled,
-          wd.lastSyncAtMs,
-          wd.lastSyncStatus,
-        ]
-      : null,
-    selfHosted: sh
-      ? [sh.connected, sh.connecting, sh.latestSeq, sh.lastError]
-      : null,
-  });
-}
-
-function externalAgentsModalVisualSignature(s: ManagerSnapshot): string {
-  return JSON.stringify(
-    (s.externalAgents ?? []).map((e) => [e.id, e.kind, e.name, e.baseUrl, e.model, e.command, e.hostDeviceId ?? ""])
-  );
-}
-
-const INPUT_FORM_MODAL_KINDS: ReadonlySet<ModalMode["kind"]> = new Set([
-  "add",
-  "rename",
-  "settings",
-  "custom-provider",
-  "prompt-templates",
-  "proxy-pool",
-  "group-knowledge",
-  "note-editor",
-]);
-
 function shouldDeferStateChangedWhileModalOpen(
-  prevSnapshot: ManagerSnapshot | null,
-  nextSnapshot: ManagerSnapshot
+  _prevSnapshot: ManagerSnapshot | null,
+  _nextSnapshot: ManagerSnapshot
 ): boolean {
   if (suppressStateChangedRenderDuringSetModal) return true;
   if (modal.kind === "none") return false;
+  // cue-auth 是直聊舞台本身，新消息靠快照渲染，不延迟。
+  if (modal.kind === "cue-auth") return false;
+  // 其余所有弹窗（设置/代理池/命令面板/笔记搜索/看板/媒体预览/
+  // 直聊卡/分类配置等）打开期间快照一律只接受不重绘：签名比对
+  // 不可靠（settings 内含 webdav.lastSyncAtMs 等每次同步都变的字段），
+  // 一旦重绘就全量重建弹窗 DOM，输入框闪烁、原生下拉被销毁卡死。
+  // 忙碌/保存中不延迟，保证保存/测速反馈；弹窗内显式 render() 不受影响。
+  if (isModalCloseBlocked(modal)) return false;
+  if (modal.kind === "account" && (modal.busy || modal.proBusy || modal.devicesBusy)) return false;
   if (
-    modal.kind === "group" &&
-    !modal.saving &&
-    prevSnapshot &&
-    groupModalVisualSignature(prevSnapshot) === groupModalVisualSignature(nextSnapshot)
+    modal.kind === "proxy-pool" &&
+    (modal.saving || modal.subFetching || modal.relaySaving)
   ) {
-    return true;
-  }
-  if (
-    modal.kind === "account" &&
-    !modal.busy &&
-    !modal.proBusy &&
-    !modal.devicesBusy &&
-    prevSnapshot &&
-    accountModalVisualSignature(prevSnapshot) === accountModalVisualSignature(nextSnapshot)
-  ) {
-    return true;
-  }
-  if (
-    modal.kind === "brain" &&
-    !modal.saving &&
-    prevSnapshot &&
-    brainModalVisualSignature(prevSnapshot) === brainModalVisualSignature(nextSnapshot)
-  ) {
-    return true;
-  }
-  if (modal.kind === "sync") {
-    const ae = document.activeElement;
-    const focusedInsideModal = Boolean(
-      ae &&
-        (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT") &&
-        ae.closest(".inline-modal")
-    );
-    if (focusedInsideModal) return true;
-    if (prevSnapshot && syncModalVisualSignature(prevSnapshot) === syncModalVisualSignature(nextSnapshot)) {
-      return true;
-    }
     return false;
   }
-  if (modal.kind === "external-agents") {
-    const ae = document.activeElement;
-    const focusedInsideModal = Boolean(
-      ae &&
-        (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT") &&
-        ae.closest(".inline-modal")
-    );
-    if (focusedInsideModal) return true;
-    if (
-      prevSnapshot &&
-      externalAgentsModalVisualSignature(prevSnapshot) === externalAgentsModalVisualSignature(nextSnapshot)
-    ) {
-      return true;
-    }
-    return false;
-  }
-  // 表单类弹窗（设置/代理池等）打开期间，状态快照一律只接受不重绘：
-  // 签名比对不可靠（settings 内含 webdav.lastSyncAtMs/lastSyncStatus 等
-  // 每次同步都变的字段，notice/authState 也会变），一旦重绘就全量重建
-  // 弹窗 DOM，输入框闪烁、原生下拉框被销毁导致卡死。忙碌/保存中不延迟，
-  // 保证保存反馈；弹窗内的显式 render() 调用不受影响。
-  if (INPUT_FORM_MODAL_KINDS.has(modal.kind)) {
-    if (isModalCloseBlocked(modal)) return false;
-    if (
-      modal.kind === "proxy-pool" &&
-      (modal.saving || modal.subFetching || modal.relaySaving)
-    ) {
-      return false;
-    }
-    return true;
-  }
-  return false;
+  return true;
 }
-
 function withBootTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = window.setTimeout(() => {
@@ -27191,7 +27144,7 @@ async function bootstrap(): Promise<void> {
     lastCompositionEndMs = Date.now();
     if (pendingRenderAfterComposition) {
       pendingRenderAfterComposition = false;
-      queueMicrotask(() => render());
+      queueMicrotask(() => requestBackgroundRender());
     }
   };
   document.addEventListener("compositionend", finishComposition, true);
@@ -27240,7 +27193,7 @@ async function bootstrap(): Promise<void> {
     const body = container.querySelector<HTMLElement>(`.group-msg[data-msg-id="${CSS.escape(id)}"] .group-msg-text`);
     if (!body || (group ? groupSearchQuery : directSearchQuery)) {
       if (imeComposing) pendingRenderAfterComposition = true;
-      else rerenderPreservingScroll();
+      else requestBackgroundRender();
       return;
     }
     const atBottom = chatScrollStates[key]?.atBottom ?? true;
@@ -27366,7 +27319,7 @@ async function bootstrap(): Promise<void> {
       listen<DownloadNoticeEvent>("download-event", (event) => {
     downloadToast = event.payload;
     clearDownloadToastTimer();
-    rerenderPreservingScroll();
+    requestBackgroundRender();
     scheduleDownloadToastDismiss();
       }),
       3000,
@@ -27481,7 +27434,7 @@ async function bootstrap(): Promise<void> {
             const extCtx = buildDesktopExtensionContext(snapshot);
             getDesktopExtensions().forEach((ext) => ext.refreshUnreadIndicators?.(extCtx));
           } else {
-            rerenderPreservingScroll();
+            requestBackgroundRender();
           }
         } else if (p.kind === "direct" && p.providerId && p.accountUuid) {
           incrementUnreadForTarget(unreadKeyForAccount(p.providerId, p.accountUuid));
@@ -27490,7 +27443,7 @@ async function bootstrap(): Promise<void> {
             const extCtx = buildDesktopExtensionContext(snapshot);
             getDesktopExtensions().forEach((ext) => ext.refreshUnreadIndicators?.(extCtx));
           } else {
-            rerenderPreservingScroll();
+            requestBackgroundRender();
           }
         }
       }
@@ -27519,7 +27472,7 @@ async function bootstrap(): Promise<void> {
           textEl.title = label;
         }
       } else {
-        rerenderPreservingScroll();
+        requestBackgroundRender();
       }
     } else if (existing) {
       existing.remove();
@@ -27595,10 +27548,11 @@ async function bootstrap(): Promise<void> {
         ev.preventDefault();
         if (modal.kind === "command-palette") {
           await setModal({ kind: "none" });
-        } else {
+        } else if (modal.kind === "none") {
           await setModal({ kind: "command-palette", query: "" });
           document.querySelector<HTMLInputElement>("#cmd-palette-input")?.focus();
         }
+        // 已有其他弹窗（可能正在编辑）时忽略 Ctrl+K，不替换掉它。
         return;
       }
       const isZoomIn =
@@ -27716,7 +27670,7 @@ async function bootstrap(): Promise<void> {
       if (modal.kind !== "none" && modal.kind !== "account") {
         return;
       }
-      rerenderPreservingScroll();
+      requestBackgroundRender();
     }
   });
 
@@ -27825,7 +27779,7 @@ async function bootstrap(): Promise<void> {
       }
     }
     if (snapshot) {
-      rerenderPreservingScroll();
+      requestBackgroundRender();
     }
   })();
   if (!isMobilePlatform(snapshot.platform) && isDesktopSplitSocialActive()) {
@@ -27835,14 +27789,14 @@ async function bootstrap(): Promise<void> {
   let lastDesktopDrawerEligible = canShowDesktopDrawer();
   let lastDesktopSplitEligible = isDesktopSplitSocialActive();
   let lastDesktopSplitListVisible = computeDesktopSplitLayout().effectiveListVisible;
-  let lastDockCapacity = Math.floor((computeDockNavAvailableHeight() + 6) / 48);
+  let lastDockCapacity = dockNavCapacity(computeDockNavAvailableHeight(), false);
   const handleDesktopLayoutChange = () => {
     if (!snapshot || isMobilePlatform(snapshot.platform)) return;
     const nextEligible = canShowDesktopDrawer();
     const nextSplitEligible = isDesktopSplitSocialActive();
     const nextSplitListVisible = computeDesktopSplitLayout().effectiveListVisible;
     const wasSplitEligible = lastDesktopSplitEligible;
-    const nextDockCapacity = Math.floor((computeDockNavAvailableHeight() + 6) / 48);
+    const nextDockCapacity = dockNavCapacity(computeDockNavAvailableHeight(), false);
     if (
       nextEligible !== lastDesktopDrawerEligible ||
       nextSplitEligible !== lastDesktopSplitEligible ||
@@ -27856,7 +27810,7 @@ async function bootstrap(): Promise<void> {
       if (nextSplitEligible !== wasSplitEligible) {
         syncDesktopOverlayActive();
       }
-      rerenderPreservingScroll();
+      requestBackgroundRender();
       if (nextSplitEligible && !wasSplitEligible) {
         findSplitExtensionTab()?.onSplitActivate?.(buildDesktopExtensionContext(snapshot));
       }
@@ -27877,7 +27831,7 @@ async function bootstrap(): Promise<void> {
   }, 30 * 60 * 1000);
   window.addEventListener("focus", () => {
     if (clearUnreadForActiveSelection(snapshot)) {
-      rerenderPreservingScroll();
+      requestBackgroundRender();
     }
     void maybeAutoCheckForUpdates();
   });
@@ -27950,7 +27904,7 @@ async function bootstrap(): Promise<void> {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
       if (clearUnreadForActiveSelection(snapshot)) {
-        rerenderPreservingScroll();
+        requestBackgroundRender();
       }
       void maybeAutoCheckForUpdates();
     }
@@ -27983,7 +27937,14 @@ function startImStatusPolling(targetModal: Extract<ModalMode, { kind: "settings"
         if (modal !== targetModal || modal.kind !== "settings" || modal.tab !== "integrations") return;
         if (JSON.stringify(list) !== JSON.stringify(targetModal.imStatuses ?? [])) {
           targetModal.imStatuses = list;
-          render();
+          // 用户正在弹窗内输入/展开下拉时不重建 DOM，状态下轮轮询再刷。
+          const ae = document.activeElement;
+          const editing = Boolean(
+            ae &&
+              (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT") &&
+              ae.closest(".inline-modal")
+          );
+          if (!editing) render();
         }
       })
       .catch(() => {});

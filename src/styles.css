@@ -15195,8 +15195,10 @@ body.wx-split-dragging {
 .wx-desktop .wx-rail.lg-dock-rail {
   width: var(--wx-rail-w, 44px);
   flex: 0 0 var(--wx-rail-w, 44px);
-  padding: 8px 4px;
-  gap: 6px;
+  /* 必须 !important：旧 .lg-dock-rail 的 padding:10px 8px !important 会把
+     44px 平台栏内容宽压到 26px，34px 图标钮与角标被裁剪。 */
+  padding: 8px 4px !important;
+  gap: 6px !important;
   border-radius: var(--radius-md);
 }
 .wx-desktop .wx-rail .wx-rail-btn,
@@ -15210,6 +15212,11 @@ body.wx-split-dragging {
   justify-content: center;
 }
 .wx-desktop .wx-rail .wx-rail-label { display: none; }
+/* 44px 平台栏内容宽 36px：domain 切换/拆分钮/翻页钮旧宽 46/42px 同样会被裁，收到 34px 与图标钮齐宽 */
+.wx-desktop .wx-left-rail .lg-dock-domain-switch,
+.wx-desktop .wx-left-rail .wx-rail-dock-toggle,
+.wx-desktop .wx-left-rail .lg-dock-pager-btn { width: 34px; }
+.wx-desktop .wx-left-rail .lg-dock-dot { right: -2px; }
 .wx-desktop .wx-middle-col { border-radius: var(--radius-md); }
 .wx-desktop .wx-stage { border-radius: var(--radius-md); }
 /* 账号列表折叠窄条 */
@@ -15256,6 +15263,21 @@ body.wx-split-dragging {
 }
 .wx-mini-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .wx-mini-acc .wx-presence-dot { position: absolute; right: 2px; bottom: 2px; }
+.wx-mini-entry { font-size: 10px; font-weight: 700; color: var(--wx-text-sub); }
+.wx-mini-entry .lg-dock-dot { top: 2px; right: 2px; }
+.wx-mini-unread {
+  position: absolute; top: 0; right: 0;
+  min-width: 15px; height: 15px; padding: 0 4px;
+  border-radius: 999px; background: #fa5151; color: #ffffff;
+  font-size: 9px; font-weight: 700; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.wx-chip-unread {
+  min-width: 15px; height: 15px; padding: 0 4px;
+  border-radius: 999px; background: #fa5151; color: #ffffff;
+  font-size: 9px; font-weight: 700; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+}
 /* 弹窗：footer 吸底，内容区滚动 */
 .inline-modal .modal-card { border-radius: var(--radius-lg); position: relative; }
 .inline-modal .modal-footer {
@@ -15264,7 +15286,8 @@ body.wx-split-dragging {
   flex-shrink: 0;
   padding: 10px 0 2px;
   margin-top: auto;
-  background: inherit;
+  /* 不透明底：inherit 是半透明玻璃色，滚动内容会从 sticky footer 下漏出来 */
+  background: var(--modal-footer-bg, #f7f9fd);
   border-top: 1px solid var(--border);
   z-index: 2;
 }
@@ -15301,3 +15324,20 @@ body.wx-split-dragging {
   -webkit-backdrop-filter: none;
 }
 .wx-desktop.has-modal .lg-blobs { display: none; }
+/* 弹窗卡片自身也有 backdrop blur（Windows 10px、其他 34px），has-modal
+   之前只关了背景面板没关卡片，输入光标/下拉触发整卡模糊重绘、边缘闪烁。 */
+.wx-desktop.has-modal > .inline-modal .modal-card,
+.wx-desktop.has-modal .wx-plus-menu {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+/* 输入框 focus 阴影过渡在模糊卡片上逐帧重绘，去掉 box-shadow 过渡。 */
+.inline-modal .modal-input { transition: border-color 0.15s ease, background 0.15s ease; }
+
+:root { --modal-footer-bg: #f7f9fd; }
+:root[data-theme="dark"] { --modal-footer-bg: #1b2233; }
+/* brain/settings 内部 .settings-tab-body 已是滚动区；卡片本身再 overflow-y:auto
+   会双滚动（末尾 .modal-card 规则同特异性靠后覆盖了 brain 的 overflow:hidden） */
+.wx-desktop > .inline-modal .brain-modal-card,
+.wx-desktop > .inline-modal .settings-modal-card,
+.mobile-shell .inline-modal .brain-modal-card { overflow: hidden; }

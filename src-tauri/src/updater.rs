@@ -8,7 +8,7 @@ use url::Url;
 
 /// 便携版自有版本号（四段）。Cargo/tauri.conf 仍用 semver 0.9.5，
 /// 更新比较以此为准，与 package.json 版本保持一致。
-pub const APP_VERSION: &str = "0.9.5.3";
+pub const APP_VERSION: &str = "0.9.5.4";
 
 const LATEST_MANIFEST_URL: &str =
   "https://github.com/RayleanB/multi-agent-account-manager/releases/latest/download/latest.json";
@@ -16,14 +16,6 @@ const GITHUB_LATEST_API_URL: &str =
   "https://api.github.com/repos/RayleanB/multi-agent-account-manager/releases/latest";
 const RELEASES_PAGE_URL: &str =
   "https://github.com/RayleanB/multi-agent-account-manager/releases";
-
-fn is_allowed_http_loopback(url: &Url) -> bool {
-  url.scheme() == "http"
-    && url
-      .host_str()
-      .is_some_and(|h| h.eq_ignore_ascii_case("127.0.0.1") || h.eq_ignore_ascii_case("localhost"))
-}
-
 
 static UPDATE_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
 
@@ -174,6 +166,7 @@ fn is_newer_version(current: &str, latest: &str) -> bool {
   c.is_prerelease && !l.is_prerelease
 }
 
+#[cfg(desktop)]
 fn is_allowed_github_host(host: &str) -> bool {
   let lower = host.to_ascii_lowercase();
   lower == "github.com"
@@ -182,14 +175,38 @@ fn is_allowed_github_host(host: &str) -> bool {
     || lower.ends_with(".githubusercontent.com")
 }
 
+/// Only this fork's own GitHub Releases may serve update packages:
+///   https://github.com/RayleanB/multi-agent-account-manager/releases/download/<tag>/<asset>
+///   https://github.com/RayleanB/multi-agent-account-manager/releases/latest/download/<asset>
+/// The URL arrives from the frontend (echoing the check result), so it
+/// is re-validated here at install time; a tampered manifest or IPC
+/// payload pointing at any other repo/host is rejected. Redirects to
+/// *.githubusercontent.com are handled by the HTTP client and checked
+/// separately on the final response URL.
 fn validate_download_url(raw: &str) -> Result<Url, String> {
   let parsed = Url::parse(raw.trim()).map_err(|_| "无效的更新包下载地址".to_string())?;
-  if parsed.scheme() != "https" && !is_allowed_http_loopback(&parsed) {
+  if parsed.scheme() != "https" {
     return Err("仅允许通过 HTTPS 下载更新包".to_string());
   }
   let host = parsed.host_str().ok_or_else(|| "更新地址缺少主机名".to_string())?;
-  if !is_allowed_github_host(host) {
+  if !host.eq_ignore_ascii_case("github.com") {
     return Err(format!("不支持的更新源主机: {host}"));
+  }
+  if parsed.query().is_some() || parsed.fragment().is_some() {
+    return Err("更新包下载地址不应带查询参数".to_string());
+  }
+  let segments: Vec<String> = parsed
+    .path_segments()
+    .map(|s| s.map(|seg| seg.to_ascii_lowercase()).collect())
+    .unwrap_or_default();
+  let own_release = segments.len() >= 6
+    && segments[0] == "rayleanb"
+    && segments[1] == "multi-agent-account-manager"
+    && segments[2] == "releases"
+    && ((segments[3] == "download" && !segments[4].is_empty() && !segments[5].is_empty())
+      || (segments[3] == "latest" && segments[4] == "download" && !segments[5].is_empty()));
+  if !own_release {
+    return Err("更新包只能来自本仓库 RayleanB/multi-agent-account-manager 的 Releases".to_string());
   }
   Ok(parsed)
 }
@@ -324,8 +341,13 @@ async fn fetch_text_with_status(
       .send()
       .await
       .map_err(|e| format!("检查更新网络请求失败: {e}"))?;
-    if resp.url().scheme() != "https" {
-      return Err("更新响应重定向到了非 HTTPS 地址".to_string());
+    if resp.url().scheme() != "https"
+      || !resp
+        .url()
+        .host_str()
+        .is_some_and(is_allowed_github_host)
+    {
+      return Err("更新响应重定向到了非 GitHub 的 HTTPS 地址".to_string());
     }
     let status = resp.status().as_u16();
     let body = resp
@@ -479,15 +501,18 @@ async fn download_to_updates_cache(
   std::fs::create_dir_all(&updates_dir).map_err(|e| format!("创建更新目录失败: {e}"))?;
 
   let dest_path = updates_dir.join(filename);
-  let expected_hex = extract_sha256_digest(expected_sha256);
+  // No digest, no download: previously a missing digest silently
+  // skipped verification and the unverified ZIP was installed. The
+  // caller resolves the .sha256.txt fallback before calling; if it
+  // still has nothing, refuse here as a second line of defence.
+  let expected_hex = extract_sha256_digest(expected_sha256)
+    .ok_or_else(|| "缺少 SHA-256 校验值，已拒绝下载更新包".to_string())?;
 
-  if let Some(ref want) = expected_hex {
-    if dest_path.is_file() {
-      if let Ok(actual) = compute_file_sha256_hex(&dest_path) {
-        if actual == *want {
-          let len = std::fs::metadata(&dest_path).map(|m| m.len()).unwrap_or(0);
-          return Ok((dest_path, len));
-        }
+  if dest_path.is_file() {
+    if let Ok(actual) = compute_file_sha256_hex(&dest_path) {
+      if actual == expected_hex {
+        let len = std::fs::metadata(&dest_path).map(|m| m.len()).unwrap_or(0);
+        return Ok((dest_path, len));
       }
     }
   }
@@ -504,8 +529,13 @@ async fn download_to_updates_cache(
     .await
     .map_err(|e| format!("下载更新包失败: {e}"))?;
 
-  if resp.url().scheme() != "https" {
-    return Err("下载响应重定向到了非 HTTPS 地址".to_string());
+  if resp.url().scheme() != "https"
+    || !resp
+      .url()
+      .host_str()
+      .is_some_and(is_allowed_github_host)
+  {
+    return Err("下载响应重定向到了非 GitHub 的 HTTPS 地址".to_string());
   }
   if !resp.status().is_success() {
     return Err(format!("下载更新包失败（HTTP {}）", resp.status().as_u16()));
@@ -555,11 +585,9 @@ async fn download_to_updates_cache(
   );
 
   let actual_hex = format!("{:x}", hasher.finalize());
-  if let Some(want) = expected_hex {
-    if actual_hex != want {
-      let _ = std::fs::remove_file(&part_path);
-      return Err("更新包 SHA-256 校验失败，请重试".to_string());
-    }
+  if actual_hex != expected_hex {
+    let _ = std::fs::remove_file(&part_path);
+    return Err("更新包 SHA-256 校验失败，请重试".to_string());
   }
 
   if dest_path.exists() {
@@ -881,31 +909,120 @@ async fn install_windows_update(
     .ok_or_else(|| "当前程序目录无效".to_string())?
     .to_path_buf();
 
-  // 写 PowerShell 助手：等本进程退出后替换 exe 与 sing-box.exe
-  // （不触碰 data 目录），然后重新启动。
+  // Write the PowerShell helper: wait for this process to exit,
+  // swap exe + sing-box.exe (data dir untouched), restart.
+  //
+  // Paths are passed as command-line parameters, NOT interpolated
+  // into the script text. The old version embedded them in a UTF-8
+  // (no BOM) .ps1, which Windows PowerShell 5.1 decodes as the ANSI
+  // code page (GBK on zh-CN), so any Chinese character in the
+  // install/cache path turned into mojibake and the copy failed.
+  // Command-line arguments travel as Unicode, and the script body
+  // below is pure ASCII; a UTF-8 BOM is still written as a belt-and-
+  // braces measure for PS 5.1.
+  //
+  // Failure handling: the old exe is renamed to .bak before the new
+  // one is copied in. Any failure after that restores the .bak and
+  // restarts the old version, and every step is logged to
+  // apply-update.log next to the exe -- previously a failed copy
+  // (ErrorActionPreference=Stop) just left the app gone, silently.
+  // The .bak files are kept after a successful update (cleaned up
+  // at the start of the next one) so a new build that crashes on
+  // launch can still be rolled back by hand.
   let pid = std::process::id();
-  let ps_quote = |p: &std::path::Path| p.to_string_lossy().replace('\'', "''");
-  let singbox_part = match &new_singbox {
-    Some(sb) => format!(
-      "Copy-Item -LiteralPath '{}' -Destination '{}' -Force\r\n",
-      ps_quote(sb),
-      ps_quote(&install_dir.join("sing-box.exe"))
-    ),
-    None => String::new(),
-  };
-  let script = format!(
-    "$ErrorActionPreference = 'Stop'\r\n\
-     try {{ Wait-Process -Id {pid} -Timeout 60 -ErrorAction SilentlyContinue }} catch {{}}\r\n\
-     Start-Sleep -Milliseconds 500\r\n\
-     Copy-Item -LiteralPath '{new_exe}' -Destination '{cur_exe}' -Force\r\n\
-     {singbox_part}\
-     Start-Process -FilePath '{cur_exe}' -WorkingDirectory '{dir}'\r\n",
-    new_exe = ps_quote(&new_exe),
-    cur_exe = ps_quote(&current_exe),
-    dir = ps_quote(&install_dir),
-  );
+  let log_path = install_dir.join("apply-update.log");
+  let script = r#"param(
+  [int]$TargetPid,
+  [string]$NewExe,
+  [string]$CurExe,
+  [string]$InstallDir,
+  [string]$NewSingbox = '',
+  [string]$LogPath = ''
+)
+$ErrorActionPreference = 'Stop'
+function Write-Log([string]$Message) {
+  if (-not $LogPath) { return }
+  try {
+    $line = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ' + $Message
+    Add-Content -LiteralPath $LogPath -Value $line -Encoding UTF8
+  } catch {}
+}
+$bakExe = "$CurExe.bak"
+$singboxDst = Join-Path $InstallDir 'sing-box.exe'
+$bakSingbox = "$singboxDst.bak"
+$touched = $false
+try {
+  Write-Log "apply-update start pid=$TargetPid new=$NewExe cur=$CurExe"
+  try { Wait-Process -Id $TargetPid -Timeout 120 -ErrorAction SilentlyContinue } catch {}
+  if (Get-Process -Id $TargetPid -ErrorAction SilentlyContinue) {
+    # Old instance never exited; do not touch any file and do not
+    # start a second instance. The running app stays as-is.
+    Write-Log 'old process still running after 120s, aborting update'
+    exit 1
+  }
+  Start-Sleep -Milliseconds 500
+  if (Test-Path -LiteralPath $bakExe) { Remove-Item -LiteralPath $bakExe -Force }
+  $touched = $true
+  if (Test-Path -LiteralPath $CurExe) {
+    Move-Item -LiteralPath $CurExe -Destination $bakExe -Force
+    Write-Log 'old exe renamed to .bak'
+  }
+  Copy-Item -LiteralPath $NewExe -Destination $CurExe -Force
+  Write-Log 'new exe copied'
+  if ($NewSingbox -and (Test-Path -LiteralPath $NewSingbox)) {
+    try {
+      if (Test-Path -LiteralPath $bakSingbox) { Remove-Item -LiteralPath $bakSingbox -Force }
+      if (Test-Path -LiteralPath $singboxDst) {
+        Move-Item -LiteralPath $singboxDst -Destination $bakSingbox -Force
+      }
+      Copy-Item -LiteralPath $NewSingbox -Destination $singboxDst -Force
+      Write-Log 'sing-box updated'
+    } catch {
+      # sing-box may still be running/locked; keeping the old one is
+      # non-fatal, the proxy pool just uses the previous build.
+      Write-Log ('sing-box update failed (non-fatal): ' + $_.Exception.Message)
+      if ((Test-Path -LiteralPath $bakSingbox) -and -not (Test-Path -LiteralPath $singboxDst)) {
+        try {
+          Move-Item -LiteralPath $bakSingbox -Destination $singboxDst -Force
+          Write-Log 'old sing-box restored from .bak'
+        } catch {
+          Write-Log ('sing-box restore failed: ' + $_.Exception.Message)
+        }
+      }
+    }
+  }
+  Write-Log 'starting updated app'
+  Start-Process -FilePath $CurExe -WorkingDirectory $InstallDir
+  Write-Log 'apply-update done'
+} catch {
+  Write-Log ('apply-update FAILED: ' + $_.Exception.Message)
+  if ($touched) {
+    try {
+      if (Test-Path -LiteralPath $bakExe) {
+        if (Test-Path -LiteralPath $CurExe) { Remove-Item -LiteralPath $CurExe -Force }
+        Move-Item -LiteralPath $bakExe -Destination $CurExe -Force
+        Write-Log 'old exe restored from .bak'
+      }
+    } catch {
+      Write-Log ('exe restore failed: ' + $_.Exception.Message)
+    }
+    try {
+      if (Test-Path -LiteralPath $CurExe) {
+        Start-Process -FilePath $CurExe -WorkingDirectory $InstallDir
+        Write-Log 'restarted rolled-back app'
+      }
+    } catch {
+      Write-Log ('restart after rollback failed: ' + $_.Exception.Message)
+    }
+  }
+}
+"#;
+  debug_assert!(script.is_ascii());
   let script_path = extract_dir.join("apply-update.ps1");
-  std::fs::write(&script_path, script).map_err(|e| format!("写入更新助手脚本失败: {e}"))?;
+  let mut script_bytes = vec![0xEF, 0xBB, 0xBF];
+  script_bytes.extend_from_slice(script.as_bytes());
+  std::fs::write(&script_path, script_bytes)
+    .map_err(|e| format!("写入更新助手脚本失败: {e}"))?;
 
   std::process::Command::new("powershell.exe")
     .args([
@@ -917,6 +1034,22 @@ async fn install_windows_update(
       "-File",
     ])
     .arg(&script_path)
+    .arg("-TargetPid")
+    .arg(pid.to_string())
+    .arg("-NewExe")
+    .arg(&new_exe)
+    .arg("-CurExe")
+    .arg(&current_exe)
+    .arg("-InstallDir")
+    .arg(&install_dir)
+    .arg("-NewSingbox")
+    .arg(
+      new_singbox
+        .as_deref()
+        .unwrap_or_else(|| std::path::Path::new("")),
+    )
+    .arg("-LogPath")
+    .arg(&log_path)
     .stdin(std::process::Stdio::null())
     .stdout(std::process::Stdio::null())
     .stderr(std::process::Stdio::null())
@@ -936,6 +1069,43 @@ async fn install_windows_update(
     status: "restarting".to_string(),
     message: msg.to_string(),
   })
+}
+
+/// Resolve the expected SHA-256 for a desktop update package.
+///
+/// The GitHub API normally supplies the asset digest, but older
+/// releases (or a manifest without the field) may not. In that case
+/// fall back to the `<asset>.sha256.txt` sidecar this fork's portable
+/// workflow publishes next to the ZIP, fetched from the same
+/// validated own-repo URL. If neither source yields a digest, return
+/// an error instead of installing an unverified package.
+#[cfg(desktop)]
+async fn resolve_expected_sha256(
+  app: &AppHandle,
+  validated_url: &Url,
+  provided: Option<&str>,
+  user_agent: &str,
+) -> Result<String, String> {
+  if let Some(hex) = extract_sha256_digest(provided) {
+    return Ok(hex);
+  }
+  let mut sidecar = validated_url.clone();
+  sidecar.set_path(&format!("{}.sha256.txt", validated_url.path()));
+  let (status, body) =
+    fetch_text_with_status(app, sidecar.as_str(), user_agent, Some("text/plain"))
+      .await
+      .map_err(|e| format!("更新包缺少 SHA-256 校验值，且读取 .sha256.txt 失败: {e}"))?;
+  if !(200..=299).contains(&status) {
+    return Err(format!(
+      "更新包缺少 SHA-256 校验值，且 .sha256.txt 不存在（HTTP {status}），已拒绝安装未校验的更新包"
+    ));
+  }
+  // Sidecar format written by the workflow: "<hex>  <filename>".
+  body
+    .split_whitespace()
+    .next()
+    .and_then(|token| extract_sha256_digest(Some(token)))
+    .ok_or_else(|| "更新包的 .sha256.txt 内容无效，已拒绝安装未校验的更新包".to_string())
 }
 
 pub async fn download_and_install_update(
@@ -978,10 +1148,20 @@ pub async fn download_and_install_update(
 
   #[cfg(desktop)]
   {
+    let expected_sha256 =
+      match resolve_expected_sha256(app, &validated_url, req.sha256.as_deref(), &user_agent)
+        .await
+      {
+        Ok(hex) => hex,
+        Err(err) => {
+          emit_progress(app, "error", 0, None, None, &err);
+          return Err(err);
+        }
+      };
     let (dest_path, downloaded) = match download_to_updates_cache(
       app,
       validated_url.as_str(),
-      req.sha256.as_deref(),
+      Some(&expected_sha256),
       &filename,
       &user_agent,
     )
