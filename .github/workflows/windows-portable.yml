@@ -5,8 +5,14 @@
 # from the portable ZIP (see src-tauri/src/updater.rs); no CI-time
 # updater patch is needed anymore.
 #
-# Run it manually from the Actions tab, or push a tag like
-# portable-v0.9.4 to also publish the ZIP to your fork's Releases.
+# Pushes to main that touch app code build automatically and
+# upload the ZIP as an artifact. If package.json carries a
+# version whose portable-v<version> Release does not exist yet,
+# the build also publishes that Release automatically (so a
+# version bump ships itself; ordinary pushes only make an
+# artifact). Pushing a portable-v* tag, or running manually
+# with publish_release, publishes (or refreshes) the Release
+# for the current version as before.
 
 name: Windows Portable
 
@@ -19,14 +25,38 @@ on:
         default: false
         required: false
   push:
+    branches: [main]
     tags: ["portable-v*"]
+    # Path filters are not evaluated for tag pushes (GitHub docs),
+    # so portable-v* releases always run; branch pushes only build
+    # when app code changes. Docs / sync-server / website changes
+    # match nothing here and are skipped. Use [skip ci] in a commit
+    # message to skip a WIP push build.
+    paths:
+      - "src/**"
+      - "src-tauri/**"
+      - "browser-extension/**"
+      - "public/**"
+      - "scripts/**"
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/windows-portable.yml"
 
 permissions:
   contents: write
 
+# Ordinary main pushes share one CI group and cancel superseded
+# builds; tag and manual (release) runs get their own group per
+# ref and are never cancelled.
 concurrency:
-  group: windows-portable-${{ github.ref }}
-  cancel-in-progress: false
+  group: >-
+    windows-portable-${{
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+      && 'ci'
+      || format('release-{0}', github.ref)
+    }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
 jobs:
   build:
@@ -239,12 +269,43 @@ jobs:
       - name: Upload portable ZIP artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Diehao-Portable-windows-x64
+          name: Diehao-Portable-windows-x64-${{ github.run_number }}
           path: |
             dist-portable/*.zip
             dist-portable/*.zip.sha256.txt
           if-no-files-found: error
           retention-days: 90
+
+      # Auto-release on version bump: a main push whose
+      # package.json version has no portable-v<version> Release
+      # yet publishes one, so bumping the version is all it takes
+      # to ship. If the Release already exists this is a no-op
+      # (artifact only), so ordinary pushes never refresh or
+      # duplicate a published version. Runs after the artifact
+      # upload and never fails the build: a Release hiccup still
+      # leaves a downloadable artifact.
+      - name: Auto-publish Release on version bump
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIP_PATH: ${{ steps.package.outputs.zip_path }}
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          $tag = "portable-v$env:VERSION"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag already exists; artifact only, not republishing."
+            exit 0
+          }
+          $notes = "Windows x64 true-portable build (data in ./data next to multi-agent-account-manager.exe). Unzip and run multi-agent-account-manager.exe; keep sing-box.exe beside it. Requires WebView2 Runtime."
+          gh release create $tag $env:ZIP_PATH "$env:ZIP_PATH.sha256.txt" --target $env:GITHUB_SHA --title "Diehao Portable $tag" --notes $notes
+          if ($LASTEXITCODE -ne 0) {
+            Write-Warning "Auto-publish of $tag failed; the ZIP artifact from this run is still available."
+            exit 0
+          }
+          Write-Host "Published Release $tag."
 
       - name: Publish to GitHub Releases
         if: startsWith(github.ref, 'refs/tags/portable-v') || inputs.publish_release
