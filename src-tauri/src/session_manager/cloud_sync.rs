@@ -420,6 +420,30 @@ impl SessionManager {
       }
       let previous = locked.store.clone();
 
+      // login guard（上游 v0.9.11 窄移植）：正在登录/刚登录的账号不接受
+      // 远端快照的 Cookie 覆盖，避免旧快照把本地新会话冲掉。保护集 =
+      // 当前活跃账号 + 保温池账号 + 15 分钟内本地登录态更新过的账号；
+      // 远端登录态严格更新且不在保护集时才按原规则接受。
+      let login_guard_now = now_ms();
+      let mut login_protected: HashSet<(ProviderId, String)> = HashSet::new();
+      if let Some(slot) = locked.active_slot.as_ref() {
+        login_protected.insert((
+          slot.account_key.provider_id.clone(),
+          slot.account_key.uuid.clone(),
+        ));
+      }
+      #[cfg(desktop)]
+      for key in locked.warm_pool.keys() {
+        login_protected.insert((key.provider_id.clone(), key.uuid.clone()));
+      }
+      for acc in &locked.store.accounts {
+        if acc.auth_updated_at_ms > 0
+          && login_guard_now.saturating_sub(acc.auth_updated_at_ms) < 15 * 60_000
+        {
+          login_protected.insert((acc.provider_id.clone(), acc.uuid.clone()));
+        }
+      }
+
       if !payload.custom_providers.is_empty() {
         for cp in payload.custom_providers {
           let Some(pid) = ProviderId::parse(&cp.id).filter(|p| p.is_custom()) else {
@@ -651,7 +675,12 @@ impl SessionManager {
         }) {
           let incoming_authenticated =
             incoming.auth_state == AuthState::Authenticated || incoming.provider_id.is_custom();
-          let accept_cookie = if existing.auth_state == AuthState::Authenticated {
+          let login_guarded = login_protected
+            .contains(&(incoming.provider_id.clone(), incoming.uuid.clone()))
+            && incoming.auth_updated_at_ms <= existing.auth_updated_at_ms;
+          let accept_cookie = if login_guarded {
+            false
+          } else if existing.auth_state == AuthState::Authenticated {
             incoming_authenticated
               && (incoming.auth_updated_at_ms > existing.auth_updated_at_ms
                 || (incoming.auth_updated_at_ms == 0 && existing.auth_updated_at_ms == 0))
@@ -1948,6 +1977,7 @@ impl SessionManager {
   ) -> Result<crate::sync_bundle::CloudSyncPushResult, String> {
     crate::sync_bundle::validate_cloud_sync_request_config(&cfg, false)?;
     let _ = crate::sync_bundle::validate_sync_passphrase(&passphrase)?;
+    self.clear_auto_sync_backoff();
     let _guard = self.webdav_sync_lock.lock().await;
     if cfg.provider == CloudSyncProvider::SelfHosted {
       self
@@ -2003,6 +2033,7 @@ impl SessionManager {
   ) -> Result<ImportSyncBundleResponse, String> {
     crate::sync_bundle::validate_cloud_sync_request_config(&cfg, true)?;
     let _ = crate::sync_bundle::validate_sync_passphrase(&passphrase)?;
+    self.clear_auto_sync_backoff();
     let _guard = self.webdav_sync_lock.lock().await;
     let encrypted = crate::sync_bundle::download_cloud_sync_bundle(app, &cfg).await?;
     let payload = crate::sync_bundle::decrypt_sync_bundle(&encrypted, &passphrase)?;
@@ -2115,6 +2146,7 @@ impl SessionManager {
       }
       (Self::snapshot_from_locked(&locked), next)
     };
+    self.clear_auto_sync_backoff();
     self
       .self_hosted_rt
       .sync_with_config(Arc::clone(self), app.clone(), next_cfg);
@@ -2401,12 +2433,49 @@ impl SessionManager {
     }
   }
 
+  fn note_auto_push_failure(&self, passphrase_error: bool) {
+    if passphrase_error {
+      // 口令错误重试多少次都一样，阻断自动推送直到用户改配置/手动同步。
+      self
+        .auto_push_passphrase_blocked
+        .store(true, Ordering::SeqCst);
+      return;
+    }
+    let streak = self.auto_push_fail_streak.fetch_add(1, Ordering::SeqCst);
+    let backoff = AUTO_SYNC_BACKOFF_BASE_MS
+      .saturating_mul(1u64 << streak.min(5))
+      .min(AUTO_SYNC_BACKOFF_MAX_MS);
+    self
+      .auto_push_next_allowed_ms
+      .store(now_ms().saturating_add(backoff), Ordering::SeqCst);
+  }
+
+  fn note_auto_push_success(&self) {
+    self.auto_push_fail_streak.store(0, Ordering::SeqCst);
+    self.auto_push_next_allowed_ms.store(0, Ordering::SeqCst);
+  }
+
+  fn note_auto_pull_failure(&self) {
+    let streak = self.auto_pull_fail_streak.fetch_add(1, Ordering::SeqCst);
+    let backoff = AUTO_SYNC_BACKOFF_BASE_MS
+      .saturating_mul(1u64 << streak.min(5))
+      .min(AUTO_SYNC_BACKOFF_MAX_MS);
+    self
+      .auto_pull_next_allowed_ms
+      .store(now_ms().saturating_add(backoff), Ordering::SeqCst);
+  }
+
+  fn note_auto_pull_success(&self) {
+    self.auto_pull_fail_streak.store(0, Ordering::SeqCst);
+    self.auto_pull_next_allowed_ms.store(0, Ordering::SeqCst);
+  }
+
   pub(crate) fn schedule_auth_cloud_push(self: &Arc<Self>, app: &AppHandle) {
     let seq = self.auth_sync_push_seq.fetch_add(1, Ordering::SeqCst) + 1;
     let mgr = Arc::clone(self);
     let app_handle = app.clone();
     tauri::async_runtime::spawn(async move {
-      tokio::time::sleep(tokio::time::Duration::from_secs(3)).await;
+      tokio::time::sleep(tokio::time::Duration::from_secs(5)).await;
       if mgr.auth_sync_push_seq.load(Ordering::SeqCst) != seq {
         return;
       }
@@ -2417,7 +2486,7 @@ impl SessionManager {
           && locked.store.settings.webdav.auto_push_on_auth
       };
       if enabled {
-        mgr.run_cloud_auto_push(&app_handle, true).await;
+        mgr.run_cloud_auto_push(&app_handle, AutoPushKind::Auth).await;
       }
     });
   }
@@ -2455,6 +2524,20 @@ impl SessionManager {
   }
 
   pub(crate) async fn run_cloud_auto_pull(self: &Arc<Self>, app: &AppHandle, is_startup: bool) {
+    // 节流/退避：WS welcome/snapshot_updated 高频触发时合并，失败后退避。
+    if !is_startup {
+      if self.auto_push_passphrase_blocked.load(Ordering::SeqCst) {
+        return;
+      }
+      let now = now_ms();
+      if now < self.auto_pull_next_allowed_ms.load(Ordering::SeqCst) {
+        return;
+      }
+      let last = self.auto_pull_last_attempt_ms.load(Ordering::SeqCst);
+      if last > 0 && now.saturating_sub(last) < AUTO_PULL_MIN_INTERVAL_MS {
+        return;
+      }
+    }
     let cfg = {
       let locked = self.inner.lock().await;
       if !locked.conflicts.is_empty() {
@@ -2479,7 +2562,13 @@ impl SessionManager {
       return;
     }
     let prefix = if is_startup { "启动" } else { "恢复" };
-    let _guard = self.webdav_sync_lock.lock().await;
+    // 已有同步在跑就跳过本次（合并），不排队堆积全量下载/解密。
+    let Ok(_guard) = self.webdav_sync_lock.try_lock() else {
+      return;
+    };
+    self
+      .auto_pull_last_attempt_ms
+      .store(now_ms(), Ordering::SeqCst);
     let encrypted = match crate::sync_bundle::download_cloud_sync_bundle(app, &req_cfg).await {
       Ok(data) => data,
       Err(err) => {
@@ -2494,6 +2583,7 @@ impl SessionManager {
             )
             .await;
         } else {
+          self.note_auto_pull_failure();
           self
             .update_webdav_sync_meta(
               app,
@@ -2507,13 +2597,30 @@ impl SessionManager {
         return;
       }
     };
-    let payload = match crate::sync_bundle::decrypt_sync_bundle(&encrypted, &cfg.sync_passphrase) {
-      Ok(p) => p,
-      Err(err) => {
-        self
-          .update_webdav_sync_meta(app, None, None, format!("自动解密失败：{err}"), None)
-          .await;
-        return;
+    let payload = {
+      let passphrase = cfg.sync_passphrase.clone();
+      match tokio::task::spawn_blocking(move || {
+        crate::sync_bundle::decrypt_sync_bundle(&encrypted, &passphrase)
+      })
+      .await
+      {
+        Ok(Ok(p)) => p,
+        Ok(Err(err)) => {
+          // 口令错误：阻断自动推送/拉取重试，改配置或手动同步后恢复。
+          self.note_auto_push_failure(true);
+          self.note_auto_pull_failure();
+          self
+            .update_webdav_sync_meta(app, None, None, format!("自动解密失败：{err}"), None)
+            .await;
+          return;
+        }
+        Err(err) => {
+          self.note_auto_pull_failure();
+          self
+            .update_webdav_sync_meta(app, None, None, format!("自动解密任务失败：{err}"), None)
+            .await;
+          return;
+        }
       }
     };
     let remote_ts = payload.exported_at_ms;
@@ -2539,6 +2646,7 @@ impl SessionManager {
       .await
     {
       Ok(res) => {
+        self.note_auto_pull_success();
         let mut locked = self.inner.lock().await;
         locked.notice = None;
         drop(locked);
@@ -2558,6 +2666,7 @@ impl SessionManager {
           .await;
       }
       Err(err) => {
+        self.note_auto_pull_failure();
         self
           .update_webdav_sync_meta(
             app,
@@ -2571,10 +2680,16 @@ impl SessionManager {
     }
   }
 
-  pub(super) async fn run_cloud_auto_push(self: &Arc<Self>, app: &AppHandle, bypass_interval: bool) {
+  pub(super) async fn run_cloud_auto_push(self: &Arc<Self>, app: &AppHandle, kind: AutoPushKind) {
+    let auth_priority = kind == AutoPushKind::Auth;
+    // 三级节流 + 失败退避 + 口令阻断：挡住就直接返回，脏版本保留，
+    // 脏检查/周期循环会在间隔到达后再推，不丢变更。
+    if self.auto_push_throttled(auth_priority) {
+      return;
+    }
     let cur_ver = self.store_mutation_version.load(Ordering::SeqCst);
     let pushed_ver = self.last_pushed_mutation_version.load(Ordering::SeqCst);
-    if !bypass_interval && (cur_ver == 0 || cur_ver == pushed_ver) {
+    if kind == AutoPushKind::Periodic && (cur_ver == 0 || cur_ver == pushed_ver) {
       return;
     }
     let cfg = {
@@ -2591,7 +2706,9 @@ impl SessionManager {
     if crate::sync_bundle::validate_cloud_sync_request_config(&req_cfg, false).is_err() {
       return;
     }
-    if !bypass_interval {
+    if kind == AutoPushKind::Periodic {
+      // 周期推送仍尊重用户设置的间隔（分钟级）；实时/登录态走上面的
+      // 45s/5s 最小间隔节流，不再无条件绕过。
       let interval_ms = u64::from(cfg.auto_push_interval_mins.max(1)) * 60_000;
       let now = now_ms();
       if cfg.last_sync_at_ms > 0 && now.saturating_sub(cfg.last_sync_at_ms) < interval_ms {
@@ -2599,7 +2716,18 @@ impl SessionManager {
       }
     }
 
-    let _guard = self.webdav_sync_lock.lock().await;
+    // 已有同步在跑就跳过本次（合并），不排队堆积全量打包/加密。
+    let Ok(_guard) = self.webdav_sync_lock.try_lock() else {
+      return;
+    };
+    self
+      .auto_push_last_attempt_ms
+      .store(now_ms(), Ordering::SeqCst);
+    if auth_priority {
+      self
+        .auto_push_last_auth_attempt_ms
+        .store(now_ms(), Ordering::SeqCst);
+    }
     let mut remote_ts_seen = cfg.last_remote_exported_at_ms;
     // 先检查云端是否有更新版本，若有则先按时间戳增量合并防覆盖
     if crate::sync_bundle::validate_cloud_sync_request_config(&req_cfg, true).is_ok() {
@@ -2607,7 +2735,15 @@ impl SessionManager {
         crate::sync_bundle::download_cloud_sync_bundle(app, &req_cfg).await
       {
         if !encrypted_remote.trim().is_empty() {
-          match crate::sync_bundle::decrypt_sync_bundle(&encrypted_remote, &cfg.sync_passphrase) {
+          let decrypt_res = {
+            let passphrase = cfg.sync_passphrase.clone();
+            tokio::task::spawn_blocking(move || {
+              crate::sync_bundle::decrypt_sync_bundle(&encrypted_remote, &passphrase)
+            })
+            .await
+            .unwrap_or_else(|err| Err(format!("解密任务失败：{err}")))
+          };
+          match decrypt_res {
             Ok(remote_payload) => {
               if remote_payload.exported_at_ms > remote_ts_seen {
                 remote_ts_seen = remote_payload.exported_at_ms;
@@ -2627,6 +2763,7 @@ impl SessionManager {
               }
             }
             Err(dec_err) => {
+              self.note_auto_push_failure(true);
               let snap = {
                 let mut locked = self.inner.lock().await;
                 locked.store.settings.webdav.last_sync_status =
@@ -2665,6 +2802,7 @@ impl SessionManager {
     {
       Ok(v) => v,
       Err(err) => {
+        self.note_auto_push_failure(false);
         self
           .update_webdav_sync_meta(
             app,
@@ -2678,27 +2816,49 @@ impl SessionManager {
       }
     };
     let new_exported_at = payload.exported_at_ms;
-    let encrypted = match crate::sync_bundle::encrypt_sync_bundle(&payload, &cfg.sync_passphrase) {
-      Ok(b) => b,
-      Err(err) => {
-        self
-          .update_webdav_sync_meta(
-            app,
-            None,
-            Some(remote_ts_seen),
-            format!("自动加密失败：{err}"),
-            None,
-          )
-          .await;
-        return;
+    let encrypted = {
+      let passphrase = cfg.sync_passphrase.clone();
+      match tokio::task::spawn_blocking(move || {
+        crate::sync_bundle::encrypt_sync_bundle(&payload, &passphrase)
+      })
+      .await
+      {
+        Ok(Ok(b)) => b,
+        Ok(Err(err)) => {
+          self.note_auto_push_failure(false);
+          self
+            .update_webdav_sync_meta(
+              app,
+              None,
+              Some(remote_ts_seen),
+              format!("自动加密失败：{err}"),
+              None,
+            )
+            .await;
+          return;
+        }
+        Err(err) => {
+          self.note_auto_push_failure(false);
+          self
+            .update_webdav_sync_meta(
+              app,
+              None,
+              Some(remote_ts_seen),
+              format!("自动加密任务失败：{err}"),
+              None,
+            )
+            .await;
+          return;
+        }
       }
     };
     match crate::sync_bundle::upload_cloud_sync_bundle(app, &req_cfg, encrypted).await {
       Ok((_, resolved_gist_id)) => {
+        self.note_auto_push_success();
         self
           .last_pushed_mutation_version
           .store(target_ver, Ordering::SeqCst);
-        let status_label = if bypass_interval {
+        let status_label = if auth_priority {
           "登录态变更已自动同步至云端".to_string()
         } else {
           "自动静默同步完成".to_string()
@@ -2714,6 +2874,7 @@ impl SessionManager {
           .await;
       }
       Err(err) => {
+        self.note_auto_push_failure(false);
         self
           .update_webdav_sync_meta(
             app,
@@ -4023,6 +4184,7 @@ impl SessionManager {
       (next, has_data)
     };
 
+    self.clear_auto_sync_backoff();
     self.run_cloud_auto_pull(app, false).await;
     let _ = self.self_hosted_sync_pull_events_internal(app).await;
     let remote_still_empty = {
@@ -4031,7 +4193,7 @@ impl SessionManager {
     };
     if prev_local_has_data && remote_still_empty {
       self.mark_store_dirty();
-      self.run_cloud_auto_push(app, true).await;
+      self.run_cloud_auto_push(app, AutoPushKind::Auth).await;
     }
     self
       .self_hosted_rt
@@ -4322,6 +4484,7 @@ impl SessionManager {
     };
 
     if should_pull {
+      self.clear_auto_sync_backoff();
       self.run_cloud_auto_pull(app, false).await;
       let _ = self.self_hosted_sync_pull_events_internal(app).await;
     }

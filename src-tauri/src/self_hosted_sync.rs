@@ -957,6 +957,9 @@ pub struct SelfHostedRealtimeRuntime {
   stop_tx: watch::Sender<u64>,
   generation: AtomicU64,
   status: StdMutex<SelfHostedSyncStatus>,
+  // 当前连接的配置指纹：相同配置重复 sync_with_config 时不重启连接，
+  // 避免保存设置等操作反复断开/重连 WS 并触发全量拉取。
+  active_fingerprint: StdMutex<Option<String>>,
 }
 
 impl SelfHostedRealtimeRuntime {
@@ -966,6 +969,7 @@ impl SelfHostedRealtimeRuntime {
       stop_tx,
       generation: AtomicU64::new(0),
       status: StdMutex::new(SelfHostedSyncStatus::default()),
+      active_fingerprint: StdMutex::new(None),
     })
   }
 
@@ -993,6 +997,9 @@ impl SelfHostedRealtimeRuntime {
   }
 
   pub fn stop(&self) {
+    if let Ok(mut fp) = self.active_fingerprint.lock() {
+      *fp = None;
+    }
     let next = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
     let _ = self.stop_tx.send(next);
     self.set_status(SelfHostedSyncStatus::default());
@@ -1015,9 +1022,6 @@ impl SelfHostedRealtimeRuntime {
     app: AppHandle,
     cfg: WebDavConfig,
   ) {
-    let next_gen = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
-    let _ = self.stop_tx.send(next_gen);
-
     let active = cfg.provider == CloudSyncProvider::SelfHosted
       && cfg.auto_sync_enabled
       && cfg.sync_realtime_enabled
@@ -1026,9 +1030,44 @@ impl SelfHostedRealtimeRuntime {
       && cfg.sync_passphrase.trim().chars().count() >= 4;
 
     if !active {
+      if let Ok(mut fp) = self.active_fingerprint.lock() {
+        *fp = None;
+      }
+      let next_gen = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
+      let _ = self.stop_tx.send(next_gen);
       self.set_status(SelfHostedSyncStatus::default());
       return;
     }
+
+    // 去重：配置指纹未变且连接存活/连接中时直接返回，不重启 WS。
+    let fingerprint = {
+      let mut hasher = Sha256::new();
+      hasher.update(cfg.url.trim().as_bytes());
+      hasher.update(b"|");
+      hasher.update(cfg.auth_token.trim().as_bytes());
+      hasher.update(b"|");
+      hasher.update(cfg.sync_passphrase.trim().as_bytes());
+      hasher.update(b"|");
+      hasher.update(cfg.sync_device_id.trim().as_bytes());
+      format!("{:x}", hasher.finalize())
+    };
+    {
+      let st = self.status();
+      if (st.connected || st.connecting)
+        && self
+          .active_fingerprint
+          .lock()
+          .map(|fp| fp.as_deref() == Some(fingerprint.as_str()))
+          .unwrap_or(false)
+      {
+        return;
+      }
+    }
+    if let Ok(mut fp) = self.active_fingerprint.lock() {
+      *fp = Some(fingerprint);
+    }
+    let next_gen = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
+    let _ = self.stop_tx.send(next_gen);
 
     let Ok(ws_url) = build_ws_url(&cfg.url) else {
       self.set_status(SelfHostedSyncStatus {
@@ -1125,7 +1164,7 @@ impl SelfHostedRealtimeRuntime {
               _ = stop_rx.changed() => break,
               _ = tokio::time::sleep(Duration::from_secs(backoff_secs)) => {}
             }
-            backoff_secs = (backoff_secs * 2).min(30);
+            backoff_secs = (backoff_secs * 2).min(60);
             continue;
           }
         };
@@ -1252,7 +1291,7 @@ impl SelfHostedRealtimeRuntime {
           _ = stop_rx.changed() => break,
           _ = tokio::time::sleep(Duration::from_secs(backoff_secs)) => {}
         }
-        backoff_secs = (backoff_secs * 2).min(30);
+        backoff_secs = (backoff_secs * 2).min(60);
       }
     });
   }

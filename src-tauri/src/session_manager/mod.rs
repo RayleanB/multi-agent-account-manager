@@ -62,6 +62,20 @@ const DESKTOP_WEBVIEW_TOP_OFFSET: f64 = 108.0;
 const DESKTOP_RIGHT_DRAWER_WIDTH: f64 = 258.0;
 #[cfg(desktop)]
 const GROUP_MAX_CONCURRENT_WORKERS: usize = 6;
+// 云同步自动推送节流（上游 v0.9.10 窄移植）：普通变更最小间隔 45s、
+// 登录态 5s，失败退避 30s→600s，口令错误阻断自动重试。
+pub(crate) const AUTO_PUSH_MIN_INTERVAL_MS: u64 = 45_000;
+pub(crate) const AUTO_PUSH_AUTH_MIN_INTERVAL_MS: u64 = 5_000;
+pub(crate) const AUTO_SYNC_BACKOFF_BASE_MS: u64 = 30_000;
+pub(crate) const AUTO_SYNC_BACKOFF_MAX_MS: u64 = 600_000;
+pub(crate) const AUTO_PULL_MIN_INTERVAL_MS: u64 = 15_000;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AutoPushKind {
+  Periodic,
+  Realtime,
+  Auth,
+}
 #[cfg(desktop)]
 const MAX_CONCURRENT_PREWARMS: usize = 3;
 
@@ -1095,6 +1109,14 @@ pub struct SessionManager {
   auth_sync_push_seq: AtomicU64,
   last_resume_pull_ms: AtomicU64,
   webdav_sync_lock: tokio::sync::Mutex<()>,
+  auto_push_last_attempt_ms: AtomicU64,
+  auto_push_last_auth_attempt_ms: AtomicU64,
+  auto_push_next_allowed_ms: AtomicU64,
+  auto_push_fail_streak: AtomicU64,
+  auto_push_passphrase_blocked: AtomicBool,
+  auto_pull_last_attempt_ms: AtomicU64,
+  auto_pull_next_allowed_ms: AtomicU64,
+  auto_pull_fail_streak: AtomicU64,
   #[cfg(desktop)]
   download_counter: AtomicU64,
   #[cfg(desktop)]
@@ -1273,6 +1295,14 @@ impl SessionManager {
       auth_sync_push_seq: AtomicU64::new(0),
       last_resume_pull_ms: AtomicU64::new(0),
       webdav_sync_lock: tokio::sync::Mutex::new(()),
+      auto_push_last_attempt_ms: AtomicU64::new(0),
+      auto_push_last_auth_attempt_ms: AtomicU64::new(0),
+      auto_push_next_allowed_ms: AtomicU64::new(0),
+      auto_push_fail_streak: AtomicU64::new(0),
+      auto_push_passphrase_blocked: AtomicBool::new(false),
+      auto_pull_last_attempt_ms: AtomicU64::new(0),
+      auto_pull_next_allowed_ms: AtomicU64::new(0),
+      auto_pull_fail_streak: AtomicU64::new(0),
       #[cfg(desktop)]
       download_counter: AtomicU64::new(1),
       #[cfg(desktop)]
@@ -1969,6 +1999,41 @@ impl SessionManager {
 
   pub(crate) fn mark_store_dirty(&self) {
     self.store_mutation_version.fetch_add(1, Ordering::SeqCst);
+  }
+
+  // 自动推送当前是否被节流/退避/口令阻断挡住（脏检查循环先问这里，
+  // 避免每几秒都去抢 inner 锁判断同步配置）。
+  pub(crate) fn auto_push_throttled(&self, auth_priority: bool) -> bool {
+    if self.auto_push_passphrase_blocked.load(Ordering::SeqCst) {
+      return true;
+    }
+    let now = now_ms();
+    if now < self.auto_push_next_allowed_ms.load(Ordering::SeqCst) {
+      return true;
+    }
+    // 登录态独立计时：普通推送刚跑完不挡登录态 5s 通道，反之亦然。
+    let (min_interval, last) = if auth_priority {
+      (
+        AUTO_PUSH_AUTH_MIN_INTERVAL_MS,
+        self.auto_push_last_auth_attempt_ms.load(Ordering::SeqCst),
+      )
+    } else {
+      (
+        AUTO_PUSH_MIN_INTERVAL_MS,
+        self.auto_push_last_attempt_ms.load(Ordering::SeqCst),
+      )
+    };
+    last > 0 && now.saturating_sub(last) < min_interval
+  }
+
+  pub(crate) fn clear_auto_sync_backoff(&self) {
+    self.auto_push_fail_streak.store(0, Ordering::SeqCst);
+    self.auto_push_next_allowed_ms.store(0, Ordering::SeqCst);
+    self
+      .auto_push_passphrase_blocked
+      .store(false, Ordering::SeqCst);
+    self.auto_pull_fail_streak.store(0, Ordering::SeqCst);
+    self.auto_pull_next_allowed_ms.store(0, Ordering::SeqCst);
   }
 
   fn send_system_notification(app: &AppHandle, notif_id: i32, title: &str, body: &str) {
@@ -2953,7 +3018,7 @@ impl SessionManager {
     let mgr_sh_dirty = Arc::clone(self);
     let app_sh_dirty = app.clone();
     tauri::async_runtime::spawn(async move {
-      let mut interval = tokio::time::interval(tokio::time::Duration::from_secs(3));
+      let mut interval = tokio::time::interval(tokio::time::Duration::from_secs(5));
       interval.tick().await;
       loop {
         interval.tick().await;
@@ -2962,6 +3027,9 @@ impl SessionManager {
           .last_pushed_mutation_version
           .load(Ordering::SeqCst);
         if cur_ver == 0 || cur_ver == pushed_ver {
+          continue;
+        }
+        if mgr_sh_dirty.auto_push_throttled(false) {
           continue;
         }
         let sh_ready = {
@@ -2978,8 +3046,9 @@ impl SessionManager {
         if !sh_ready {
           continue;
         }
-        tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
-        mgr_sh_dirty.run_cloud_auto_push(&app_sh_dirty, true).await;
+        mgr_sh_dirty
+          .run_cloud_auto_push(&app_sh_dirty, AutoPushKind::Realtime)
+          .await;
       }
     });
 
@@ -3029,7 +3098,7 @@ impl SessionManager {
           mgr_periodic.trigger_silent_sync(&app_periodic, false).await;
         }
         mgr_periodic
-          .run_cloud_auto_push(&app_periodic, false)
+          .run_cloud_auto_push(&app_periodic, AutoPushKind::Periodic)
           .await;
       }
     });

@@ -2815,7 +2815,9 @@ impl SessionManager {
           locked.global_shortcut_active,
         )
       };
-      match Self::apply_global_shortcut_on(app, &shortcut).await {
+      if shortcut == old_shortcut {
+        (old_active, None)
+      } else match Self::apply_global_shortcut_on(app, &shortcut).await {
         Ok(active) => (active, None),
         Err(err) => {
           if old_active && !old_shortcut.trim().is_empty() {
@@ -2834,7 +2836,7 @@ impl SessionManager {
 
     let next_auto_approve = auto_approve.unwrap_or_else(|| self.auto_approve.load(Ordering::SeqCst));
 
-    let (snap, warm_labels, suspended_labels, should_trigger_prewarm) = {
+    let (snap, warm_labels, suspended_labels, should_trigger_prewarm, settings_changed, auto_approve_changed, zoom_changed) = {
       let mut locked = self.inner.lock().await;
       let previous = locked.store.settings.clone();
       let next_prevent_sleep = prevent_sleep.unwrap_or(previous.prevent_sleep);
@@ -2929,15 +2931,21 @@ impl SessionManager {
       if let Some(directory) = download_directory {
         locked.store.settings.download_directory = directory;
       }
-      if let Err(err) = locked.persist_metadata() {
-        locked.store.settings = previous;
-        return Err(err);
+      // 无变化不落盘、不标脏，避免保存触发全量同步上传。
+      let settings_changed = locked.store.settings != previous;
+      if settings_changed {
+        if let Err(err) = locked.persist_metadata() {
+          locked.store.settings = previous;
+          return Err(err);
+        }
       }
       #[cfg(desktop)]
       {
         *self.download_directory.write().unwrap() = locked.store.settings.download_directory.clone();
       }
-      self.mark_store_dirty();
+      if settings_changed {
+        self.mark_store_dirty();
+      }
       #[cfg(desktop)]
       if next_isolate {
         if let Some(active_key) = locked.active_slot.as_ref().map(|s| s.account_key.clone()) {
@@ -3000,6 +3008,9 @@ impl SessionManager {
         suspended_labels,
         (previous.isolate_same_proxy_keep_alive && !next_isolate)
           || next_max_warm > previous.max_warm_desktop_views,
+        settings_changed,
+        previous.auto_approve != next_auto_approve,
+        previous.ui_zoom_percent != next_ui_zoom,
       )
     };
 
@@ -3009,13 +3020,17 @@ impl SessionManager {
         "(() => {{ try {{ window.__maamAutoApprove = {}; if (typeof window.__maamSyncAutoApproveWatcher === 'function') window.__maamSyncAutoApproveWatcher(); if (window.__maamAutoApprove && typeof window.__maamScanAutoApprove === 'function') window.__maamScanAutoApprove(); }} catch (_) {{}} }})()",
         if next_auto_approve { "true" } else { "false" }
       );
-      for (label, wv) in app.webviews() {
-        if label == "manager" || suspended_labels.contains(&label) {
-          continue;
+      if auto_approve_changed {
+        for (label, wv) in app.webviews() {
+          if label == "manager" || suspended_labels.contains(&label) {
+            continue;
+          }
+          let _ = wv.eval(&sync_js);
         }
-        let _ = wv.eval(&sync_js);
       }
-      Self::apply_ui_zoom_to_webviews(app, snap.settings.ui_zoom_percent, &warm_labels);
+      if zoom_changed {
+        Self::apply_ui_zoom_to_webviews(app, snap.settings.ui_zoom_percent, &warm_labels);
+      }
       if should_trigger_prewarm {
         let mgr_prewarm = Arc::clone(self);
         let app_prewarm = app.clone();
@@ -3026,9 +3041,17 @@ impl SessionManager {
     }
     #[cfg(not(desktop))]
     {
-      Self::apply_ui_zoom_to_webviews(app, snap.settings.ui_zoom_percent, &warm_labels);
-      let _ = (warm_labels, suspended_labels, should_trigger_prewarm);
+      if zoom_changed {
+        Self::apply_ui_zoom_to_webviews(app, snap.settings.ui_zoom_percent, &warm_labels);
+      }
+      let _ = (
+        warm_labels,
+        suspended_labels,
+        should_trigger_prewarm,
+        auto_approve_changed,
+      );
     }
+    let _ = settings_changed;
 
     if snap.settings.reply_notification_enabled {
       let app_perm = app.clone();
