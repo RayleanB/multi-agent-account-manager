@@ -3671,7 +3671,7 @@ impl SessionManager {
               && entry.paint_ready
               && entry.popup_label.is_none()
               && entry.last_used_ms > 0
-              && now.saturating_sub(entry.last_used_ms) >= 180_000
+              && now.saturating_sub(entry.last_used_ms) >= 300_000
               && locked.active_slot.as_ref().map(|s| &s.account_key) != Some(*k)
               && !locked.desktop_extra_webviews.iter().any(|(ek, ..)| ek == *k)
               && locked.in_flight_group_members.get(*k).copied().unwrap_or(0) == 0
@@ -3688,15 +3688,58 @@ impl SessionManager {
           .collect()
       };
 
+      // 生成中不挂起：除回复 tracker / 群聊 job 外，再探测页面自身的
+      // 流式生成状态（停止按钮、aria-busy、生成中文案、活跃 POST），
+      // 避免手动发送/长回复 tracker 超时后被 TrySuspend 冻住答复。
       let busy_check_js = r#"(() => {
   try {
-    const busy = Boolean(
-      (window.__maamWebReplyTracker && window.__maamWebReplyTracker.pending) ||
-      (window.__maamGroupJobs && Object.keys(window.__maamGroupJobs).length > 0)
+    const tracker = window.__maamWebReplyTracker;
+    if (tracker && tracker.pending) return JSON.stringify({ busy: true });
+    if (window.__maamGroupJobs && Object.keys(window.__maamGroupJobs).length > 0) {
+      return JSON.stringify({ busy: true });
+    }
+    const visible = (el) => {
+      if (!el || !el.isConnected) return false;
+      const r = el.getBoundingClientRect();
+      if (r.width < 8 || r.height < 8) return false;
+      const st = getComputedStyle(el);
+      return st.display !== 'none' && st.visibility !== 'hidden';
+    };
+    const stopEls = document.querySelectorAll(
+      'button[aria-label*="Stop" i], button[aria-label*="停止"], button[data-testid*="stop" i], [aria-busy="true"]'
     );
-    return JSON.stringify({ busy });
+    for (const el of stopEls) {
+      if (el.closest && el.closest('nav, aside, header')) continue;
+      if (!el.disabled && el.getAttribute('aria-disabled') !== 'true' && visible(el)) {
+        return JSON.stringify({ busy: true });
+      }
+    }
+    const btns = document.querySelectorAll('button, [role="button"]');
+    for (const b of btns) {
+      if (b.closest && b.closest('nav, aside, header')) continue;
+      if (b.disabled || b.getAttribute('aria-disabled') === 'true' || !visible(b)) continue;
+      const lbl = String(b.innerText || b.getAttribute('aria-label') || b.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
+      if (/^(停止|停止生成|Stop|Stop generating)$/i.test(lbl)) {
+        return JSON.stringify({ busy: true });
+      }
+    }
+    const net = window.__maamNet;
+    if (net && Array.isArray(net.entries)) {
+      const now = Date.now();
+      const activePost = net.entries.some((e) =>
+        e && e.method === 'POST' && !e.done &&
+        (now - (e.updatedAt || e.startedAt || 0)) < 30000
+      );
+      if (activePost) return JSON.stringify({ busy: true });
+    }
+    const mainEl = document.querySelector('main, [role="main"]');
+    const mainTxt = (mainEl && mainEl.innerText) ? mainEl.innerText.slice(-1600) : '';
+    if (/(?:正在生成|正在回复|正在思考|正在处理|努力思考中|努力工作中|正在搜索|正在检索|Researching|Searching)/i.test(mainTxt)) {
+      return JSON.stringify({ busy: true });
+    }
+    return JSON.stringify({ busy: false });
   } catch (_) {
-    return '{"busy":false}';
+    return '{"busy":true}';
   }
 })()"#;
 
@@ -3861,9 +3904,9 @@ impl SessionManager {
     app: &AppHandle,
     entry: &WarmDesktopEntry,
     auto_approve: bool,
-  ) {
+  ) -> bool {
     if !entry.suspended.swap(false, Ordering::SeqCst) {
-      return;
+      return false;
     }
     if let Some(wv) = app.get_webview(&entry.webview_label) {
       #[cfg(windows)]
@@ -3875,6 +3918,31 @@ impl SessionManager {
       let _ = wv.eval(&sync_js);
     }
     entry.probe_notify.notify_one();
+    true
+  }
+
+  /// 切回账号时唤醒页面会话：原生焦点移给账号 WebView，并派发
+  /// visibility/focus 事件，模拟用户点击唤醒（Muse 等页面挂起恢复后
+  /// 会停在 idle，答复不刷新，需交互才预热）。调用方须确保弹窗未打开，
+  /// 避免抢 manager 弹窗焦点。
+  #[cfg(desktop)]
+  pub(super) fn wake_account_webview(app: &AppHandle, label: &str) {
+    let Some(wv) = app.get_webview(label) else {
+      return;
+    };
+    platform::focus_desktop_webview(&wv);
+    let _ = wv.eval(
+      r#"(() => {
+        const wake = () => {
+          try { document.dispatchEvent(new Event('visibilitychange')); } catch (_) {}
+          try { window.dispatchEvent(new Event('focus')); } catch (_) {}
+          try { window.dispatchEvent(new Event('pageshow')); } catch (_) {}
+          try { document.dispatchEvent(new Event('resume')); } catch (_) {}
+        };
+        wake();
+        setTimeout(wake, 350);
+      })()"#,
+    );
   }
 
   #[cfg(desktop)]
@@ -4084,13 +4152,12 @@ impl SessionManager {
               }
             }
           } else {
-            if let Some(entry) = locked
+            let was_suspended = locked
               .active_slot
               .as_ref()
               .and_then(|s| locked.warm_pool.get(&s.account_key))
-            {
-              Self::resume_warm_entry_if_needed(app, entry, auto_approve);
-            }
+              .map(|entry| Self::resume_warm_entry_if_needed(app, entry, auto_approve))
+              .unwrap_or(false);
             if locked.take_reset_extra_zoom(&active_label, base_zoom) {
               let _ = acc_wv.set_zoom(base_zoom);
             }
@@ -4106,6 +4173,10 @@ impl SessionManager {
             }
             platform::raise_desktop_webview_to_front(&acc_wv);
             Self::set_right_webview_input_frozen(&acc_wv, false);
+            if was_suspended {
+              // 本分支已排除 modal_active，唤醒不会抢弹窗焦点。
+              Self::wake_account_webview(app, &active_label);
+            }
           }
         }
       }

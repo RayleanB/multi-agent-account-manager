@@ -841,6 +841,8 @@ impl SessionManager {
           view_instance_id: u64,
           need_identity_watcher: bool,
           probe_notify: Arc<tokio::sync::Notify>,
+          webview_label: String,
+          modal_active: bool,
         },
         #[cfg(target_os = "macos")]
         StageWarmPaint {
@@ -986,6 +988,7 @@ impl SessionManager {
                 Arc::clone(&entry.probe_notify),
                 Arc::clone(&entry.load_gen),
                 entry.last_url.clone(),
+                entry.webview_label.clone(),
               ))
             } else {
               None
@@ -1000,6 +1003,7 @@ impl SessionManager {
             probe_notify,
             load_gen,
             last_url,
+            warm_label,
           )) = warm_state
           {
             #[cfg(not(target_os = "macos"))]
@@ -1068,6 +1072,8 @@ impl SessionManager {
                   view_instance_id: vid,
                   need_identity_watcher: need_watcher,
                   probe_notify,
+                  webview_label: warm_label,
+                  modal_active: locked.modal_active,
                 }
               }
             } else {
@@ -1118,7 +1124,14 @@ impl SessionManager {
           view_instance_id,
           need_identity_watcher,
           probe_notify,
+          webview_label,
+          modal_active,
         } => {
+          if !modal_active {
+            // 切回唤醒：焦点移给账号网页 + 派发 visibility/focus，
+            // 避免页面停在 idle 要手动点头像才预热。弹窗打开时不抢焦点。
+            Self::wake_account_webview(app, &webview_label);
+          }
           if need_identity_watcher {
             self.spawn_desktop_identity_watcher(app.clone(), key, view_instance_id, probe_notify);
           } else {
