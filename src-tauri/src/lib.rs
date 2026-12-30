@@ -3515,8 +3515,9 @@ pub fn run() {
 
   builder
     .setup(|app| {
+      let window_data_dir = app.path().app_data_dir()?;
       let app_data_dir = app.path().app_data_dir()?;
-      let session_mgr = Arc::new(SessionManager::new(app_data_dir.clone()));
+      let session_mgr = Arc::new(SessionManager::new(app_data_dir));
       app.manage(Arc::clone(&session_mgr));
 
       #[cfg(desktop)]
@@ -3562,7 +3563,7 @@ pub fn run() {
         });
         SessionManager::register_desktop_stop_shortcut(app.handle());
 
-        let saved_win = load_window_state(&app_data_dir);
+        let saved_win = load_window_state(&window_data_dir);
         let (init_w, init_h) = saved_win.as_ref().map(|s| (s.width, s.height)).unwrap_or((1240.0, 800.0));
         let mut main_window_builder = tauri::window::WindowBuilder::new(app, "main")
           .title(APP_TITLE)
@@ -3726,7 +3727,7 @@ pub fn run() {
         #[cfg(not(windows))]
         let _ = _manager_wv.set_zoom(initial_zoom);
 
-        let win_state_dir = app_data_dir.clone();
+        let win_state_dir = window_data_dir.clone();
         let app_for_resize = app.handle().clone();
         let mgr_for_resize = Arc::clone(&session_mgr);
         let resize_seq = Arc::new(std::sync::atomic::AtomicU64::new(0));
