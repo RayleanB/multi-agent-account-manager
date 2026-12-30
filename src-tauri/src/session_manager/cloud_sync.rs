@@ -42,7 +42,13 @@ impl SessionManager {
     account_keys: Option<&[String]>,
     include_history: bool,
     include_full_config: bool,
+    // false（自动推送）时不为冷账号冷启 WebView 读 Cookie（上游 v0.9.10
+    // cf6084e 窄移植）：只读活跃/保温账号，冷账号由调用方用内存缓存/
+    // 远端快照回填。手动导出/推送/局域网分享传 true，行为不变。
+    allow_cold_webview_cookies: bool,
   ) -> Result<(crate::sync_bundle::SyncBundlePayload, usize), String> {
+    #[cfg(not(windows))]
+    let _ = allow_cold_webview_cookies;
     let effective_include_proxy = include_proxy || include_full_config;
     let (
       accounts,
@@ -250,6 +256,11 @@ impl SessionManager {
         continue;
       }
       if !acc.provider_id.is_custom() && acc.auth_state == AuthState::LoggedOut {
+        // 已登出账号清掉同步 Cookie 缓存，避免自动推送回填把旧登录态
+        // 复活进云端快照。
+        if let Ok(mut cache) = self.sync_cookie_cache.lock() {
+          cache.remove(&format!("{}:{}", acc.provider_id.as_str(), acc.uuid));
+        }
         continue;
       }
       let key_str = format!("{}:{}", acc.provider_id.as_str(), acc.uuid);
@@ -277,11 +288,27 @@ impl SessionManager {
           provider_id: acc.provider_id.clone(),
           uuid: acc.uuid.clone(),
         };
-        if let Ok(list) = self
-          .read_windows_cookie_specs_for_hosts(app, &key, spec.cookie_hosts())
-          .await
-        {
-          cookie_specs = list;
+        // no-cold-spawn：自动推送（allow_cold=false）只读已在运行的账号
+        // （保温池或当前活跃，与 login guard 保护集同口径），冷账号跳过
+        // 冷启隐藏 WebView，由自动推送侧用缓存/远端回填。活跃账号即使
+        // 不在保温池也照常读，保持原行为。
+        let may_read = if allow_cold_webview_cookies {
+          true
+        } else {
+          let locked = self.inner.lock().await;
+          locked.warm_pool.contains_key(&key)
+            || locked
+              .active_slot
+              .as_ref()
+              .is_some_and(|slot| slot.account_key == key)
+        };
+        if may_read {
+          if let Ok(list) = self
+            .read_windows_cookie_specs_for_hosts(app, &key, spec.cookie_hosts())
+            .await
+          {
+            cookie_specs = list;
+          }
         }
       }
 
@@ -322,6 +349,10 @@ impl SessionManager {
 
       let mut has_account_auth = false;
       if !cookie_specs.is_empty() {
+        // 顺手刷新同步 Cookie 内存缓存，供之后自动推送冷账号回填。
+        if let Ok(mut cache) = self.sync_cookie_cache.lock() {
+          cache.insert(key_str.clone(), cookie_specs.clone());
+        }
         account_cookies.insert(key_str.clone(), cookie_specs);
         has_account_auth = true;
       }
@@ -1462,6 +1493,16 @@ impl SessionManager {
           if let Ok(mut cache) = self.windows_protocol_cookie_cache.lock() {
             cache.remove(&key);
           }
+          // 远端 Cookie 已落本地存储，同步刷新内存缓存，之后自动推送
+          // 冷账号回填用的就是这份，不会拿旧缓存覆盖远端登录态。
+          if !specs.is_empty() {
+            if let Ok(mut cache) = self.sync_cookie_cache.lock() {
+              cache.insert(
+                format!("{}:{}", key.provider_id.as_str(), key.uuid),
+                specs.clone(),
+              );
+            }
+          }
           cookie_ok_keys.insert(key.clone());
           if !refreshed_keys.contains(&key) {
             refreshed_keys.push(key);
@@ -1665,6 +1706,7 @@ impl SessionManager {
         account_keys.as_deref(),
         true,
         include_full_config,
+        true,
       )
       .await?;
     let account_count = payload.accounts.len();
@@ -1753,6 +1795,7 @@ impl SessionManager {
         account_keys.as_deref(),
         false,
         include_full_config,
+        true,
       )
       .await?;
     let account_count = payload.accounts.len();
@@ -1800,6 +1843,7 @@ impl SessionManager {
         account_keys.as_deref(),
         false,
         include_full_config,
+        true,
       )
       .await?;
     let account_count = payload.accounts.len();
@@ -1992,6 +2036,7 @@ impl SessionManager {
         account_keys.as_deref(),
         false,
         include_full_config,
+        true,
       )
       .await?;
     let exported_at = payload.exported_at_ms;
@@ -2729,51 +2774,93 @@ impl SessionManager {
         .store(now_ms(), Ordering::SeqCst);
     }
     let mut remote_ts_seen = cfg.last_remote_exported_at_ms;
-    // 先检查云端是否有更新版本，若有则先按时间戳增量合并防覆盖
+    // 远端快照的 Cookie 回填表：自动推送不冷启冷账号 WebView，冷账号
+    // 无内存缓存时用远端已有登录态回填，绝不把远端登录态清空覆盖。
+    let mut remote_cookies_fallback: std::collections::BTreeMap<
+      String,
+      Vec<platform::ImportedCookieSpec>,
+    > = std::collections::BTreeMap::new();
+    let mut remote_auth_updated_at: HashMap<String, u64> = HashMap::new();
+    // 先检查云端是否有更新版本，若有则先按时间戳增量合并防覆盖，并
+    // 保留云端已有 Cookie 供冷账号回填。
     if crate::sync_bundle::validate_cloud_sync_request_config(&req_cfg, true).is_ok() {
-      if let Ok(encrypted_remote) =
-        crate::sync_bundle::download_cloud_sync_bundle(app, &req_cfg).await
-      {
-        if !encrypted_remote.trim().is_empty() {
-          let decrypt_res = {
-            let passphrase = cfg.sync_passphrase.clone();
-            tokio::task::spawn_blocking(move || {
-              crate::sync_bundle::decrypt_sync_bundle(&encrypted_remote, &passphrase)
-            })
-            .await
-            .unwrap_or_else(|err| Err(format!("解密任务失败：{err}")))
-          };
-          match decrypt_res {
-            Ok(remote_payload) => {
-              if remote_payload.exported_at_ms > remote_ts_seen {
-                remote_ts_seen = remote_payload.exported_at_ms;
-                if self
-                  .apply_sync_bundle(
-                    app,
-                    remote_payload,
-                    cfg.auto_include_proxy,
-                    cfg.auto_include_full_config,
-                  )
-                  .await
-                  .is_ok()
-                {
-                  let mut locked = self.inner.lock().await;
-                  locked.notice = None;
+      match crate::sync_bundle::download_cloud_sync_bundle(app, &req_cfg).await {
+        Ok(encrypted_remote) => {
+          if !encrypted_remote.trim().is_empty() {
+            let decrypt_res = {
+              let passphrase = cfg.sync_passphrase.clone();
+              tokio::task::spawn_blocking(move || {
+                crate::sync_bundle::decrypt_sync_bundle(&encrypted_remote, &passphrase)
+              })
+              .await
+              .unwrap_or_else(|err| Err(format!("解密任务失败：{err}")))
+            };
+            match decrypt_res {
+              Ok(remote_payload) => {
+                remote_cookies_fallback = remote_payload.account_cookies.clone();
+                remote_auth_updated_at = remote_payload
+                  .accounts
+                  .iter()
+                  .map(|a| {
+                    (
+                      format!("{}:{}", a.provider_id.as_str(), a.uuid),
+                      a.auth_updated_at_ms,
+                    )
+                  })
+                  .collect();
+                if remote_payload.exported_at_ms > remote_ts_seen {
+                  remote_ts_seen = remote_payload.exported_at_ms;
+                  if self
+                    .apply_sync_bundle(
+                      app,
+                      remote_payload,
+                      cfg.auto_include_proxy,
+                      cfg.auto_include_full_config,
+                    )
+                    .await
+                    .is_ok()
+                  {
+                    let mut locked = self.inner.lock().await;
+                    locked.notice = None;
+                  }
                 }
               }
+              Err(dec_err) => {
+                self.note_auto_push_failure(true);
+                let snap = {
+                  let mut locked = self.inner.lock().await;
+                  locked.store.settings.webdav.last_sync_status =
+                    format!("云端备份解密失败，已暂停自动上传防覆盖：{dec_err}");
+                  let _ = locked.persist_metadata();
+                  Self::snapshot_from_locked(&locked)
+                };
+                self.emit_snapshot(app, &snap);
+                return;
+              }
             }
-            Err(dec_err) => {
-              self.note_auto_push_failure(true);
-              let snap = {
-                let mut locked = self.inner.lock().await;
-                locked.store.settings.webdav.last_sync_status =
-                  format!("云端备份解密失败，已暂停自动上传防覆盖：{dec_err}");
-                let _ = locked.persist_metadata();
-                Self::snapshot_from_locked(&locked)
-              };
-              self.emit_snapshot(app, &snap);
-              return;
-            }
+          }
+        }
+        Err(err) => {
+          // 远端尚无备份/为空：没有登录态会被覆盖，可继续推送。其余
+          // 下载失败说明远端状态未知，此时打包必然缺冷账号 Cookie，
+          // 继续上传会清空远端登录态，故中止本次自动推送并退避重试
+          // （脏版本保留，之后周期/脏检查会再推）。
+          let remote_empty = err.contains("404")
+            || err.contains("尚无")
+            || err.contains("不存在")
+            || err.contains("为空");
+          if !remote_empty {
+            self.note_auto_push_failure(false);
+            self
+              .update_webdav_sync_meta(
+                app,
+                None,
+                Some(remote_ts_seen),
+                format!("自动同步前检查云端失败，已暂停上传防覆盖：{err}"),
+                None,
+              )
+              .await;
+            return;
           }
         }
       }
@@ -2790,13 +2877,16 @@ impl SessionManager {
         .await;
     }
     let target_ver = self.store_mutation_version.load(Ordering::SeqCst);
-    let (payload, _) = match self
+    // 自动推送不冷启冷账号 WebView（allow_cold=false）：只读活跃/保温
+    // 账号，冷账号 Cookie 在下面用内存缓存/远端回填。
+    let (mut payload, _) = match self
       .build_sync_bundle_payload(
         app,
         cfg.auto_include_proxy,
         None,
         false,
         cfg.auto_include_full_config,
+        false,
       )
       .await
     {
@@ -2815,6 +2905,56 @@ impl SessionManager {
         return;
       }
     };
+    // 冷账号 Cookie 回填：打包阶段没读到的（冷账号未冷启）依次用内存
+    // 缓存、远端快照补齐，补不上的保持缺失——此时远端也没有该账号
+    // Cookie（远端有则已回填，远端未知则上面已中止推送），不会清空
+    // 覆盖远端登录态。远端登录态严格更新时优先远端，避免本地旧缓存
+    // 盖掉其他设备的新登录；本地更新/相同则优先缓存（可能是尚未
+    // 推送的本地新登录）。已登出账号不回填并清缓存，不复活旧登录态。
+    for acc in &payload.accounts {
+      let key_str = format!("{}:{}", acc.provider_id.as_str(), acc.uuid);
+      if !acc.provider_id.is_custom() && acc.auth_state == AuthState::LoggedOut {
+        if let Ok(mut cache) = self.sync_cookie_cache.lock() {
+          cache.remove(&key_str);
+        }
+        continue;
+      }
+      if payload
+        .account_cookies
+        .get(&key_str)
+        .is_some_and(|list| !list.is_empty())
+      {
+        continue;
+      }
+      let cached = self
+        .sync_cookie_cache
+        .lock()
+        .ok()
+        .and_then(|cache| cache.get(&key_str).filter(|list| !list.is_empty()).cloned());
+      let remote = remote_cookies_fallback
+        .get(&key_str)
+        .filter(|list| !list.is_empty())
+        .cloned();
+      let remote_newer = remote_auth_updated_at
+        .get(&key_str)
+        .is_some_and(|&ts| ts > 0 && ts > acc.auth_updated_at_ms);
+      let (fill, from_remote) = if remote_newer && remote.is_some() {
+        (remote, true)
+      } else if cached.is_some() {
+        (cached, false)
+      } else {
+        (remote, true)
+      };
+      if let Some(specs) = fill {
+        if from_remote {
+          if let Ok(mut cache) = self.sync_cookie_cache.lock() {
+            cache.insert(key_str.clone(), specs.clone());
+          }
+        }
+        payload.account_cookies.insert(key_str, specs);
+      }
+    }
+
     let new_exported_at = payload.exported_at_ms;
     let encrypted = {
       let passphrase = cfg.sync_passphrase.clone();
