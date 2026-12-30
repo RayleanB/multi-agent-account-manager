@@ -12723,7 +12723,7 @@ body.wx-col-resizing * {
   border: 1px solid var(--lg-lens-border);
   box-shadow: var(--lg-lens-shadow);
   transform-origin: center center;
-  will-change: transform, opacity;
+  /* will-change 由 JS 仅在透镜动画期设置，静止时不占合成层 */
 }
 
 .glass-seg-pill .lg-lens,
@@ -12753,7 +12753,6 @@ body.wx-col-resizing * {
 [data-lg-lens-axis] .wx-rail-icon,
 [data-lg-lens-axis] .settings-nav-dot {
   transition: transform 90ms linear;
-  will-change: transform;
 }
 
 :root[data-density="compact"] .wx-desktop .wx-rail {

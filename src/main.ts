@@ -2416,6 +2416,22 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+let softwareRenderingDetected: boolean | null = null;
+function isSoftwareRendering(): boolean {
+  if (softwareRenderingDetected !== null) return softwareRenderingDetected;
+  softwareRenderingDetected = false;
+  try {
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl") as WebGLRenderingContext | null;
+    const ext = gl?.getExtension("WEBGL_debug_renderer_info");
+    const renderer = ext ? String(gl?.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? "") : "";
+    softwareRenderingDetected = /swiftshader|llvmpipe|software|basic render/i.test(renderer);
+  } catch {
+    softwareRenderingDetected = false;
+  }
+  return softwareRenderingDetected;
+}
+
 function applyAppearance(): void {
   const rootEl = document.documentElement;
   rootEl.style.setProperty("--primary", appearanceConfig.accent);
@@ -2425,7 +2441,10 @@ function applyAppearance(): void {
   rootEl.style.setProperty("--glass-blur", `${appearanceConfig.glassBlurPx}px`);
   rootEl.dataset.density = appearanceConfig.density;
   rootEl.dataset.reduceMotion = appearanceConfig.reduceMotion ? "true" : "false";
-  rootEl.dataset.perfMode = appearanceConfig.performanceMode ? "true" : "false";
+  const forcePerf =
+    Boolean((window as unknown as { __maamForcePerfMode?: boolean }).__maamForcePerfMode) ||
+    isSoftwareRendering();
+  rootEl.dataset.perfMode = appearanceConfig.performanceMode || forcePerf ? "true" : "false";
 }
 
 function updateAppearanceConfig(patch: Partial<AppearanceConfig>, rerender = true): void {
@@ -7377,6 +7396,8 @@ function bindChatMessageScrollTracking(): void {
   });
 
   document.querySelectorAll<HTMLVideoElement>(".group-messages video.group-media-video").forEach((video) => {
+    if (video.dataset.metaBound === "1") return;
+    video.dataset.metaBound = "1";
     const onVideoMeta = () => reconcileChatScrollAfterMediaLoad(video);
     if (video.readyState >= 1) {
       onVideoMeta();
@@ -13195,7 +13216,7 @@ function renderHistory({ owner, before, history }: ReturnType<typeof chatPage>):
       <div class="group-msg-col">
         <div class="group-msg-head">${escapeHtml(name)} · ${escapeHtml(formatChatDividerTime(message.createdAtMs))}</div>
         <div class="group-bubble ${role}">
-          <div class="group-msg-text md-rendered">${renderMessageTextWithMentions(content || message.error || "", [])}</div>
+          <div class="group-msg-text md-rendered">${renderCachedMessageTextWithMentions(message, content || message.error || "", [])}</div>
           ${renderMessageMediaHtml(message.media ?? [])}
         </div>
       </div>
@@ -13301,7 +13322,7 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
                     <div class="group-msg-user-col">
                       <div class="group-bubble user">
                         ${userMediaHtml}
-                        ${msg.content.trim() ? `<div class="group-msg-text md-rendered">${renderMessageTextWithMentions(msg.content, [])}</div>` : ""}
+                        ${msg.content.trim() ? `<div class="group-msg-text md-rendered">${renderCachedMessageTextWithMentions(msg, msg.content, [])}</div>` : ""}
                       </div>
                       ${msg.content.trim() || userMedia.length > 0 ? `<div class="chat-msg-actions user">${msg.content.trim() ? `<button class="mini-link-btn" data-copy-direct-msg-id="${escapeHtml(msg.id)}" type="button">${tHtml("复制")}</button><button class="mini-link-btn" data-save-note-direct-id="${escapeHtml(msg.id)}" type="button">${tHtml("存笔记")}</button>` : ""}<button class="mini-link-btn" data-resend-direct-msg-id="${escapeHtml(msg.id)}" type="button" ${cueDirectSending ? "disabled" : ""}>${tHtml("重发")}</button></div>` : ""}
                     </div>
@@ -13335,7 +13356,7 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
               );
               const bodyContent =
                 displayDirectContent.trim() || mediaHtml
-                  ? `${displayDirectContent.trim() ? `<div class="group-msg-text md-rendered">${renderMessageTextWithMentions(displayDirectContent, [])}</div>` : ""}${mediaHtml}`
+                  ? `${displayDirectContent.trim() ? `<div class="group-msg-text md-rendered">${renderCachedMessageTextWithMentions(msg, displayDirectContent, [])}</div>` : ""}${mediaHtml}`
                   : hasNoteActions
                     ? ""
                     : msg.status === "sending"
@@ -14746,10 +14767,10 @@ function renderMarkdownBlocks(segment: string, memberAliases: string[]): string 
       i++;
       continue;
     }
-    const hm = /^\s*(#{1,6})\s+(.+?)\s*$/.exec(line);
+    const hm = /^\s*(#{1,6})(?:\s+(.+?))?\s*$/.exec(line);
     if (hm) {
       const level = hm[1].length;
-      out.push(`<h${level} class="md-h md-h${level}">${renderInlineMarkdown(hm[2], memberAliases)}</h${level}>`);
+      out.push(`<h${level} class="md-h md-h${level}">${renderInlineMarkdown(hm[2] ?? "", memberAliases)}</h${level}>`);
       i++;
       continue;
     }
@@ -14827,9 +14848,56 @@ function renderMarkdownBlocks(segment: string, memberAliases: string[]): string 
       pLines.push(lines[i]);
       i++;
     }
+    if (pLines.length === 0) {
+      // 防死循环兜底：任何未被上面分支消费的行都必须推进游标
+      pLines.push(lines[i]);
+      i++;
+    }
     out.push(`<p class="md-p">${renderInlineMarkdown(pLines.join("\n"), memberAliases)}</p>`);
   }
   return out.join("");
+}
+
+const COMPLETED_MARKDOWN_CACHE_MAX = 300;
+const completedMarkdownHtmlCache = new Map<string, string>();
+
+function hashTextFast(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i += 1) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+// 已完成消息 Markdown LRU 缓存（上游 v0.9.16）：全量 render 时历史消息
+// 不再重复解析。流式/发送中消息不缓存，内容变化靠 hash 区分。
+function renderCachedMessageTextWithMentions(
+  msg: { id: string; status?: string },
+  content: string,
+  memberAliases: string[]
+): string {
+  const isVolatile =
+    msg.status === "streaming" || msg.status === "sending" || msg.status === "queued";
+  if (isVolatile || content.length === 0) {
+    return content.length === 0 ? "" : renderMessageTextWithMentions(content, memberAliases);
+  }
+  const cacheKey = `${msg.id}\0${content.length}\0${hashTextFast(content)}\0${memberAliases.join(",")}`;
+  const cached = completedMarkdownHtmlCache.get(cacheKey);
+  if (cached !== undefined) {
+    completedMarkdownHtmlCache.delete(cacheKey);
+    completedMarkdownHtmlCache.set(cacheKey, cached);
+    return cached;
+  }
+  const rendered = renderMessageTextWithMentions(content, memberAliases);
+  completedMarkdownHtmlCache.set(cacheKey, rendered);
+  if (completedMarkdownHtmlCache.size > COMPLETED_MARKDOWN_CACHE_MAX) {
+    const oldestKey = completedMarkdownHtmlCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      completedMarkdownHtmlCache.delete(oldestKey);
+    }
+  }
+  return rendered;
 }
 
 function renderMessageTextWithMentions(content: string, memberAliases: string[]): string {
@@ -15239,7 +15307,7 @@ function renderGroupMessagesHtml(
                 : "";
               const userMediaHtml = renderMessageMediaHtml(msg.media ?? []);
               const userTextHtml = msg.content.trim()
-                ? `<div class="group-msg-text md-rendered">${renderMessageTextWithMentions(msg.content, memberAliases)}</div>`
+                ? `<div class="group-msg-text md-rendered">${renderCachedMessageTextWithMentions(msg, msg.content, memberAliases)}</div>`
                 : !userMediaHtml
                   ? `<div class="group-msg-text md-rendered"></div>`
                   : "";
@@ -15327,7 +15395,7 @@ function renderGroupMessagesHtml(
             );
             const bodyContent =
               displayGroupContent.trim() || mediaHtml
-                ? `${displayGroupContent.trim() ? `<div class="group-msg-text md-rendered">${renderMessageTextWithMentions(displayGroupContent, memberAliases)}</div>` : ""}${mediaHtml}`
+                ? `${displayGroupContent.trim() ? `<div class="group-msg-text md-rendered">${renderCachedMessageTextWithMentions(msg, displayGroupContent, memberAliases)}</div>` : ""}${mediaHtml}`
                 : hasNoteActions
                   ? ""
                   : msg.status === "queued"
@@ -27149,6 +27217,15 @@ async function bootstrap(): Promise<void> {
   };
   document.addEventListener("compositionend", finishComposition, true);
   document.addEventListener("focusout", finishComposition, true);
+  document.addEventListener(
+    "keydown",
+    (ev) => {
+      if (imeComposing && !ev.isComposing && ev.keyCode !== 229 && ev.key !== "Process") {
+        finishComposition();
+      }
+    },
+    true
+  );
   let lastManagerFocusReqMs = 0;
   const ensureDesktopManagerInputFocus = (ev: Event): void => {
     if (snapshot && isMobilePlatform(snapshot.platform)) return;
@@ -27199,6 +27276,109 @@ async function bootstrap(): Promise<void> {
     activeComposerPasteHandler(ev);
   });
 
+  // 流式渲染节流（上游 v0.9.10+v0.9.16）：自适应 100-320ms + 同帧
+  // rAF 合并，避免每个流式事件全文重跑 Markdown 解析+innerHTML。
+  const getStreamRenderIntervalMs = (contentLen: number): number => {
+    const base = contentLen <= 4000 ? 100 : contentLen <= 15000 ? 180 : 320;
+    return streamRenderStates.size >= 4 ? Math.max(base, 180) : base;
+  };
+  const streamRenderStates = new Map<string, { timer: number | null; lastPaintMs: number }>();
+  const rafDirtyStreams = new Map<string, { key: string; id: string }>();
+  let streamBatchRaf: number | null = null;
+  const paintStreamMessageDomOnly = (key: string, id: string): HTMLElement | null => {
+    if (!snapshot || (modal.kind !== "none" && modal.kind !== "cue-auth")) return null;
+    const group = snapshot.groupChats.find((entry) => `group:${entry.id}` === key);
+    const chat = group
+      ? undefined
+      : snapshot.cueDirectChats?.find(
+          (entry) => `direct:${entry.providerId ?? "cue"}:${entry.accountUuid}` === key
+        );
+    const message =
+      (group ?? chat)?.messages.find((entry) => entry.id === id) ??
+      chat?.archivedTopics?.flatMap((topic) => topic.messages).find((entry) => entry.id === id);
+    if (!message || !["streaming", "queued", "sending"].includes(message.status)) {
+      const st = streamRenderStates.get(`${key}:${id}`);
+      if (st?.timer !== null && st?.timer !== undefined) window.clearTimeout(st.timer);
+      streamRenderStates.delete(`${key}:${id}`);
+      return null;
+    }
+    if (group ? groupSearchQuery : directSearchQuery) return null;
+    const container = document.querySelector<HTMLElement>(
+      `.group-messages[data-chat-scroll-key="${CSS.escape(key)}"]`
+    );
+    if (!container) return null;
+    const msgEl = container.querySelector<HTMLElement>(
+      `.group-msg[data-msg-id="${CSS.escape(id)}"]`
+    );
+    if (!msgEl) return null;
+    let body = msgEl.querySelector<HTMLElement>(".group-msg-text");
+    if (!body) {
+      const pending = msgEl.querySelector<HTMLElement>(".group-msg-pending");
+      if (!pending) return null;
+      body = document.createElement("div");
+      body.className = "group-msg-text md-rendered";
+      pending.replaceWith(body);
+    }
+    body.innerHTML = renderMessageTextWithMentions(
+      message.content,
+      group ? computeGroupMemberAliasesForRender(snapshot, group) : []
+    );
+    return (chatScrollStates[key]?.atBottom ?? true) ? container : null;
+  };
+  const flushDirtyStreamBatch = (): void => {
+    streamBatchRaf = null;
+    const containersToScroll = new Set<HTMLElement>();
+    const items = Array.from(rafDirtyStreams.values());
+    rafDirtyStreams.clear();
+    for (const { key, id } of items) {
+      const container = paintStreamMessageDomOnly(key, id);
+      if (container) containersToScroll.add(container);
+    }
+    for (const container of containersToScroll) {
+      setChatScrollTopProgrammatically(container, container.scrollHeight, true);
+    }
+  };
+  const enqueueStreamPaint = (key: string, id: string): void => {
+    rafDirtyStreams.set(`${key}:${id}`, { key, id });
+    if (streamBatchRaf === null) {
+      streamBatchRaf = requestAnimationFrame(flushDirtyStreamBatch);
+    }
+  };
+
+  // 快照渲染合并（改造版）：空闲时立即渲染无迟滞，突发快照在
+  // 120ms 窗口内合并为一次。弹窗期间走既有 defer 分支，不到这里。
+  let snapshotRenderRaf: number | null = null;
+  let snapshotRenderTimer: number | null = null;
+  let lastSnapshotRenderMs = 0;
+  const SNAPSHOT_RENDER_MIN_INTERVAL_MS = 120;
+  const flushCoalescedSnapshotRender = (): void => {
+    snapshotRenderRaf = null;
+    snapshotRenderTimer = null;
+    lastSnapshotRenderMs = Date.now();
+    if (modal.kind !== "none" && modal.kind !== "cue-auth") {
+      pendingBackgroundRenderAfterModalClose = true;
+      return;
+    }
+    render();
+    restoreScrollPosition();
+  };
+  const scheduleCoalescedSnapshotRender = (): void => {
+    const elapsed = Date.now() - lastSnapshotRenderMs;
+    if (elapsed >= SNAPSHOT_RENDER_MIN_INTERVAL_MS && snapshotRenderTimer === null) {
+      lastSnapshotRenderMs = Date.now();
+      render();
+      restoreScrollPosition();
+      return;
+    }
+    if (snapshotRenderRaf !== null || snapshotRenderTimer !== null) return;
+    snapshotRenderTimer = window.setTimeout(() => {
+      snapshotRenderTimer = null;
+      if (snapshotRenderRaf === null) {
+        snapshotRenderRaf = requestAnimationFrame(flushCoalescedSnapshotRender);
+      }
+    }, SNAPSHOT_RENDER_MIN_INTERVAL_MS - elapsed);
+  };
+
   await Promise.allSettled([
     withBootTimeout(
       listen<[string, string, string]>("manager-stream-text", ({ payload: [key, id, content] }) => {
@@ -27214,17 +27394,32 @@ async function bootstrap(): Promise<void> {
       message.status = "streaming";
     }
     message.content = content;
-    const container = document.querySelector<HTMLElement>(`.group-messages[data-chat-scroll-key="${CSS.escape(key)}"]`);
-    if (!container) return;
-    const body = container.querySelector<HTMLElement>(`.group-msg[data-msg-id="${CSS.escape(id)}"] .group-msg-text`);
-    if (!body || (group ? groupSearchQuery : directSearchQuery)) {
-      if (imeComposing) pendingRenderAfterComposition = true;
-      else requestBackgroundRender();
-      return;
+    const stateKey = `${key}:${id}`;
+    const now = Date.now();
+    const minInterval = getStreamRenderIntervalMs(content.length);
+    let st = streamRenderStates.get(stateKey);
+    if (!st) {
+      st = { timer: null, lastPaintMs: 0 };
+      streamRenderStates.set(stateKey, st);
     }
-    const atBottom = chatScrollStates[key]?.atBottom ?? true;
-    body.innerHTML = renderMessageTextWithMentions(content, group ? computeGroupMemberAliasesForRender(snapshot, group) : []);
-    if (atBottom) setChatScrollTopProgrammatically(container, container.scrollHeight, true);
+    const elapsed = now - st.lastPaintMs;
+    if (elapsed >= minInterval) {
+      if (st.timer !== null) {
+        window.clearTimeout(st.timer);
+        st.timer = null;
+      }
+      st.lastPaintMs = now;
+      enqueueStreamPaint(key, id);
+    } else if (st.timer === null) {
+      st.timer = window.setTimeout(() => {
+        const cur = streamRenderStates.get(stateKey);
+        if (cur) {
+          cur.timer = null;
+          cur.lastPaintMs = Date.now();
+        }
+        enqueueStreamPaint(key, id);
+      }, minInterval - elapsed);
+    }
       }, { target: "manager" }),
       3000,
       "listen:manager-stream-text"
@@ -27335,8 +27530,7 @@ async function bootstrap(): Promise<void> {
     if (snapshot!.activeAccount || !snapshot!.switchingAccount) {
       optimisticSwitching = null;
     }
-    render();
-    restoreScrollPosition();
+    scheduleCoalescedSnapshotRender();
       }),
       3000,
       "listen:manager-state-changed"

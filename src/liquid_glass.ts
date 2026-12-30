@@ -25,6 +25,7 @@ interface PersistedLensState {
 const persistedLensMap = new Map<string, PersistedLensState>();
 const activeLensCleanup = new Map<string, () => void>();
 const activeMorphRafs = new WeakMap<HTMLElement, number>();
+const activeMorphResolvers = new WeakMap<HTMLElement, () => void>();
 
 let cachedReducedMotionQuery: MediaQueryList | null = null;
 function getReducedMotionQuery(): MediaQueryList | null {
@@ -78,12 +79,12 @@ export function attachLiquidLens(
   const items = Array.from(container.querySelectorAll<HTMLElement>(opts.itemSelector));
   if (items.length === 0) return;
 
-  if (opts.goo && !isLiquidPerfMode()) {
+  const gooEnabled = Boolean(opts.goo && !isLiquidPerfMode());
+  if (gooEnabled) {
     ensureGooFilter();
-    container.dataset.lgGoo = "true";
-  } else {
-    delete container.dataset.lgGoo;
   }
+  // goo 滤镜仅动画期启用（见 startLoop/stopLoop），静止时不挂滤镜层
+  delete container.dataset.lgGoo;
   container.dataset.lgLensAxis = opts.axis;
 
   const layer = document.createElement("div");
@@ -190,6 +191,9 @@ export function attachLiquidLens(
       cancelAnimationFrame(rafId);
       rafId = 0;
     }
+    delete container.dataset.lgGoo;
+    lensEl.style.willChange = "";
+    tailEl.style.willChange = "";
   };
 
   const tick = (now: number): void => {
@@ -263,6 +267,9 @@ export function attachLiquidLens(
 
   const startLoop = (): void => {
     if (rafId || destroyed) return;
+    if (gooEnabled) container.dataset.lgGoo = "true";
+    lensEl.style.willChange = "transform, opacity";
+    tailEl.style.willChange = "transform, opacity";
     lastTime = performance.now();
     rafId = requestAnimationFrame(tick);
   };
@@ -337,6 +344,7 @@ export function attachLiquidLens(
       cur.y = clamped;
     }
     target = { ...cur };
+    lensEl.style.willChange = "transform, opacity";
     paint(1, 1, 0);
     updateIconMagnify();
   };
@@ -424,6 +432,13 @@ function cancelMorph(el: HTMLElement): void {
   if (id) {
     cancelAnimationFrame(id);
     activeMorphRafs.delete(el);
+  }
+  // 取消关闭动画时必须 resolve，否则 setModal 的 await 永久挂起、
+  // 弹窗状态卡死（上游小修）。
+  const resolve = activeMorphResolvers.get(el);
+  if (resolve) {
+    activeMorphResolvers.delete(el);
+    resolve();
   }
 }
 
@@ -529,6 +544,7 @@ export function animateModalMorphClose(
   const start = performance.now();
 
   return new Promise<void>((resolve) => {
+    activeMorphResolvers.set(cardEl, resolve);
     const frame = (now: number): void => {
       const t = Math.min(1, (now - start) / duration);
       const p = cubicBezierY(t, 0.2, 0.8, 0.2, 1);
@@ -544,6 +560,7 @@ export function animateModalMorphClose(
         activeMorphRafs.set(cardEl, requestAnimationFrame(frame));
       } else {
         activeMorphRafs.delete(cardEl);
+        activeMorphResolvers.delete(cardEl);
         resolve();
       }
     };
