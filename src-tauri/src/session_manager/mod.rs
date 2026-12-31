@@ -1460,36 +1460,19 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
     const COLOR = __MAAM_COLOR_JSON__;
     const CSS = __MAAM_CSS_JSON__;
     const markedCount = () => {
-      try {
-        return document.querySelectorAll('[data-maam-web-bg]').length;
-      } catch (_) {
-        return 0;
-      }
+      try { return document.querySelectorAll('[data-maam-web-bg]').length; }
+      catch (_) { return 0; }
     };
     const prev = window.__maamWebBg;
     if (prev && prev.color === COLOR && typeof prev.apply === 'function') {
       const count = prev.apply();
       return typeof count === 'number' ? count : markedCount();
     }
-    // 切换颜色前快照已标记元素及其类型：cleanup 恢复原样后，
-    // 凭快照强制按新色重刷，不再依赖重新检测（原渐变可能已被
-    // 辅助 CSS 的实色规则盖住 computed 值，检测会漏）。
-    const prevMarked = prev
-      ? Array.from(document.querySelectorAll('[data-maam-web-bg]')).map((el) => ({
-          el,
-          fade: !!(el.dataset && el.dataset.maamWebBgFade),
-        }))
-      : [];
+    // 切换颜色先完整清理旧标记，不快照重刷：旧版可能误刷内容/
+    // 预览/聊天容器，凭快照强制重刷会把误刷永久保留下来。
     if (prev && typeof prev.cleanup === 'function') prev.cleanup();
-    // 代次守卫：旧颜色闭包里未清除的 setTimeout（schedule/初始补刷）
-    // 若在切换后才触发，会把旧色刷回来并污染标记；cleanup 与新装
-    // 都递增代次，旧闭包的 apply 直接失效。
     const gen = (window.__maamWebBgGen || 0) + 1;
     window.__maamWebBgGen = gen;
-    // 原始内联样式保存：站点顶部渐变/容器底色若是内联样式，首次
-    // 刷色会覆盖它，切换颜色时 cleanup 若直接 removeProperty，
-    // 原渐变就永久丢失、之后再也检测不到渐变层（切换后渐变消失、
-    // 切回也没有）。刷色前保存原值，cleanup 时原样恢复。
     if (!window.__maamWebBgOriginals) window.__maamWebBgOriginals = new WeakMap();
     const originals = window.__maamWebBgOriginals;
     const remember = (el) => {
@@ -1501,197 +1484,99 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
         imagePriority: el.style.getPropertyPriority('background-image'),
       });
     };
-    let applying = false;
-    let observer = null;
-    const observeDom = () => { try { if (observer) observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] }); } catch (_) {} };
-    let scheduled = false;
-    let lastFallbackAt = 0;
-    let lastFadeAt = 0;
-    const skipTags = new Set([
-      'SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'SVG', 'CANVAS',
-      'VIDEO', 'IMG', 'IFRAME', 'INPUT', 'TEXTAREA', 'SELECT', 'BUTTON',
-    ]);
     const parseRgb = (value) => {
       const m = /rgba?\(([^)]+)\)/.exec(value || '');
       if (!m) return null;
-      const tokens = m[1].replace('/', ' , ').split(/[\s,]+/).filter(Boolean);
-      if (tokens.length < 3) return null;
-      const channel = (token) => {
-        const n = parseFloat(token);
-        return token.endsWith('%') ? n * 2.55 : n;
-      };
-      const alpha = (token) => {
-        if (token === undefined) return 1;
-        const n = parseFloat(token);
-        return token.endsWith('%') ? n / 100 : n;
-      };
-      const parsed = {
-        r: channel(tokens[0]),
-        g: channel(tokens[1]),
-        b: channel(tokens[2]),
-        a: alpha(tokens[3]),
-      };
-      return Object.values(parsed).some((x) => Number.isNaN(x)) ? null : parsed;
+      const t = m[1].replace('/', ' , ').split(/[\s,]+/).filter(Boolean);
+      if (t.length < 3) return null;
+      const ch = (x) => { const n = parseFloat(x); return x.endsWith('%') ? n * 2.55 : n; };
+      const al = (x) => x === undefined ? 1 : (x.endsWith('%') ? parseFloat(x) / 100 : parseFloat(x));
+      const c = { r: ch(t[0]), g: ch(t[1]), b: ch(t[2]), a: al(t[3]) };
+      return Object.values(c).some((x) => Number.isNaN(x)) ? null : c;
     };
     const parseRgbList = (value) => {
-      const colors = [];
-      const re = /rgba?\(([^)]+)\)/g;
-      let m;
-      while ((m = re.exec(value || '')) !== null) {
-        const color = parseRgb(m[0]);
-        if (color) colors.push(color);
-      }
-      return colors;
+      const out = []; const re = /rgba?\(([^)]+)\)/g; let m;
+      while ((m = re.exec(value || '')) !== null) { const c = parseRgb(m[0]); if (c) out.push(c); }
+      return out;
     };
-    // 只改浅色底（白/浅灰/米白等外层背景）；几何合格的大面积贴边容器
-    // 若是透明底或浅色渐变底也改，因为真正的白底常在它下/上层中间容器。
-    // 深色底、彩色实底与图片底不动，避免深色模式或内容卡片被误刷。
     const isLight = (c) => !!c && c.a > 0.05 && Math.min(c.r, c.g, c.b) >= 205;
-    // dialog/文件预览/代码容器不刷：预览面板贴边大面积会被误判为外层
-    // 背景，刷色+伪元素覆盖会让代码文本空白（实机已确认）。
+    const EXCLUDED = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], pre, code';
     const isExcluded = (el) => {
+      try { return !!(el && el.closest && el.closest(EXCLUDED)); }
+      catch (_) { return false; }
+    };
+    const isVisible = (el) => {
       try {
-        return !!(el && el.closest &&
-          el.closest('[role="dialog"], [role="alertdialog"], [aria-modal="true"], pre, code'));
+        const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden';
       } catch (_) { return false; }
     };
-    const paint = (el, force, allowTransparent = false) => {
-      if (!el || el.nodeType !== 1 || !el.style) return false;
-      if (el !== document.documentElement && el !== document.body && isExcluded(el)) return false;
-      const already = !!(el.dataset && el.dataset.maamWebBg === COLOR);
-      if (already && el.style.getPropertyValue('background-color')) return true;
-      if (!force && !already) {
-        const cs = getComputedStyle(el);
-        // 圆角且不贴满视口的是内容卡片/输入框，保持原样。
-        const radius = parseFloat(cs.borderTopLeftRadius) || 0;
-        if (radius >= 10) {
-          const r = el.getBoundingClientRect();
-          if (r.width < window.innerWidth * 0.95 && r.height < window.innerHeight * 0.95) {
-            return false;
+    // 文件预览/弹窗打开时暂停扫描：不新增刷色、不遍历 DOM，避免
+    // 干扰预览虚拟渲染或把代码/聊天容器刷成与文字同色。
+    // 普通聊天里的 pre/code 代码块不算预览（否则永远暂停）；
+    // 只有 dialog/modal，或位于 fixed/absolute 大浮层内的 pre/code 才算。
+    const previewOpen = () => {
+      try {
+        for (const el of document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')) {
+          if (isVisible(el)) return true;
+        }
+        const vw = window.innerWidth, vh = window.innerHeight;
+        for (const el of Array.from(document.querySelectorAll('pre, code')).slice(-20)) {
+          let node = el;
+          for (let depth = 0; node && depth < 8; depth++, node = node.parentElement) {
+            const cs = getComputedStyle(node);
+            if (cs.position !== 'fixed' && cs.position !== 'absolute') continue;
+            const r = node.getBoundingClientRect();
+            if (r.width >= vw * 0.35 && r.height >= vh * 0.4 && isVisible(node)) return true;
           }
         }
-        const bgText = (cs.backgroundColor || '').trim().toLowerCase();
-        const bg = parseRgb(bgText);
-        const imageText = (cs.backgroundImage || 'none').trim().toLowerCase();
-        if (imageText.includes('url(')) return false;
-        const hasGradient = imageText.includes('gradient(');
-        const transparent = bgText === 'transparent' || (!!bg && bg.a <= 0.05);
-        let eligible = isLight(bg);
-        if (!eligible && allowTransparent) {
-          const fg = parseRgb(cs.color);
-          const lightText = !!fg && fg.a > 0.05 && Math.min(fg.r, fg.g, fg.b) >= 205;
-          const gradientColors = parseRgbList(imageText);
-          const gradientLight =
-            gradientColors.length > 0 &&
-            gradientColors.every((c) => c.a <= 0.05 || isLight(c));
-          eligible =
-            !lightText &&
-            ((transparent &&
-              (!hasGradient || gradientColors.length === 0 || gradientLight)) ||
-              (hasGradient && gradientLight));
-        }
-        if (!eligible) return false;
-      }
+      } catch (_) {}
+      return false;
+    };
+    const paint = (el) => {
+      if (!el || el.nodeType !== 1 || !el.style) return false;
+      if (el !== document.documentElement && el !== document.body && isExcluded(el)) return false;
+      if (el.dataset && el.dataset.maamWebBg === COLOR &&
+          el.style.getPropertyValue('background-color')) return true;
       remember(el);
       el.style.setProperty('background-color', COLOR, 'important');
-      // 纯色背景，不再做顶部同色渐变（渐变处理会误刷预览等浮层）。
       el.style.setProperty('background-image', 'none', 'important');
       if (el.dataset) el.dataset.maamWebBg = COLOR;
       return true;
     };
-    const hexToRgba = (hex, alpha) => {
-      const n = parseInt((hex || '').replace('#', ''), 16);
-      if (Number.isNaN(n)) return hex;
-      return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+    // 外层容器判定：几乎铺满视口、浅色/透明/浅色渐变底、无圆角卡片特征。
+    const isOuterShell = (el, vw, vh) => {
+      if (!el || el.nodeType !== 1 || isExcluded(el)) return false;
+      const tag = (el.tagName || '').toUpperCase();
+      if (['SCRIPT','STYLE','LINK','META','NOSCRIPT','SVG','CANVAS','VIDEO','IMG','IFRAME','INPUT','TEXTAREA','SELECT','BUTTON','PRE','CODE'].includes(tag)) return false;
+      const r = el.getBoundingClientRect();
+      if (r.width < vw * 0.92 || r.height < vh * 0.92) return false;
+      if (r.left > 4 || r.top > 4) return false;
+      const cs = getComputedStyle(el);
+      if ((parseFloat(cs.borderTopLeftRadius) || 0) >= 10) return false;
+      const bgText = (cs.backgroundColor || '').trim().toLowerCase();
+      const bg = parseRgb(bgText);
+      const image = (cs.backgroundImage || 'none').trim().toLowerCase();
+      if (image.includes('url(')) return false;
+      if (isLight(bg)) return true;
+      const transparent = bgText === 'transparent' || (!!bg && bg.a <= 0.05);
+      if (!transparent && !image.includes('gradient(')) return false;
+      const fg = parseRgb(cs.color);
+      if (fg && fg.a > 0.05 && Math.min(fg.r, fg.g, fg.b) >= 205) return false;
+      const g = parseRgbList(image);
+      return !image.includes('gradient(') || g.length === 0 ||
+        g.every((c) => c.a <= 0.05 || isLight(c));
     };
-    // 贴顶/贴底宽条（如输入框下方白色容器条、毛玻璃顶栏、顶部白色
-    // 渐变遮罩）面积够不到候选门槛，专门扫一遍刷纯色：所有渐变一律
-    // 去掉纯色平铺，不做同色渐变。dialog/预览/code 子树整体跳过，
-    // 含 pre/code 的容器不打伪元素标记，文件预览不误刷。
-    const paintEdgeStrips = (vw, vh) => {
-      const now = Date.now();
-      if (!document.body || now - lastFadeAt < 1500) return;
-      lastFadeAt = now;
-      let checked = 0;
-      for (const el of document.querySelectorAll('body *')) {
-        if (checked++ > 6000) break;
-        if (!el || el.nodeType !== 1 || !el.style || el.id === 'maam-web-bg') continue;
-        const tag = (el.tagName || '').toUpperCase();
-        if (skipTags.has(tag) || isExcluded(el)) continue;
-        const r = el.getBoundingClientRect();
-        if (!r || r.width < vw * 0.5 || r.height < 12) continue;
-        // 伪元素白色渐变光晕常挂在全高根容器上，窄条几何测不到：
-        // 贴顶宽容器单独查 ::before/::after，浅色渐变打专门标记刷纯色。
-        // 有 dialog 打开（文件预览等）时不打新标记，避免伪元素实色
-        // 盖住预览内容；已打标记的靠辅助 CSS 同步颜色。
-        if (r.top <= 8 && !document.querySelector('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')) {
-          for (const which of ['before', 'after']) {
-            try {
-              const pcs = getComputedStyle(el, '::' + which);
-              const pImage = (pcs.backgroundImage || 'none').trim().toLowerCase();
-              if (!pImage.includes('gradient(') || pImage.includes('url(')) continue;
-              const pColors = parseRgbList(pImage);
-              const pLight = pColors.length === 0 ||
-                pColors.every((c) => c.a <= 0.05 || isLight(c));
-              if (pLight) {
-                el.setAttribute('data-maam-web-bg-pseudo-' + which, COLOR);
-              }
-            } catch (_) {}
-          }
-        }
-        if (r.height > vh * 0.3) continue;
-        if (!(r.top <= 8 || r.bottom >= vh - 8)) continue;
-        const cs = getComputedStyle(el);
-        const solidBg = parseRgb((cs.backgroundColor || '').toLowerCase());
-        const stripRadius = parseFloat(cs.borderTopLeftRadius) || 0;
-        // 顶部/底部白色渐变遮罩（pointer-events:none，采样测不到）：
-        // 所有渐变一律去掉，刷纯色平铺，不保留同色渐变。
-        const stripImage = (cs.backgroundImage || 'none').trim().toLowerCase();
-        if (stripImage.includes('gradient(') && !stripImage.includes('url(')) {
-          const gColors = parseRgbList(stripImage);
-          const gLight = gColors.length === 0 ||
-            gColors.every((c) => c.a <= 0.05 || isLight(c));
-          if (gLight && !(stripRadius >= 16 && r.width < vw * 0.95)) {
-            if (!(el.dataset && el.dataset.maamWebBg === COLOR &&
-                  el.style.getPropertyValue('background-color'))) {
-              remember(el);
-              el.style.setProperty('background-color', COLOR, 'important');
-              el.style.setProperty('background-image', 'none', 'important');
-              if (el.dataset) el.dataset.maamWebBg = COLOR;
-            }
-            continue;
-          }
-        }
-        if (isLight(solidBg) && solidBg.a > 0.5 &&
-            !(stripRadius >= 16 && r.width < vw * 0.95)) {
-          if (!(el.dataset && el.dataset.maamWebBg === COLOR &&
-                el.style.getPropertyValue('background-color'))) {
-            remember(el);
-            el.style.setProperty('background-color', COLOR, 'important');
-            el.style.setProperty('background-image', 'none', 'important');
-            if (el.dataset) el.dataset.maamWebBg = COLOR;
-          }
-          continue;
-        }
-        const backdrop = (cs.backdropFilter || cs.webkitBackdropFilter || 'none').trim();
-        if (backdrop !== 'none' && isLight(solidBg) && solidBg.a < 0.98) {
-          if (!(el.dataset && el.dataset.maamWebBg === COLOR &&
-                el.style.getPropertyValue('background-color'))) {
-            remember(el);
-            el.style.setProperty('background-color',
-              hexToRgba(COLOR, Math.max(solidBg.a, 0.45)), 'important');
-            el.style.setProperty('background-image', 'none', 'important');
-            if (el.dataset) el.dataset.maamWebBg = COLOR;
-          }
-        }
-      }
+    let applying = false;
+    let observer = null;
+    let scheduled = false;
+    const observeDom = () => {
+      try { if (observer) observer.observe(document.documentElement, { childList: true, subtree: true }); } catch (_) {}
     };
     const apply = () => {
-      if (gen !== window.__maamWebBgGen) return markedCount();
-      if (applying) return markedCount();
+      if (gen !== window.__maamWebBgGen || applying) return markedCount();
+      if (previewOpen()) return markedCount();
       applying = true;
-      // 写入期间断开 Observer 并丢弃积压记录，避免自身 style/class
-      // 写入触发下一轮全扫、干扰 SPA 虚拟渲染（如文件预览）。
       try { if (observer) { observer.disconnect(); observer.takeRecords(); } } catch (_) {}
       try {
         try {
@@ -1703,114 +1588,50 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
           }
           if (st.textContent !== CSS) st.textContent = CSS;
         } catch (_) {}
-        paint(document.documentElement, true);
-        if (document.body) paint(document.body, true);
-        // 切换颜色：快照元素强制按新色重刷纯色。
-        if (prevMarked.length) {
-          const snapshot = prevMarked.splice(0, prevMarked.length);
-          for (const { el } of snapshot) {
-            if (el.isConnected) paint(el, true);
-          }
-        }
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
+        paint(document.documentElement);
+        if (!document.body) return markedCount();
+        paint(document.body);
+        const vw = window.innerWidth, vh = window.innerHeight;
         if (!vw || !vh) return markedCount();
-        paintEdgeStrips(vw, vh);
-        const geometryQualified = (r, allowCentered = false) => {
-          if (!r || r.width <= 0 || r.height <= 0) return false;
-          const flush = r.left <= 2 || r.top <= 2 || r.right >= vw - 2 || r.bottom >= vh - 2;
-          const big = r.width >= vw * 0.3 || r.height >= vh * 0.6;
-          const area = r.width * r.height >= vw * vh * 0.08;
-          const centeredLarge =
-            allowCentered &&
-            r.width >= vw * 0.55 &&
-            r.height >= vh * 0.55 &&
-            r.width * r.height >= vw * vh * 0.3;
-          return (flush && big && area) || centeredLarge;
-        };
-        const candidates = [];
-        const candidateSet = new Set();
-        const addCandidate = (el) => {
-          if (el && el.nodeType === 1 && !candidateSet.has(el)) {
-            candidateSet.add(el);
-            candidates.push(el);
-          }
-        };
-        const consider = (el) => {
-          let node = el;
-          while (node && node.nodeType === 1) {
-            if (isExcluded(node)) break;
-            if (geometryQualified(node.getBoundingClientRect(), false)) {
-              addCandidate(node);
-            }
-            node = node.parentElement;
-          }
-        };
-        const points = [
-          [4, 4], [vw / 2, 4], [vw - 5, 4],
-          [4, vh / 2], [vw / 2, vh / 2], [vw - 5, vh / 2],
-          [4, vh - 5], [vw / 2, vh - 5], [vw - 5, vh - 5],
-          [vw * 0.25, vh * 0.25], [vw * 0.75, vh * 0.25],
-          [vw * 0.25, vh * 0.75], [vw * 0.75, vh * 0.75],
-        ];
-        for (const [x, y] of points) {
-          try { consider(document.elementFromPoint(x, y)); } catch (_) {}
-        }
-        // 采样点被浮层盖住时的兜底：根容器链直接判定。
-        document
-          .querySelectorAll('#root, #__next, #app, body > div, body > div > div, body > div > div > div, body > div > div > div > div, main, [role="main"]')
-          .forEach((el) => {
-            if (isExcluded(el)) return;
-            const r = el.getBoundingClientRect();
-            if (geometryQualified(r, true) || r.width >= vw * 0.8 || r.height >= vh * 0.8) {
-              addCandidate(el);
-            }
-          });
-        // 最后兜底：限量 BFS 遍历 body 子树，找采样漏掉的大面积容器。
-        // 节流避免流式页面 MutationObserver 高频触发时反复扫 DOM；
-        // 先收集候选再统一 paint，减少布局失效后的重复测量。
-        const now = Date.now();
-        const fallbackInterval = markedCount() <= 2 ? 750 : 1800;
-        if (document.body && now - lastFallbackAt >= fallbackInterval) {
-          lastFallbackAt = now;
-          const queue = [];
-          for (const child of document.body.children) {
-            queue.push({ el: child, depth: 1 });
-          }
-          let head = 0;
-          let visited = 0;
-          while (head < queue.length && visited < 1800 && candidates.length < 220) {
-            const { el, depth } = queue[head++];
-            visited += 1;
-            if (!el || el.nodeType !== 1 || el.id === 'maam-web-bg') continue;
+        // 根治：只沿单子元素包裹链向下刷最外层 shell。一旦出现
+        // 分叉（侧栏/聊天/预览等并列内容区），立即停止，绝不进入
+        // 内容、预览、代码或聊天容器逐个刷色。
+        let node = document.body;
+        for (let depth = 0; depth < 8; depth++) {
+          const children = Array.from(node.children || []).filter((el) => {
             const tag = (el.tagName || '').toUpperCase();
-            if (skipTags.has(tag)) continue;
-            const role = el.getAttribute ? el.getAttribute('role') : null;
-            if (
-              role === 'dialog' ||
-              role === 'alertdialog' ||
-              tag === 'PRE' || tag === 'CODE' ||
-              (el.getAttribute && el.getAttribute('aria-modal') === 'true')
-            ) {
-              continue;
-            }
+            return !['SCRIPT','STYLE','LINK','META','NOSCRIPT'].includes(tag) && isVisible(el);
+          });
+          const shells = children.filter((el) => isOuterShell(el, vw, vh));
+          if (shells.length !== 1) break;
+          const shell = shells[0];
+          // 已分叉成多个大内容区时不继续深入；shell 本身仍是最外层。
+          paint(shell);
+          const inner = Array.from(shell.children || []).filter((el) => isVisible(el));
+          const innerShells = inner.filter((el) => isOuterShell(el, vw, vh));
+          if (innerShells.length !== 1 || inner.length > 3) break;
+          node = shell;
+        }
+        // 顶部/底部纯渐变遮罩：仅处理 body/根 shell 的直接子元素中
+        // 无文字、无子元素、pointer-events:none 的空遮罩，刷纯色去白光；
+        // 不扫全 DOM、不碰任何有内容的容器。
+        const stripParents = [document.body, ...document.querySelectorAll('[data-maam-web-bg]')];
+        for (const parent of stripParents) {
+          for (const el of Array.from(parent.children || [])) {
+            if (!el || el.nodeType !== 1 || !el.style || isExcluded(el)) continue;
+            if (el.children.length > 0 || (el.textContent || '').trim()) continue;
+            const cs = getComputedStyle(el);
+            if (cs.pointerEvents !== 'none') continue;
+            const image = (cs.backgroundImage || 'none').trim().toLowerCase();
+            if (!image.includes('gradient(') || image.includes('url(')) continue;
+            const g = parseRgbList(image);
+            if (!(g.length === 0 || g.every((c) => c.a <= 0.05 || isLight(c)))) continue;
             const r = el.getBoundingClientRect();
-            if (geometryQualified(r, true)) addCandidate(el);
-            if (depth >= 14) continue;
-            if (
-              depth >= 4 &&
-              r.width > 0 &&
-              r.height > 0 &&
-              r.width * r.height < vw * vh * 0.01
-            ) {
-              continue;
-            }
-            for (const child of el.children) {
-              queue.push({ el: child, depth: depth + 1 });
-            }
+            if (r.width < vw * 0.5 || r.height < 8 || r.height > vh * 0.45) continue;
+            if (!(r.top <= 8 || r.bottom >= vh - 8)) continue;
+            paint(el);
           }
         }
-        candidates.forEach((el) => paint(el, false, true));
         return markedCount();
       } catch (_) {
         return -1;
@@ -1822,11 +1643,11 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
     const schedule = () => {
       if (scheduled) return;
       scheduled = true;
-      setTimeout(() => { scheduled = false; apply(); }, 250);
+      setTimeout(() => { scheduled = false; apply(); }, 500);
     };
     observer = new MutationObserver(() => { if (!applying) schedule(); });
     observeDom();
-    const timer = setInterval(apply, 2000);
+    const timer = setInterval(apply, 5000);
     const onVisibility = () => { if (!document.hidden) schedule(); };
     document.addEventListener('visibilitychange', onVisibility);
     const cleanup = () => {
@@ -1838,9 +1659,6 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
       if (st) st.remove();
       const marked = Array.from(document.querySelectorAll('[data-maam-web-bg]'));
       marked.forEach((el) => {
-        // 恢复刷色前的原始内联样式（站点原渐变多半在这里），
-        // 而不是直接删除——删除会让原渐变永久丢失，切换颜色后
-        // 新脚本再也检测不到渐变层。无记录时才删除。
         const orig = originals.get(el);
         if (orig) {
           if (orig.color) el.style.setProperty('background-color', orig.color, orig.colorPriority);
@@ -1852,27 +1670,21 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
           el.style.removeProperty('background-color');
           el.style.removeProperty('background-image');
         }
-        if (el.dataset) {
-          delete el.dataset.maamWebBg;
-          delete el.dataset.maamWebBgFade;
-        }
+        if (el.dataset) { delete el.dataset.maamWebBg; delete el.dataset.maamWebBgFade; }
       });
-      document
-        .querySelectorAll('[data-maam-web-bg-fade-before], [data-maam-web-bg-fade-after], [data-maam-web-bg-pseudo-before], [data-maam-web-bg-pseudo-after]')
+      document.querySelectorAll('[data-maam-web-bg-fade-before], [data-maam-web-bg-fade-after], [data-maam-web-bg-pseudo-before], [data-maam-web-bg-pseudo-after]')
         .forEach((el) => {
           el.removeAttribute('data-maam-web-bg-fade-before');
           el.removeAttribute('data-maam-web-bg-fade-after');
           el.removeAttribute('data-maam-web-bg-pseudo-before');
           el.removeAttribute('data-maam-web-bg-pseudo-after');
         });
-      if (window.__maamWebBg && window.__maamWebBg.color === COLOR) {
-        delete window.__maamWebBg;
-      }
+      if (window.__maamWebBg && window.__maamWebBg.color === COLOR) delete window.__maamWebBg;
       return marked.length;
     };
     window.__maamWebBg = { color: COLOR, apply, cleanup };
     const initialCount = apply();
-    [300, 1000, 2500].forEach((ms) => setTimeout(apply, ms));
+    [500, 2000].forEach((ms) => setTimeout(apply, ms));
     return initialCount;
   } catch (_) {
     return -1;
@@ -2367,30 +2179,16 @@ impl SessionManager {
 
   /// 网页背景色（护眼色）：只改外层背景，内容卡片保持原样。
   ///
-  /// 旧实现只往页面塞一个 <style> 元素靠选择器覆盖，实机不生效，原因有二：
-  /// 1. Muse 等站点 CSP 严格，脚本插入的 <style> 元素会被 style-src 拦截；
-  /// 2. 内容层是多层嵌套 div 自带白底，`body > div > div` 深度不够，
-  ///    且类名不一定含 bg-white，猜选择器猜不全。
-  /// 新实现以 CSSOM 内联样式为主（element.style.setProperty 带 !important，
-  /// 不受 CSP style-src 拦截、优先级高于站点样式表）：在视口多点采样
-  /// elementFromPoint，沿祖先链找出贴边的大面积容器逐个改色；透明底与
-  /// 浅色渐变底的大容器也纳入，并限量 BFS 遍历 body 子树兜底采样漏层。
-  /// 不依赖站点类名/结构深度；圆角卡片与小面积元素跳过，内容卡片保持原样。
-  /// <style> 元素保留为辅助（CSP 宽松的站点可提前生效）。纯色背景，
-  /// 不做顶部同色渐变（渐变处理误刷文件预览浮层致代码空白，已取消）；
-  /// dialog/预览/code 容器排除误刷，Observer 写入期间断开忽略自身变化。
+  /// 根治版：CSSOM 内联样式只刷 html/body 与单子元素包裹链上的
+  /// 最外层 shell，出现分叉（侧栏/聊天/预览并列内容区）立即停止；
+  /// 不采样、不 BFS、不扫全 DOM。dialog/预览/code 排除，预览打开时
+  /// 暂停扫描。辅助 <style> 只覆盖 html/body/已标记 shell。
   /// 脚本返回已标记元素数供桌面端回调日志。
-  /// MutationObserver + 2 秒定时重扫应对 SPA 重渲染把内联样式刷掉；
-  /// 已改色元素打 data 标记，重扫时无变化不重复写，不会自触发死循环。
   pub(crate) fn web_page_bg_css(color: &str) -> String {
+    // 辅助 CSS 只覆盖 html/body 与脚本已标记的最外层 shell；
+    // 不再用 main/body>div 等宽选择器，避免误刷内容/预览/聊天容器。
     format!(
-      "html, body, #root, #__next, #app, #root > div, #__next > div, #app > div, \
-       body > div, body > div > div, body > div > div > div, \
-       body > div > div > div > div, body > div > div > div > div > div, \
-       main, [role='main'], main > div, main > div > div, \
-       [data-maam-web-bg] \
-       {{ background-color: {color} !important; background-image: none !important; }} \
-       [data-maam-web-bg-pseudo-before]::before, [data-maam-web-bg-pseudo-after]::after \
+      "html, body, [data-maam-web-bg] \
        {{ background-color: {color} !important; background-image: none !important; }}"
     )
   }
