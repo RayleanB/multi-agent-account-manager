@@ -1,31 +1,24 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, Once, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use uuid::Uuid;
 
 const LOG_FILE_NAME: &str = "diagnostics.log";
 const LOG_BACKUP_NAME: &str = "diagnostics.log.1";
-const INSTALL_ID_FILE: &str = "install_id";
 const MAX_LOG_FILE_BYTES: u64 = 512 * 1024;
 const MAX_RING_LINES: usize = 600;
 const MAX_LINE_CHARS: usize = 600;
-const MAX_FEATURE_MAP_KEYS: usize = 128;
 
-static TELEMETRY_ENABLED: AtomicBool = AtomicBool::new(true);
 static STATE: OnceLock<ObservabilityState> = OnceLock::new();
 static PANIC_HOOK_ONCE: Once = Once::new();
 
 struct ObservabilityState {
   app_data_dir: PathBuf,
-  install_id: String,
   log_lock: Mutex<VecDeque<String>>,
-  feature_counts: Mutex<HashMap<String, u32>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -388,23 +381,6 @@ pub fn sanitize_diagnostic_text(input: &str) -> String {
   lines_out.join("\n")
 }
 
-fn load_or_create_install_id(dir: &Path) -> String {
-  let path = dir.join(INSTALL_ID_FILE);
-  if let Ok(raw) = fs::read_to_string(&path) {
-    let clean = raw.trim();
-    if (8..=64).contains(&clean.len())
-      && clean
-        .bytes()
-        .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-    {
-      return clean.to_string();
-    }
-  }
-  let generated = Uuid::new_v4().hyphenated().to_string();
-  let _ = fs::write(&path, &generated);
-  generated
-}
-
 fn load_recent_lines_from_disk(path: &Path) -> VecDeque<String> {
   let mut ring = VecDeque::with_capacity(MAX_RING_LINES);
   let Ok(raw) = fs::read_to_string(path) else {
@@ -445,34 +421,18 @@ fn install_panic_hook_once() {
 pub fn init(app_data_dir: PathBuf) {
   let _ = fs::create_dir_all(&app_data_dir);
   let _ = STATE.get_or_init(|| {
-    let install_id = load_or_create_install_id(&app_data_dir);
     let log_path = app_data_dir.join(LOG_FILE_NAME);
     let initial_ring = load_recent_lines_from_disk(&log_path);
     ObservabilityState {
       app_data_dir,
-      install_id,
       log_lock: Mutex::new(initial_ring),
-      feature_counts: Mutex::new(HashMap::new()),
     }
   });
   install_panic_hook_once();
 }
 
-pub fn get_install_id() -> String {
-  STATE
-    .get()
-    .map(|s| s.install_id.clone())
-    .unwrap_or_else(|| "uninitialized-install".to_string())
-}
-
 pub fn set_telemetry_enabled(_enabled: bool) {
-  // 匿名使用统计已删除：恒为关闭。
-  TELEMETRY_ENABLED.store(false, Ordering::Relaxed);
-  if let Some(st) = STATE.get() {
-    if let Ok(mut map) = st.feature_counts.lock() {
-      map.clear();
-    }
-  }
+  // 匿名使用统计已删除：恒为关闭，不生成 install_id、不记录功能计数。
 }
 
 pub fn is_telemetry_enabled() -> bool {

@@ -478,6 +478,62 @@ impl InnerState {
       self.notice = Some(error);
     }
   }
+
+  /// 记录当前界面（网页账号/原生直聊/群聊），供冷启动恢复。仅本地文件，
+  /// 不进账号 store、不参与同步，避免跨设备串界面。None 表示回到管理页。
+  pub(crate) fn record_last_view(&self, view: Option<LastViewState>) {
+    save_last_view(&self.app_data_dir, view.as_ref());
+  }
+
+  pub(crate) fn clear_last_view_if_account(&self, key: &AccountKey) {
+    if matches!(
+      load_last_view(&self.app_data_dir),
+      Some(LastViewState::Account { key: ref k }) if k == key
+    ) {
+      save_last_view(&self.app_data_dir, None);
+    }
+  }
+}
+
+/// 上次停留的界面。移动端冷启动据此恢复（此前移动端启动恢复被整体禁用，
+/// 非最近任务切回会回到首页）；桌面端群聊仍按旧行为恢复上次账号。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub(crate) enum LastViewState {
+  Account { key: AccountKey },
+  Group { group_id: String },
+}
+
+const LAST_VIEW_FILE: &str = "last-view.json";
+
+pub(crate) fn load_last_view(app_data_dir: &Path) -> Option<LastViewState> {
+  let raw = std::fs::read_to_string(app_data_dir.join(LAST_VIEW_FILE)).ok()?;
+  serde_json::from_str(&raw).ok()
+}
+
+fn save_last_view(app_data_dir: &Path, view: Option<&LastViewState>) {
+  let path = app_data_dir.join(LAST_VIEW_FILE);
+  match view {
+    None => {
+      let _ = std::fs::remove_file(&path);
+    }
+    Some(view) => {
+      let Ok(raw) = serde_json::to_string(view) else {
+        return;
+      };
+      // 页面提交等高频路径会重复记录同一界面，内容相同则不写盘。
+      if std::fs::read_to_string(&path).is_ok_and(|prev| prev == raw) {
+        return;
+      }
+      if std::fs::create_dir_all(app_data_dir).is_err() {
+        return;
+      }
+      let tmp = app_data_dir.join(".last-view.json.tmp");
+      if std::fs::write(&tmp, raw).is_ok() {
+        let _ = std::fs::rename(&tmp, &path);
+      }
+    }
+  }
 }
 
 pub(crate) struct InnerState {
@@ -3299,47 +3355,93 @@ impl SessionManager {
       });
     }
 
-    let candidate = {
+    // 冷启动恢复上次界面：移动端含网页账号/原生直聊/群聊（此前移动端
+    // 整体禁用恢复，非最近任务切回会回到首页）；桌面端群聊保持旧行为，
+    // 仍恢复上次账号。last_view 缺失（旧版本升级）时回退 last_committed。
+    enum StartupRestore {
+      Account(AccountKey),
+      Group(String),
+      None,
+    }
+    let restore = {
       let mut locked = self.inner.lock().await;
       if !locked.conflicts.is_empty() || locked.notice.is_some() {
-        None
-      } else if let Some(key) = locked.store.last_committed.clone() {
-        let in_cleanup = locked.store.pending_cleanup.contains(&key);
-        let exists = locked
-          .store
-          .accounts
-          .iter()
-          .any(|a| a.provider_id == key.provider_id && a.uuid == key.uuid);
-        let enabled = resolve_provider(&key.provider_id)
-          .is_some_and(|spec| spec.info.enabled);
-        if in_cleanup || !exists {
-          locked.store.last_committed = None;
-          locked.persist_or_notify(MessageWrites::Unchanged);
-          locked.notice = Some("上次记录的账号键不存在或已清理，已回到管理页".to_string());
-          None
-        } else if !enabled {
-          None
-        } else {
-          locked.selected_provider_id = key.provider_id.clone();
-          Some(key)
-        }
+        StartupRestore::None
       } else {
-        None
+        let last_view = load_last_view(&locked.app_data_dir);
+        let group_candidate = match &last_view {
+          #[cfg(mobile)]
+          Some(LastViewState::Group { group_id }) => Some(group_id.clone()),
+          _ => None,
+        };
+        if let Some(group_id) = group_candidate {
+          if locked.store.group_chats.iter().any(|g| g.id == group_id) {
+            StartupRestore::Group(group_id)
+          } else {
+            // 群已被删/同步移除：清记录并回管理页，不擅自打开上次账号。
+            locked.record_last_view(None);
+            StartupRestore::None
+          }
+        } else {
+          let key = match &last_view {
+            Some(LastViewState::Account { key }) => Some(key.clone()),
+            // 桌面端上次停在群聊：按旧行为恢复上次账号。
+            Some(LastViewState::Group { .. }) => locked.store.last_committed.clone(),
+            None => locked.store.last_committed.clone(),
+          };
+          match key {
+            None => StartupRestore::None,
+            Some(key) => {
+              let in_cleanup = locked.store.pending_cleanup.contains(&key);
+              let exists = locked
+                .store
+                .accounts
+                .iter()
+                .any(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
+                || (key.provider_id.is_external()
+                  && locked
+                    .store
+                    .external_agents
+                    .iter()
+                    .any(|e| e.account_key() == key));
+              let enabled = key.provider_id.is_external()
+                || resolve_provider(&key.provider_id)
+                  .is_some_and(|spec| spec.info.enabled);
+              if in_cleanup || !exists {
+                if locked.store.last_committed.as_ref() == Some(&key) {
+                  locked.store.last_committed = None;
+                  locked.persist_or_notify(MessageWrites::Unchanged);
+                }
+                locked.record_last_view(None);
+                locked.notice =
+                  Some("上次记录的账号键不存在或已清理，已回到管理页".to_string());
+                StartupRestore::None
+              } else if !enabled {
+                StartupRestore::None
+              } else {
+                locked.selected_provider_id = key.provider_id.clone();
+                StartupRestore::Account(key)
+              }
+            }
+          }
+        }
       }
     };
 
-    #[cfg(mobile)]
-    let candidate: Option<AccountKey> = {
-      let _ = candidate;
-      None
-    };
-
-    let had_startup_candidate = candidate.is_some();
-    if let Some(key) = candidate {
-      let _ = self.switch_account_internal(app, key, true).await;
-    } else {
-      let snap = self.get_snapshot().await;
-      self.emit_snapshot(app, &snap);
+    let had_startup_candidate = !matches!(restore, StartupRestore::None);
+    match restore {
+      StartupRestore::Account(key) => {
+        let _ = self.switch_account_internal(app, key, true).await;
+      }
+      StartupRestore::Group(group_id) => {
+        let _ = self.select_group_chat(app, Some(group_id)).await;
+        let snap = self.get_snapshot().await;
+        self.emit_snapshot(app, &snap);
+      }
+      StartupRestore::None => {
+        let snap = self.get_snapshot().await;
+        self.emit_snapshot(app, &snap);
+      }
     }
 
     let mgr_prewarm = Arc::clone(self);

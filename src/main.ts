@@ -9552,9 +9552,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                     ${!creating && hasSessionTemplate ? `<button id="proxy-rotate-session-btn" class="btn mini-test-btn" type="button" ${saving || proxyTesting || proxyRotating ? "disabled" : ""}>${proxyRotating ? t("切换中...") : t("换 IP")}</button>` : ""}
                     <button id="proxy-test-btn" class="btn mini-test-btn" type="button" ${saving || proxyTesting || proxyRotating ? "disabled" : ""}>${proxyTesting ? t("探测中...") : t("测速查IP")}</button>
                   </div>
-                  ${
-                    !isMobilePlatform(state.platform)
-                      ? `
+                  ${`
                         <label class="modal-check-row">
                           <input id="modal-proxy-via-relay-toggle" class="setting-checkbox" type="checkbox" ${modal.proxyViaRelayDraft ? "checked" : ""} ${saving || proxyTesting ? "disabled" : ""} />
                           <span>${tHtml("经全局前置线路中转（二级链式代理：前置线路 → 落地 IP）")}</span>
@@ -9564,13 +9562,11 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                             ? `<div class="modal-hint">${
                                 state.settings.relayProxy?.enabled
                                   ? tHtml("当前已启用前置线路；开启后本机无需运行 Clash / 小火箭即可完成「前置线路 → 落地 IP」双层链式访问。")
-                                  : tHtml("尚未在「代理池」中启用全局前置线路；请先在右上角「代理池」设置并开启前置中转。")
+                                  : tHtml("尚未在「代理池」中启用全局前置线路；请先在「代理池」设置并开启前置中转。")
                               }</div>`
                             : ""
                         }
-                      `
-                      : ""
-                  }
+                  `}
                 `
             }
             ${testRes ? `<div id="proxy-test-result" class="proxy-test-box ${testRes.ok ? "ok" : "err"}">${escapeHtml(testRes.message)}</div>` : ""}
@@ -10945,9 +10941,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       <div class="${modalOverlayClass()}" role="dialog" aria-modal="true">
         <div class="modal-card proxy-pool-modal">
           <div class="modal-title">${ppModal.createOnly ? tHtml("新建代理池") : tHtml("路由器代理池（多对多绑定）")}</div>
-          ${
-            isDesktop
-              ? `
+          ${`
                 <div class="relay-proxy-card">
                   <div class="relay-proxy-head">
                     <label class="relay-proxy-title-row">
@@ -10993,10 +10987,10 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                         `
                     }
                   </div>
-                  <label class="pool-bypass-tun-row" style="margin-top:0">
+                  ${isDesktop ? `<label class="pool-bypass-tun-row" style="margin-top:0">
                     <input id="relay-bypass-tun-checkbox" type="checkbox" ${ppModal.relayBypassTunDraft ? "checked" : ""} ${relayBusy ? "disabled" : ""} />
                     <span>${tHtml("绕过系统 TUN 直连节点（避免与小火箭/Clash 双层代理）")}</span>
-                  </label>
+                  </label>` : ""}
                   <label class="pool-bypass-tun-row" style="margin-top:0">
                     <input id="relay-enable-ipv6-checkbox" type="checkbox" ${ppModal.relayEnableIpv6Draft ? "checked" : ""} ${relayBusy ? "disabled" : ""} />
                     <span>${tHtml("开启 IPv6 双栈支持（允许节点与 DNS 解析 IPv6）")}</span>
@@ -11004,9 +10998,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                   ${ppModal.relayError ? `<div class="update-error-box" role="alert">${escapeHtml(tBackend(ppModal.relayError))}</div>` : ""}
                   ${ppModal.relaySavedMsg ? `<div class="relay-proxy-status">${escapeHtml(tBackend(ppModal.relaySavedMsg))}</div>` : ""}
                 </div>
-              `
-              : ""
-          }
+          `}
           ${
             !ppModal.createOnly && pools.length > 0
               ? `
@@ -11108,10 +11100,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
               ${isDesktop ? `<label class="pool-bypass-tun-row">
                 <input id="pool-bypass-tun-checkbox" type="checkbox" ${ppModal.bypassTunDraft ? "checked" : ""} ${saving ? "disabled" : ""} />
                 <span>${tHtml("绕过系统 TUN 直连节点（避免与小火箭/Clash 双层代理）")}</span>
-              </label>` : `<label class="pool-bypass-tun-row">
-                <input id="pool-enable-ipv6-checkbox" type="checkbox" ${ppModal.relayEnableIpv6Draft ? "checked" : ""} ${saving ? "disabled" : ""} />
-                <span>${tHtml("开启 IPv6 双栈支持（允许节点与 DNS 解析 IPv6）")}</span>
-              </label>`}
+              </label>` : ""}
               <label class="pool-bypass-tun-row">
                 <input id="pool-dynamic-rotating-checkbox" type="checkbox" ${ppModal.dynamicRotatingDraft ? "checked" : ""} ${saving ? "disabled" : ""} />
                 <span>${tHtml("动态轮换模式（按请求/连接自动换 IP，适配住宅动态代理；同代理保活不冲突）")}</span>
@@ -20057,7 +20046,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       tab: initialTab,
       minimizeToTray: state.settings.minimizeToTray,
       preventSleep: Boolean(state.settings.preventSleep),
-      telemetryEnabled: state.settings.telemetryEnabled ?? true,
+      telemetryEnabled: false, // 匿名使用统计已删除
       diagSummary: "",
       diagPreview: null,
       diagBusy: false,
@@ -22057,13 +22046,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       ?.addEventListener("change", (e) => {
         if (modal.kind === "proxy-pool") {
           modal.bypassTunDraft = (e.currentTarget as HTMLInputElement).checked;
-        }
-      });
-    document
-      .querySelector<HTMLInputElement>("#pool-enable-ipv6-checkbox")
-      ?.addEventListener("change", (e) => {
-        if (modal.kind === "proxy-pool") {
-          modal.relayEnableIpv6Draft = (e.currentTarget as HTMLInputElement).checked;
         }
       });
     document
