@@ -1,10 +1,14 @@
 # Unified Diehao build: Windows portable + Android arm64.
-# Upload as .github/workflows/unified.yml, then delete/disable
-# windows-portable.yml and android.yml to avoid duplicate builds.
+# Upload as .github/workflows/unified.yml (any filename works),
+# then delete/disable windows-portable.yml and android.yml to
+# avoid duplicate builds.
 # Push main touching app code: builds both, artifacts always;
-# version bump auto-publishes portable-v<version> and
-# android-v<version> Releases if new. Manual run: builds both;
-# tick publish_release to publish/refresh both Releases.
+# version bump auto-publishes ONE unified v<version> Release
+# carrying both the Windows portable ZIP and the Android APK
+# (updater picks its asset by file type; legacy portable-v /
+# android-v tags stay readable by the updater). Manual run:
+# builds both; tick publish_release to publish/refresh the
+# unified Release.
 # Android signing secrets required (see android job).
 # No DIEHAO_SERVER_URL / MAAM_RELAY_URL injection.
 
@@ -14,13 +18,13 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: Also publish both to GitHub Releases
+        description: Also publish the unified Release (ZIP + APK)
         type: boolean
         default: false
         required: false
   push:
     branches: [main]
-    tags: ["portable-v*"]
+    tags: ["v*", "portable-v*", "android-v*"]
     paths:
       - "src/**"
       - "src-tauri/**"
@@ -30,7 +34,7 @@ on:
       - "index.html"
       - "package.json"
       - "package-lock.json"
-      - ".github/workflows/unified.yml"
+      - ".github/workflows/*.yml"
 
 permissions:
   contents: write
@@ -58,7 +62,8 @@ jobs:
       # in-app updater (comparing APP_VERSION against the Release
       # tag) will offer the same update forever / never:
       #   package.json version == APP_VERSION in updater.rs
-      #     == portable-v<version> tag (on tag pushes)
+      #     == v<version> tag (on tag pushes; legacy
+      #        portable-v/android-v tags also accepted)
       # Cargo.toml / tauri.conf.json stay on the semver base (first
       # three segments) because they cannot carry a 4-segment version.
       - name: Assert version consistency
@@ -77,7 +82,7 @@ jobs:
             exit 1
           }
           if ($env:GITHUB_REF -like "refs/tags/*") {
-            $tagVersion = $env:GITHUB_REF_NAME -replace '^portable-v', '' -replace '^v', ''
+            $tagVersion = $env:GITHUB_REF_NAME -replace '^(portable-|android-)?v', ''
             if ($tagVersion -ne $pkgVersion) {
               Write-Error "Version mismatch: tag=$env:GITHUB_REF_NAME package.json=$pkgVersion"
               exit 1
@@ -261,59 +266,6 @@ jobs:
             dist-portable/*.zip.sha256.txt
           if-no-files-found: error
           retention-days: 90
-
-      # Auto-release on version bump: a main push whose
-      # package.json version has no portable-v<version> Release
-      # yet publishes one, so bumping the version is all it takes
-      # to ship. If the Release already exists this is a no-op
-      # (artifact only), so ordinary pushes never refresh or
-      # duplicate a published version. Runs after the artifact
-      # upload and never fails the build: a Release hiccup still
-      # leaves a downloadable artifact.
-      - name: Auto-publish Release on version bump
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        continue-on-error: true
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ZIP_PATH: ${{ steps.package.outputs.zip_path }}
-          VERSION: ${{ steps.package.outputs.version }}
-        run: |
-          $tag = "portable-v$env:VERSION"
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -eq 0) {
-            Write-Host "Release $tag already exists; artifact only, not republishing."
-            exit 0
-          }
-          $notes = "Windows x64 true-portable build (data in ./data next to multi-agent-account-manager.exe). Unzip and run multi-agent-account-manager.exe; keep sing-box.exe beside it. Requires WebView2 Runtime."
-          gh release create $tag $env:ZIP_PATH "$env:ZIP_PATH.sha256.txt" --target $env:GITHUB_SHA --title "Diehao Portable $tag" --notes $notes
-          if ($LASTEXITCODE -ne 0) {
-            Write-Warning "Auto-publish of $tag failed; the ZIP artifact from this run is still available."
-            exit 0
-          }
-          Write-Host "Published Release $tag."
-
-      - name: Publish to GitHub Releases
-        if: startsWith(github.ref, 'refs/tags/portable-v') || inputs.publish_release
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ZIP_PATH: ${{ steps.package.outputs.zip_path }}
-          VERSION: ${{ steps.package.outputs.version }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          if ($env:GITHUB_REF -like "refs/tags/*") {
-            $tag = $env:GITHUB_REF_NAME
-          } else {
-            $tag = "portable-v$env:VERSION"
-          }
-          $notes = "Windows x64 true-portable build (data in ./data next to multi-agent-account-manager.exe). Unzip and run multi-agent-account-manager.exe; keep sing-box.exe beside it. Requires WebView2 Runtime."
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $env:ZIP_PATH "$env:ZIP_PATH.sha256.txt" --clobber
-          } else {
-            gh release create $tag $env:ZIP_PATH "$env:ZIP_PATH.sha256.txt" --target $env:GITHUB_SHA --title "Diehao Portable $tag" --notes $notes
-          }
 
   android-gate:
     name: Android check version
@@ -708,40 +660,76 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      # Version-change pushes publish automatically when the
-      # Release is new (same rule as the Windows portable);
-      # manual runs publish only when publish_release is ticked,
-      # and then refresh the assets. The artifact above is
-      # already uploaded either way, so a Release hiccup still
-      # leaves a downloadable APK -- but this step fails loudly
-      # instead of hiding it.
-      - name: Publish to GitHub Releases
-        if: (github.event_name == 'push' && needs.android-gate.outputs.version_changed == 'true') || inputs.publish_release
-        env:
-          GH_TOKEN: ${{ github.token }}
+  # One unified Release for both platforms: v<version> carrying
+  # the Windows portable ZIP (+sha256) and the Android APK
+  # (+sha256). Runs only after BOTH builds succeed, so a Release
+  # never ships half a version. Auto-publishes on a version-bump
+  # push to main when the Release is new (ordinary pushes are
+  # artifact-only and never refresh a published version); manual
+  # runs publish/refresh only when publish_release is ticked;
+  # tag pushes (v*, legacy portable-v*/android-v*) publish the
+  # unified v<version> Release for that version.
+  release:
+    name: Publish unified Release (ZIP + APK)
+    needs: [windows, android-gate, android]
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main'
+        && needs.android-gate.outputs.version_changed == 'true')
+      || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))
+      || inputs.publish_release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.android-gate.outputs.version }}
+    steps:
+      - name: Download Windows portable artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: Diehao-Portable-windows-x64-${{ github.run_number }}
+          path: release-assets
+
+      - name: Download Android APK artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: Diehao-Android-v${{ needs.android-gate.outputs.version }}-arm64
+          path: release-assets
+
+      - name: Publish unified Release
         run: |
-          tag="android-v$VERSION"
-          apk="dist-android/Diehao-v$VERSION-android-arm64.apk"
-          sha="$apk.sha256.txt"
+          set -euo pipefail
+          tag="v$VERSION"
+          ls -la release-assets
+          zip=$(find release-assets -name '*.zip' | head -n 1)
+          apk=$(find release-assets -name '*.apk' | head -n 1)
+          if [ -z "$zip" ] || [ -z "$apk" ]; then
+            echo "::error::Missing release asset(s): zip='$zip' apk='$apk'"
+            exit 1
+          fi
+          assets=("$zip" "$apk")
+          for f in "$zip.sha256.txt" "$apk.sha256.txt"; do
+            [ -f "$f" ] && assets+=("$f")
+          done
           if gh release view "$tag" > /dev/null 2>&1; then
-            if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then
               echo "Release $tag already exists; artifact only, not republishing."
               exit 0
             fi
-            gh release upload "$tag" "$apk" "$sha" --clobber
-            echo "Refreshed Release $tag assets."
+            gh release upload "$tag" "${assets[@]}" --clobber
+            echo "Refreshed unified Release $tag assets."
             exit 0
           fi
-          notes_file="$RUNNER_TEMP/android-release-notes.md"
+          notes_file="$RUNNER_TEMP/unified-release-notes.md"
           cat > "$notes_file" <<EOF
-          叠号 Android arm64 自编译版 v$VERSION（包名 com.dk.accountmanager，自有签名）。
+          叠号 v$VERSION（Windows 便携版 + Android arm64 同一 Release）。
 
-          - 仅 arm64-v8a，需要 Android 7.0（API 24）或更高。
-          - 与官方版包名/签名不同，不能覆盖安装官方版；先卸载官方版再装本版，账号数据用自建同步恢复。
-          - 后续升级直接覆盖安装本版的新版本即可，请勿卸载（卸载会清掉本地数据）。
+          **Windows x64 便携版**：下载 Diehao-Portable-v$VERSION-windows-x64.zip，解压运行 multi-agent-account-manager.exe；数据在 exe 同目录 data 文件夹，sing-box.exe 保持与 exe 同目录。需要 WebView2 Runtime。更新时替换 exe 与 sing-box.exe、保留 data 文件夹。
+
+          **Android arm64**：下载 Diehao-v$VERSION-android-arm64.apk 直接安装（包名 com.dk.accountmanager，自有签名，仅 arm64-v8a，需要 Android 7.0 / API 24 或更高）。与官方版包名/签名不同，不能覆盖官方版；后续升级直接覆盖安装本版新版本，请勿卸载（卸载会清掉本地数据）。
           EOF
-          gh release create "$tag" "$apk" "$sha" \
+          gh release create "$tag" "${assets[@]}" \
             --target "$GITHUB_SHA" \
-            --title "叠号 Android $tag" \
+            --title "叠号 v$VERSION" \
             --notes-file "$notes_file"
-          echo "Published Release $tag."
+          echo "Published unified Release $tag."
