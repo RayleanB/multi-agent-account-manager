@@ -24,24 +24,6 @@ on:
         type: boolean
         default: false
         required: false
-  push:
-    branches: [main]
-    tags: ["portable-v*"]
-    # Path filters are not evaluated for tag pushes (GitHub docs),
-    # so portable-v* releases always run; branch pushes only build
-    # when app code changes. Docs / sync-server / website changes
-    # match nothing here and are skipped. Use [skip ci] in a commit
-    # message to skip a WIP push build.
-    paths:
-      - "src/**"
-      - "src-tauri/**"
-      - "browser-extension/**"
-      - "public/**"
-      - "scripts/**"
-      - "index.html"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/windows-portable.yml"
 
 permissions:
   contents: write
