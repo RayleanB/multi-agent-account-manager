@@ -1446,6 +1446,156 @@ impl Drop for MuseInFlightGuard<'_> {
   }
 }
 
+/// 网页背景色注入脚本（见 web_page_bg_css 注释）。占位符由 Rust 侧替换为
+/// JSON 编码后的颜色与辅助 CSS，避免字符串拼接注入问题。
+const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
+  try {
+    if (window !== window.top) return;
+    const COLOR = __MAAM_COLOR_JSON__;
+    const CSS = __MAAM_CSS_JSON__;
+    const prev = window.__maamWebBg;
+    if (prev && prev.color === COLOR && typeof prev.apply === 'function') {
+      prev.apply();
+      return;
+    }
+    if (prev && typeof prev.cleanup === 'function') prev.cleanup();
+    let applying = false;
+    let scheduled = false;
+    const parseRgb = (value) => {
+      const m = /rgba?\(([^)]+)\)/.exec(value || '');
+      if (!m) return null;
+      const parts = m[1].split(',').map((x) => parseFloat(x));
+      if (parts.length < 3 || parts.some((x) => Number.isNaN(x))) return null;
+      return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
+    };
+    // 只改浅色底（白/浅灰/米白等外层背景）；深色底与彩色元素不动，
+    // 避免深色模式下把容器刷成浅绿导致浅色文字看不清。
+    const isLight = (c) => !!c && c.a > 0.05 && Math.min(c.r, c.g, c.b) >= 205;
+    const paint = (el, force) => {
+      if (!el || el.nodeType !== 1 || !el.style) return;
+      if (el.dataset && el.dataset.maamWebBg === COLOR) {
+        if (el.style.getPropertyValue('background-color')) return;
+      }
+      const cs = getComputedStyle(el);
+      if (!force) {
+        if (!isLight(parseRgb(cs.backgroundColor))) return;
+        // 圆角且不贴满视口的是内容卡片/输入框，保持原样。
+        const radius = parseFloat(cs.borderTopLeftRadius) || 0;
+        if (radius >= 10) {
+          const r = el.getBoundingClientRect();
+          if (r.width < window.innerWidth * 0.95 && r.height < window.innerHeight * 0.95) return;
+        }
+      }
+      el.style.setProperty('background-color', COLOR, 'important');
+      el.style.setProperty('background-image', 'none', 'important');
+      if (el.dataset) el.dataset.maamWebBg = COLOR;
+    };
+    const apply = () => {
+      if (applying) return;
+      applying = true;
+      try {
+        let st = document.getElementById('maam-web-bg');
+        if (!st) {
+          st = document.createElement('style');
+          st.id = 'maam-web-bg';
+          (document.head || document.documentElement).appendChild(st);
+        }
+        if (st.textContent !== CSS) st.textContent = CSS;
+        paint(document.documentElement, true);
+        if (document.body) paint(document.body, true);
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        if (!vw || !vh) return;
+        const seen = new Set();
+        const consider = (el) => {
+          let node = el;
+          while (node && node.nodeType === 1) {
+            if (!seen.has(node)) {
+              seen.add(node);
+              const r = node.getBoundingClientRect();
+              const flush = r.left <= 2 || r.top <= 2 || r.right >= vw - 2 || r.bottom >= vh - 2;
+              const big = r.width >= vw * 0.3 || r.height >= vh * 0.6;
+              const area = r.width * r.height >= vw * vh * 0.08;
+              if (flush && big && area) paint(node, false);
+            }
+            node = node.parentElement;
+          }
+        };
+        const points = [
+          [4, 4], [vw / 2, 4], [vw - 5, 4],
+          [4, vh / 2], [vw / 2, vh / 2], [vw - 5, vh / 2],
+          [4, vh - 5], [vw / 2, vh - 5], [vw - 5, vh - 5],
+          [vw * 0.25, vh * 0.25], [vw * 0.75, vh * 0.25],
+          [vw * 0.25, vh * 0.75], [vw * 0.75, vh * 0.75],
+        ];
+        for (const [x, y] of points) {
+          try { consider(document.elementFromPoint(x, y)); } catch (_) {}
+        }
+        // 采样点被浮层盖住时的兜底：根容器链直接判定。
+        document
+          .querySelectorAll('#root, #__next, #app, body > div, body > div > div, body > div > div > div, body > div > div > div > div, main, [role="main"]')
+          .forEach((el) => paint(el, false));
+      } catch (_) {
+      } finally {
+        applying = false;
+      }
+    };
+    const schedule = () => {
+      if (scheduled) return;
+      scheduled = true;
+      setTimeout(() => { scheduled = false; apply(); }, 250);
+    };
+    const observer = new MutationObserver(() => { if (!applying) schedule(); });
+    try {
+      observer.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['style', 'class'],
+      });
+    } catch (_) {}
+    const timer = setInterval(apply, 2000);
+    const onVisibility = () => { if (!document.hidden) schedule(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    const cleanup = () => {
+      try { observer.disconnect(); } catch (_) {}
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+      const st = document.getElementById('maam-web-bg');
+      if (st) st.remove();
+      document.querySelectorAll('[data-maam-web-bg]').forEach((el) => {
+        el.style.removeProperty('background-color');
+        el.style.removeProperty('background-image');
+        if (el.dataset) delete el.dataset.maamWebBg;
+      });
+      if (window.__maamWebBg && window.__maamWebBg.color === COLOR) {
+        delete window.__maamWebBg;
+      }
+    };
+    window.__maamWebBg = { color: COLOR, apply, cleanup };
+    apply();
+    [300, 1000, 2500].forEach((ms) => setTimeout(apply, ms));
+  } catch (_) {}
+})();"##;
+
+const WEB_PAGE_BG_REMOVE_JS: &str = r##"(() => {
+  try {
+    if (window !== window.top) return;
+    const prev = window.__maamWebBg;
+    if (prev && typeof prev.cleanup === 'function') {
+      prev.cleanup();
+      return;
+    }
+    const st = document.getElementById('maam-web-bg');
+    if (st) st.remove();
+    document.querySelectorAll('[data-maam-web-bg]').forEach((el) => {
+      el.style.removeProperty('background-color');
+      el.style.removeProperty('background-image');
+      if (el.dataset) delete el.dataset.maamWebBg;
+    });
+  } catch (_) {}
+})();"##;
+
 impl SessionManager {
   pub fn new(app_data_dir: PathBuf) -> Self {
     crate::observability::init(app_data_dir.clone());
@@ -1888,10 +2038,26 @@ impl SessionManager {
     res
   }
 
-  /// 网页背景色（护眼色）：只改 html/body 外层背景，内容卡片保持原样。
+  /// 网页背景色（护眼色）：只改外层背景，内容卡片保持原样。
+  ///
+  /// 旧实现只往页面塞一个 <style> 元素靠选择器覆盖，实机不生效，原因有二：
+  /// 1. Muse 等站点 CSP 严格，脚本插入的 <style> 元素会被 style-src 拦截；
+  /// 2. 内容层是多层嵌套 div 自带白底，`body > div > div` 深度不够，
+  ///    且类名不一定含 bg-white，猜选择器猜不全。
+  /// 新实现以 CSSOM 内联样式为主（element.style.setProperty 带 !important，
+  /// 不受 CSP style-src 拦截、优先级高于站点样式表）：在视口多点采样
+  /// elementFromPoint，沿祖先链找出贴边的大面积浅色容器逐个改色，
+  /// 不依赖站点类名/结构深度；圆角卡片与小面积元素跳过，内容卡片保持原样。
+  /// <style> 元素保留为辅助（CSP 宽松的站点可提前生效）。
+  /// MutationObserver + 2 秒定时重扫应对 SPA 重渲染把内联样式刷掉；
+  /// 已改色元素打 data 标记，重扫时无变化不重复写，不会自触发死循环。
   pub(crate) fn web_page_bg_css(color: &str) -> String {
     format!(
-      "html, body, #root, #__next, #app, main, [role='main'], body > div, body > div > div, main > div, [class*='bg-white'], [class*='bg-bg'] {{ background-color: {color} !important; background-image: none !important; }}"
+      "html, body, #root, #__next, #app, #root > div, #__next > div, #app > div, \
+       body > div, body > div > div, body > div > div > div, \
+       body > div > div > div > div, body > div > div > div > div > div, \
+       main, [role='main'], main > div, main > div > div \
+       {{ background-color: {color} !important; background-image: none !important; }}"
     )
   }
 
@@ -1899,12 +2065,11 @@ impl SessionManager {
     match color {
       Some(c) => {
         let css = Self::web_page_bg_css(c);
-        format!(
-          "(() => {{ try {{ let el = document.getElementById('maam-web-bg'); if (!el) {{ el = document.createElement('style'); el.id = 'maam-web-bg'; (document.head || document.documentElement).appendChild(el); }} el.textContent = {}; }} catch (_) {{}} }})();",
-          serde_json::json!(css)
-        )
+        WEB_PAGE_BG_APPLY_JS
+          .replace("__MAAM_COLOR_JSON__", &serde_json::json!(c).to_string())
+          .replace("__MAAM_CSS_JSON__", &serde_json::json!(css).to_string())
       }
-      None => "(() => { try { document.getElementById('maam-web-bg')?.remove(); } catch (_) {} })();".to_string(),
+      None => WEB_PAGE_BG_REMOVE_JS.to_string(),
     }
   }
 
@@ -1916,9 +2081,11 @@ impl SessionManager {
       .and_then(|g| g.clone());
     match color {
       Some(c) => {
+        // 立即装上（observer 会等 body/内容层出现后补刷），
+        // DOMContentLoaded 再跑一次兜底；apply 本身幂等。
         let apply = Self::web_page_bg_apply_js(Some(&c));
         format!(
-          "(() => {{ const run = () => {{ {apply} }}; if (document.readyState === 'loading') {{ document.addEventListener('DOMContentLoaded', run, {{ once: true }}); }} else {{ run(); }} }})();"
+          "(() => {{ const run = () => {{ {apply} }}; run(); if (document.readyState === 'loading') {{ document.addEventListener('DOMContentLoaded', run, {{ once: true }}); }} }})();"
         )
       }
       None => String::new(),

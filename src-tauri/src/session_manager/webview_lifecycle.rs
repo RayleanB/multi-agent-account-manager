@@ -3393,14 +3393,22 @@ impl SessionManager {
   }
 
   #[cfg(mobile)]
-  pub(super) fn build_mobile_session_init_script(timezone: Option<&str>, auto_approve: bool) -> Option<String> {
+  pub(super) fn build_mobile_session_init_script(&self, timezone: Option<&str>, auto_approve: bool) -> Option<String> {
     let flag = if auto_approve { "true" } else { "false" };
     let approve_js = format!(
       "(() => {{\n  if (window !== window.top) return;\n  window.__maamAutoApprove = {flag};\n{WEBVIEW_AUTO_APPROVE_WATCHER_JS}\n  if (window.__maamAutoApprove === true && typeof window.__maamScanAutoApprove === 'function') {{\n    window.__maamScanAutoApprove();\n  }}\n}})();"
     );
-    match timezone.map(platform::build_timezone_override_init_js) {
-      Some(tz_js) if !tz_js.trim().is_empty() => Some(format!("{tz_js}\n{approve_js}")),
-      _ => Some(approve_js),
+    let base = match timezone.map(platform::build_timezone_override_init_js) {
+      Some(tz_js) if !tz_js.trim().is_empty() => format!("{tz_js}\n{approve_js}"),
+      _ => approve_js,
+    };
+    // 网页背景色：移动端此前漏了 init 注入（set_web_page_background 在
+    // 移动端只存状态），导致手机上选了护眼色也不生效，这里补上。
+    let bg_js = self.web_page_bg_init_js();
+    if bg_js.trim().is_empty() {
+      Some(base)
+    } else {
+      Some(format!("{base}\n{bg_js}"))
     }
   }
 
@@ -3478,7 +3486,7 @@ impl SessionManager {
       (spec, target_entry_url, resolved_mobile_proxy, desktop_bridge_script)
     };
 
-    let timezone_init_script = Self::build_mobile_session_init_script(
+    let timezone_init_script = self.build_mobile_session_init_script(
       account.timezone.as_deref(),
       self.auto_approve.load(Ordering::SeqCst),
     );
