@@ -1585,7 +1585,11 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
       if (SKIP_TAGS.includes(tag)) return false;
       const cs = getComputedStyle(el);
       const r = el.getBoundingClientRect();
-      if (cs.position === 'fixed' && !(r.width >= vw * 0.9 && r.height >= vh * 0.9)) return false; // 全屏fixed是主壳放行，小fixed浮层排除
+      // 28版 painted=3 根因：Muse 侧栏/主区很可能是 fixed 大面板（宽<90%），
+      // 旧判定整棵跳过。只排除高 z-index 浮层（预览/弹窗通常 z 很高），
+      // 大 fixed 面板照常刷背景（只改 background，不改 color）。
+      const z = parseInt(cs.zIndex, 10);
+      if (cs.position === 'fixed' && !Number.isNaN(z) && z >= 100) return false;
       const huge = r.width * r.height >= vw * vh * 0.08;
       if (hasDirectText(el) && !huge) return false;
       if ((parseFloat(cs.borderTopLeftRadius) || 0) >= 12 && !huge) return false;
@@ -1601,7 +1605,14 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
       const image = (cs.backgroundImage || 'none').trim().toLowerCase();
       if (image.includes('url(')) return false;
       if (isLightColorValue(cs.backgroundColor)) return true;
-      return isLightGradient(image);
+      if (isLightGradient(image)) return true;
+      // 大面板背景格式未知/透明/hex渐变也刷：只排除明确深色，
+      // 避免 oklch/color(display-p3)/hex 渐变等格式漏检导致整页不生效。
+      const rgb = parseRgb((cs.backgroundColor || '').trim().toLowerCase());
+      if (rgb && rgb.a > 0.05 && Math.min(rgb.r, rgb.g, rgb.b) < 120) return false;
+      const ok = /oklch\(\s*([0-9.]+)(%?)/.exec((cs.backgroundColor || '').toLowerCase());
+      if (ok) { const l = parseFloat(ok[1]); if ((ok[2] ? l : l * 100) < 50) return false; }
+      return area >= view * 0.08;
     };
     // 空渐变遮罩（无文字无子元素、pointer-events:none、贴顶/底宽条）
     // 是唯一允许刷的 absolute 元素：它本身不承载任何内容。
@@ -1650,8 +1661,9 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
         let visited = 0;
         const stack = Array.from(document.body.children || [])
           .map((el) => ({ el, depth: 0 }));
-        while (stack.length > 0 && visited < 8000) {
-          const { el, depth } = stack.pop();
+        let head = 0;
+        while (head < stack.length && visited < 8000) {
+          const { el, depth } = stack[head++];
           visited++;
           if (!el || el.nodeType !== 1) continue;
           const tag = (el.tagName || '').toUpperCase();
@@ -1659,10 +1671,10 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
           if (!isVisible(el)) continue;
           if (isEmptyFadeOverlay(el, vw, vh)) { paint(el); continue; }
           const cs = getComputedStyle(el);
-          // 全屏 fixed 是站点主壳必须进入；小 fixed 浮层（预览/下拉/弹窗）整棵排除。
+          // 高 z-index fixed 浮层（预览/弹窗）整棵排除；大 fixed 面板进入刷色。
           if (cs.position === 'fixed') {
-            const fr = el.getBoundingClientRect();
-            if (!(fr.width >= vw * 0.9 && fr.height >= vh * 0.9)) continue;
+            const z = parseInt(cs.zIndex, 10);
+            if (!Number.isNaN(z) && z >= 100) continue;
           }
           if (isBackgroundLayer(el, vw, vh)) paint(el);
           if (depth >= 28) continue;
@@ -1670,6 +1682,7 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
             stack.push({ el: child, depth: depth + 1 });
           }
         }
+        window.__maamWebBgDiag = 'visited=' + visited + ';painted=' + markedCount();
         return markedCount();
       } catch (_) {
         return -1;
@@ -1722,6 +1735,7 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
     };
     window.__maamWebBg = { color: COLOR, apply, cleanup };
     const initialCount = apply();
+    if (typeof initialCount === 'number' && initialCount >= 0) return initialCount + '|' + (window.__maamWebBgDiag || '');
     [500, 2000].forEach((ms) => setTimeout(apply, ms));
     return initialCount;
   } catch (_) {
@@ -2309,7 +2323,7 @@ impl SessionManager {
             .and_then(|value| {
               value
                 .as_i64()
-                .or_else(|| value.as_str().and_then(|text| text.trim().parse::<i64>().ok()))
+                .or_else(|| value.as_str().and_then(|text| text.trim().split('|').next().and_then(|n| n.trim().parse::<i64>().ok())))
             })
             .unwrap_or(-1);
           let count_field = if color_for_log.is_some() {
@@ -2322,7 +2336,7 @@ impl SessionManager {
           } else {
             "INFO"
           };
-          let raw_preview: String = raw_trimmed.chars().take(80).collect();
+          let raw_preview: String = raw_trimmed.chars().take(300).collect();
           crate::observability::log_event(
             level,
             "web-bg",
