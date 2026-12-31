@@ -1604,10 +1604,10 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
       if (Number.isNaN(n)) return hex;
       return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
     };
-    // 贴顶/贴底实色浅底宽条（如输入框下方白色容器条、毛玻璃顶栏）
-    // 面积够不到候选门槛，专门扫一遍刷纯色。顶部白色渐变遮罩不再
-    // 处理（同色渐变会误刷文件预览等浮层，Nora 已确认取消渐变）；
-    // dialog/预览/code 子树整体跳过。
+    // 贴顶/贴底宽条（如输入框下方白色容器条、毛玻璃顶栏、顶部白色
+    // 渐变遮罩）面积够不到候选门槛，专门扫一遍刷纯色：所有渐变一律
+    // 去掉纯色平铺，不做同色渐变。dialog/预览/code 子树整体跳过，
+    // 含 pre/code 的容器不打伪元素标记，文件预览不误刷。
     const paintEdgeStrips = (vw, vh) => {
       const now = Date.now();
       if (!document.body || now - lastFadeAt < 1500) return;
@@ -1619,11 +1619,49 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
         const tag = (el.tagName || '').toUpperCase();
         if (skipTags.has(tag) || isExcluded(el)) continue;
         const r = el.getBoundingClientRect();
-        if (!r || r.width < vw * 0.5 || r.height < 12 || r.height > vh * 0.3) continue;
+        if (!r || r.width < vw * 0.5 || r.height < 12) continue;
+        // 伪元素白色渐变光晕常挂在全高根容器上，窄条几何测不到：
+        // 贴顶宽容器单独查 ::before/::after，浅色渐变打专门标记刷纯色。
+        // 有 dialog 打开（文件预览等）时不打新标记，避免伪元素实色
+        // 盖住预览内容；已打标记的靠辅助 CSS 同步颜色。
+        if (r.top <= 8 && !document.querySelector('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')) {
+          for (const which of ['before', 'after']) {
+            try {
+              const pcs = getComputedStyle(el, '::' + which);
+              const pImage = (pcs.backgroundImage || 'none').trim().toLowerCase();
+              if (!pImage.includes('gradient(') || pImage.includes('url(')) continue;
+              const pColors = parseRgbList(pImage);
+              const pLight = pColors.length === 0 ||
+                pColors.every((c) => c.a <= 0.05 || isLight(c));
+              if (pLight) {
+                el.setAttribute('data-maam-web-bg-pseudo-' + which, COLOR);
+              }
+            } catch (_) {}
+          }
+        }
+        if (r.height > vh * 0.3) continue;
         if (!(r.top <= 8 || r.bottom >= vh - 8)) continue;
         const cs = getComputedStyle(el);
         const solidBg = parseRgb((cs.backgroundColor || '').toLowerCase());
         const stripRadius = parseFloat(cs.borderTopLeftRadius) || 0;
+        // 顶部/底部白色渐变遮罩（pointer-events:none，采样测不到）：
+        // 所有渐变一律去掉，刷纯色平铺，不保留同色渐变。
+        const stripImage = (cs.backgroundImage || 'none').trim().toLowerCase();
+        if (stripImage.includes('gradient(') && !stripImage.includes('url(')) {
+          const gColors = parseRgbList(stripImage);
+          const gLight = gColors.length === 0 ||
+            gColors.every((c) => c.a <= 0.05 || isLight(c));
+          if (gLight && !(stripRadius >= 16 && r.width < vw * 0.95)) {
+            if (!(el.dataset && el.dataset.maamWebBg === COLOR &&
+                  el.style.getPropertyValue('background-color'))) {
+              remember(el);
+              el.style.setProperty('background-color', COLOR, 'important');
+              el.style.setProperty('background-image', 'none', 'important');
+              if (el.dataset) el.dataset.maamWebBg = COLOR;
+            }
+            continue;
+          }
+        }
         if (isLight(solidBg) && solidBg.a > 0.5 &&
             !(stripRadius >= 16 && r.width < vw * 0.95)) {
           if (!(el.dataset && el.dataset.maamWebBg === COLOR &&
@@ -1642,6 +1680,7 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
             remember(el);
             el.style.setProperty('background-color',
               hexToRgba(COLOR, Math.max(solidBg.a, 0.45)), 'important');
+            el.style.setProperty('background-image', 'none', 'important');
             if (el.dataset) el.dataset.maamWebBg = COLOR;
           }
         }

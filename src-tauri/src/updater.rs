@@ -8,7 +8,7 @@ use url::Url;
 
 /// 便携版自有版本号（四段）。Cargo/tauri.conf 仍用 semver 0.9.5，
 /// 更新比较以此为准，与 package.json 版本保持一致。
-pub const APP_VERSION: &str = "0.9.5.22";
+pub const APP_VERSION: &str = "0.9.5.23";
 
 const LATEST_MANIFEST_URL: &str =
   "https://github.com/RayleanB/multi-agent-account-manager/releases/latest/download/latest.json";
@@ -413,6 +413,25 @@ fn platform_release_tag_prefix(platform: &str) -> Option<&'static str> {
   }
 }
 
+/// Unified releases carry both platforms under one `v<version>` tag
+/// (Windows portable ZIP + Android APK in the same Release); the
+/// updater picks its own asset by file type. Legacy per-platform
+/// tags (portable-v<version> / android-v<version>) stay readable so
+/// older published versions still resolve.
+fn release_tag_matches_platform(tag: &str, platform: &str) -> bool {
+  let Some(prefix) = platform_release_tag_prefix(platform) else {
+    return false;
+  };
+  if tag.starts_with(prefix) {
+    return true;
+  }
+  // Unified tag: v<digits...> (not portable-/android- prefixed).
+  let Some(rest) = tag.strip_prefix('v').or_else(|| tag.strip_prefix('V')) else {
+    return false;
+  };
+  rest.chars().next().is_some_and(|c| c.is_ascii_digit())
+}
+
 fn github_release_to_update_result(
   current_version: &str,
   platform_key: &str,
@@ -446,13 +465,13 @@ fn select_platform_release<'a>(
   releases: &'a [GithubRelease],
   platform_key: &str,
 ) -> Option<&'a GithubRelease> {
-  let prefix = platform_release_tag_prefix(platform_key)?;
+  platform_release_tag_prefix(platform_key)?;
   releases
     .iter()
     .filter(|release| {
       !release.draft
         && !release.prerelease
-        && release.tag_name.starts_with(prefix)
+        && release_tag_matches_platform(&release.tag_name, platform_key)
         && select_github_asset(&release.assets, platform_key).is_some()
     })
     .max_by(|a, b| {
@@ -486,12 +505,13 @@ pub async fn check_for_updates(app: &AppHandle) -> Result<UpdateCheckResult, Str
     .map(|d| d.as_secs())
     .unwrap_or(0);
 
-  // Windows portable and Android publish separate tags
-  // (portable-v<version> / android-v<version>) into the same repo, so
-  // GitHub's single "latest release" is whichever platform published
-  // last and must not drive the other platform's update check. Query
-  // the release list and pick the newest tag for this platform that
-  // actually carries this platform's installable asset.
+  // Windows portable and Android now publish one unified
+  // v<version> Release carrying both the ZIP and the APK (legacy
+  // portable-v<version> / android-v<version> tags remain readable),
+  // so GitHub's single "latest release" must not drive the check
+  // blindly. Query the release list and pick the newest release
+  // that actually carries this platform's installable asset,
+  // selected by file type.
   if platform_release_tag_prefix(platform_key).is_some() {
     let sep = if GITHUB_RELEASES_API_URL.contains('?') { '&' } else { '?' };
     let api_url = format!("{GITHUB_RELEASES_API_URL}{sep}t={cache_bust}");
@@ -1367,9 +1387,42 @@ mod tests {
 
   #[test]
   fn platform_tags_clean_to_version() {
-    assert_eq!(clean_version("android-v0.9.5.22"), "0.9.5.22");
-    assert_eq!(clean_version("portable-v0.9.5.22"), "0.9.5.22");
-    assert!(is_newer_version("0.9.5.21", "android-v0.9.5.22"));
+    assert_eq!(clean_version("android-v0.9.5.23"), "0.9.5.23");
+    assert_eq!(clean_version("portable-v0.9.5.23"), "0.9.5.23");
+    assert!(is_newer_version("0.9.5.21", "android-v0.9.5.23"));
+  }
+
+  fn unified_release(tag: &str) -> GithubRelease {
+    let mut r = release(tag, "Diehao-Portable-v0.9.5.23-windows-x64.zip");
+    r.assets.push(GithubAsset {
+      name: "Diehao-v0.9.5.23-android-arm64.apk".to_string(),
+      browser_download_url: format!(
+        "https://github.com/RayleanB/multi-agent-account-manager/releases/download/{tag}/Diehao-v0.9.5.23-android-arm64.apk"
+      ),
+      size: 1,
+      digest: None,
+    });
+    r
+  }
+
+  #[test]
+  fn unified_release_serves_both_platforms_by_asset_type() {
+    let releases = vec![
+      release("portable-v0.9.5.23", "Diehao-Portable-v0.9.5.23-windows-x64.zip"),
+      release("android-v0.9.5.23", "Diehao-v0.9.5.23-android-arm64.apk"),
+      unified_release("v0.9.5.23"),
+    ];
+    let win = select_platform_release(&releases, "windows").unwrap();
+    assert_eq!(win.tag_name, "v0.9.5.23");
+    let win_result = github_release_to_update_result("0.9.5.23", "windows", win);
+    assert!(win_result.has_update);
+    assert!(win_result.download_url.unwrap().ends_with(".zip"));
+    let and = select_platform_release(&releases, "android").unwrap();
+    assert_eq!(and.tag_name, "v0.9.5.23");
+    let and_result = github_release_to_update_result("0.9.5.23", "android", and);
+    assert!(and_result.has_update);
+    assert!(and_result.download_url.unwrap().ends_with(".apk"));
+    assert_eq!(clean_version("v0.9.5.23"), "0.9.5.23");
   }
 
   #[test]
@@ -1377,10 +1430,10 @@ mod tests {
     let releases = vec![
       release("portable-v0.9.5.99", "Diehao-Portable-v0.9.5.99-windows-x64.zip"),
       release("android-v0.9.5.21", "Diehao-v0.9.5.21-android-arm64.apk"),
-      release("android-v0.9.5.22", "Diehao-v0.9.5.22-android-arm64.apk"),
+      release("android-v0.9.5.23", "Diehao-v0.9.5.23-android-arm64.apk"),
     ];
     let selected = select_platform_release(&releases, "android").unwrap();
-    assert_eq!(selected.tag_name, "android-v0.9.5.22");
+    assert_eq!(selected.tag_name, "android-v0.9.5.23");
     let result = github_release_to_update_result("0.9.5.21", "android", selected);
     assert!(result.has_update);
     assert!(result.download_url.unwrap().ends_with(".apk"));
