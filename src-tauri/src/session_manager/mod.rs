@@ -1471,7 +1471,36 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
       const count = prev.apply();
       return typeof count === 'number' ? count : markedCount();
     }
+    // 切换颜色前快照已标记元素及其类型：cleanup 恢复原样后，
+    // 凭快照强制按新色重刷，不再依赖重新检测（原渐变可能已被
+    // 辅助 CSS 的实色规则盖住 computed 值，检测会漏）。
+    const prevMarked = prev
+      ? Array.from(document.querySelectorAll('[data-maam-web-bg]')).map((el) => ({
+          el,
+          fade: !!(el.dataset && el.dataset.maamWebBgFade),
+        }))
+      : [];
     if (prev && typeof prev.cleanup === 'function') prev.cleanup();
+    // 代次守卫：旧颜色闭包里未清除的 setTimeout（schedule/初始补刷）
+    // 若在切换后才触发，会把旧色刷回来并污染标记；cleanup 与新装
+    // 都递增代次，旧闭包的 apply 直接失效。
+    const gen = (window.__maamWebBgGen || 0) + 1;
+    window.__maamWebBgGen = gen;
+    // 原始内联样式保存：站点顶部渐变/容器底色若是内联样式，首次
+    // 刷色会覆盖它，切换颜色时 cleanup 若直接 removeProperty，
+    // 原渐变就永久丢失、之后再也检测不到渐变层（切换后渐变消失、
+    // 切回也没有）。刷色前保存原值，cleanup 时原样恢复。
+    if (!window.__maamWebBgOriginals) window.__maamWebBgOriginals = new WeakMap();
+    const originals = window.__maamWebBgOriginals;
+    const remember = (el) => {
+      if (!el || !el.style || originals.has(el)) return;
+      originals.set(el, {
+        color: el.style.getPropertyValue('background-color'),
+        colorPriority: el.style.getPropertyPriority('background-color'),
+        image: el.style.getPropertyValue('background-image'),
+        imagePriority: el.style.getPropertyPriority('background-image'),
+      });
+    };
     let applying = false;
     let scheduled = false;
     let lastFallbackAt = 0;
@@ -1554,6 +1583,7 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
         }
         if (!eligible) return false;
       }
+      remember(el);
       el.style.setProperty('background-color', COLOR, 'important');
       // 大面积贴顶容器保留顶部淡出层次：原页面是白色渐变光晕，若只刷
       // 实色+background-image:none，渐变就被抹平了（用户感觉渐变没了）。
@@ -1613,6 +1643,7 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
         ) {
           return;
         }
+        remember(el);
         el.style.setProperty('background-color', 'transparent', 'important');
         el.style.setProperty(
           'background-image',
@@ -1678,6 +1709,7 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
           ) {
             if (!(el.dataset && el.dataset.maamWebBg === COLOR &&
                   el.style.getPropertyValue('background-color'))) {
+              remember(el);
               el.style.setProperty('background-color', COLOR, 'important');
               el.style.setProperty('background-image', 'none', 'important');
               if (el.dataset) el.dataset.maamWebBg = COLOR;
@@ -1689,6 +1721,7 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
           if (backdrop !== 'none' && isLight(bg) && bg.a < 0.98) {
             if (!(el.dataset && el.dataset.maamWebBgFade === COLOR &&
                   el.style.getPropertyValue('background-color'))) {
+              remember(el);
               el.style.setProperty(
                 'background-color',
                 hexToRgba(COLOR, Math.max(bg.a, 0.45)),
@@ -1726,6 +1759,7 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
       }
     };
     const apply = () => {
+      if (gen !== window.__maamWebBgGen) return markedCount();
       if (applying) return markedCount();
       applying = true;
       try {
@@ -1740,6 +1774,31 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
         } catch (_) {}
         paint(document.documentElement, true);
         if (document.body) paint(document.body, true);
+        // 切换颜色：快照元素强制按新色重刷（渐变层仍是同色渐变、
+        // 贴顶大容器仍带顶部渐变），保证切换后渐变不丢。
+        if (prevMarked.length) {
+          const snapshot = prevMarked.splice(0, prevMarked.length);
+          for (const { el, fade } of snapshot) {
+            if (!el.isConnected) continue;
+            if (fade) {
+              remember(el);
+              let isTop = true;
+              try { isTop = el.getBoundingClientRect().top <= 8; } catch (_) {}
+              el.style.setProperty('background-color', 'transparent', 'important');
+              el.style.setProperty(
+                'background-image',
+                `linear-gradient(to ${isTop ? 'bottom' : 'top'}, ${tint(COLOR, 0.42)} 0%, ${hexToRgba(COLOR, 0.88)} 55%, transparent 100%)`,
+                'important'
+              );
+              if (el.dataset) {
+                el.dataset.maamWebBg = COLOR;
+                el.dataset.maamWebBgFade = COLOR;
+              }
+            } else {
+              paint(el, true);
+            }
+          }
+        }
         const vw = window.innerWidth;
         const vh = window.innerHeight;
         if (!vw || !vh) return markedCount();
@@ -1863,6 +1922,7 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
     const onVisibility = () => { if (!document.hidden) schedule(); };
     document.addEventListener('visibilitychange', onVisibility);
     const cleanup = () => {
+      window.__maamWebBgGen = (window.__maamWebBgGen || 0) + 1;
       try { observer.disconnect(); } catch (_) {}
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
@@ -1870,8 +1930,20 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
       if (st) st.remove();
       const marked = Array.from(document.querySelectorAll('[data-maam-web-bg]'));
       marked.forEach((el) => {
-        el.style.removeProperty('background-color');
-        el.style.removeProperty('background-image');
+        // 恢复刷色前的原始内联样式（站点原渐变多半在这里），
+        // 而不是直接删除——删除会让原渐变永久丢失，切换颜色后
+        // 新脚本再也检测不到渐变层。无记录时才删除。
+        const orig = originals.get(el);
+        if (orig) {
+          if (orig.color) el.style.setProperty('background-color', orig.color, orig.colorPriority);
+          else el.style.removeProperty('background-color');
+          if (orig.image) el.style.setProperty('background-image', orig.image, orig.imagePriority);
+          else el.style.removeProperty('background-image');
+          originals.delete(el);
+        } else {
+          el.style.removeProperty('background-color');
+          el.style.removeProperty('background-image');
+        }
         if (el.dataset) {
           delete el.dataset.maamWebBg;
           delete el.dataset.maamWebBgFade;
@@ -1902,6 +1974,7 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
 const WEB_PAGE_BG_REMOVE_JS: &str = r##"(() => {
   try {
     if (window !== window.top) return -1;
+    window.__maamWebBgGen = (window.__maamWebBgGen || 0) + 1;
     const prev = window.__maamWebBg;
     if (prev && typeof prev.cleanup === 'function') {
       const count = prev.cleanup();
@@ -1909,10 +1982,20 @@ const WEB_PAGE_BG_REMOVE_JS: &str = r##"(() => {
     }
     const st = document.getElementById('maam-web-bg');
     if (st) st.remove();
+    const originals = window.__maamWebBgOriginals;
     const marked = Array.from(document.querySelectorAll('[data-maam-web-bg]'));
     marked.forEach((el) => {
-      el.style.removeProperty('background-color');
-      el.style.removeProperty('background-image');
+      const orig = originals && originals.get(el);
+      if (orig) {
+        if (orig.color) el.style.setProperty('background-color', orig.color, orig.colorPriority);
+        else el.style.removeProperty('background-color');
+        if (orig.image) el.style.setProperty('background-image', orig.image, orig.imagePriority);
+        else el.style.removeProperty('background-image');
+        originals.delete(el);
+      } else {
+        el.style.removeProperty('background-color');
+        el.style.removeProperty('background-image');
+      }
       if (el.dataset) {
         delete el.dataset.maamWebBg;
         delete el.dataset.maamWebBgFade;
