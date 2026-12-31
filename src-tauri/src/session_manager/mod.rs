@@ -1584,16 +1584,16 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
       const tag = (el.tagName || '').toUpperCase();
       if (SKIP_TAGS.includes(tag)) return false;
       const cs = getComputedStyle(el);
-      if (cs.position === 'fixed') return false;
       const r = el.getBoundingClientRect();
-      const huge = r.width * r.height >= vw * vh * 0.25;
+      if (cs.position === 'fixed' && !(r.width >= vw * 0.9 && r.height >= vh * 0.9)) return false; // 全屏fixed是主壳放行，小fixed浮层排除
+      const huge = r.width * r.height >= vw * vh * 0.08;
       if (hasDirectText(el) && !huge) return false;
       if ((parseFloat(cs.borderTopLeftRadius) || 0) >= 12 && !huge) return false;
       if (r.width <= 0 || r.height <= 0) return false;
       const area = r.width * r.height, view = vw * vh;
-      const largePanel = area >= view * 0.06 && r.width >= vw * 0.2 && r.height >= vh * 0.2;
-      const tallRail = r.height >= vh * 0.6 && r.width >= 40;
-      const wideColumn = r.width >= vw * 0.5 && r.height >= vh * 0.12;
+      const largePanel = area >= view * 0.015 && r.width >= vw * 0.12 && r.height >= vh * 0.08;
+      const tallRail = r.height >= vh * 0.35 && r.width >= 36;
+      const wideColumn = r.width >= vw * 0.35 && r.height >= vh * 0.06;
       const edgeStrip = r.width >= vw * 0.4 && r.height >= 32 && r.height <= vh * 0.2 &&
         (r.top <= 8 || r.bottom >= vh - 8);
       if (!largePanel && !tallRail && !wideColumn && !edgeStrip) return false;
@@ -1625,7 +1625,7 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
     };
     const apply = () => {
       if (gen !== window.__maamWebBgGen || applying) return markedCount();
-      if (previewOpen()) return -2; // -2=预览暂停，供日志区分
+      // 不再因预览暂停整页：预览/dialog/pre/code 子树单独排除，背景照常刷
       applying = true;
       try { if (observer) { observer.disconnect(); observer.takeRecords(); } } catch (_) {}
       try {
@@ -1650,7 +1650,7 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
         let visited = 0;
         const stack = Array.from(document.body.children || [])
           .map((el) => ({ el, depth: 0 }));
-        while (stack.length > 0 && visited < 2500) {
+        while (stack.length > 0 && visited < 8000) {
           const { el, depth } = stack.pop();
           visited++;
           if (!el || el.nodeType !== 1) continue;
@@ -1659,14 +1659,13 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
           if (!isVisible(el)) continue;
           if (isEmptyFadeOverlay(el, vw, vh)) { paint(el); continue; }
           const cs = getComputedStyle(el);
-          // fixed 是浮层整棵不碰；absolute 常是站点主布局容器，必须进入，
-          // 否则整页漏刷（预览由 previewOpen 暂停 + dialog/pre/code 排除保护）。
-          if (cs.position === 'fixed') continue;
+          // 全屏 fixed 是站点主壳必须进入；小 fixed 浮层（预览/下拉/弹窗）整棵排除。
+          if (cs.position === 'fixed') {
+            const fr = el.getBoundingClientRect();
+            if (!(fr.width >= vw * 0.9 && fr.height >= vh * 0.9)) continue;
+          }
           if (isBackgroundLayer(el, vw, vh)) paint(el);
-          if (depth >= 18) continue;
-          const r = el.getBoundingClientRect();
-          // 只深入足够大的容器找下一层背景；小元素子树不遍历。
-          if (r.width < vw * 0.15 && r.height < vh * 0.4) continue;
+          if (depth >= 28) continue;
           for (const child of Array.from(el.children || [])) {
             stack.push({ el: child, depth: depth + 1 });
           }

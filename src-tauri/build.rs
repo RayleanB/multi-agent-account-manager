@@ -161,6 +161,9 @@ const APP_COMMANDS: &[&str] = &[
   "test_mcp_server",
   "pick_local_attachment_files",
   "stop_group_relay",
+  "export_diagnostic_bundle",
+  "build_diagnostic_preview",
+  "record_client_diagnostic_log",
 ];
 
 fn inject_local_build_env() {
