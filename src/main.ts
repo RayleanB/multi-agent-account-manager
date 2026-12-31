@@ -6164,6 +6164,7 @@ function renderDesktopStageArea(
     return `
       <main class="wx-stage wx-stage-webview">
         <header class="wx-stage-header" data-wx-drag="1">
+          <div class="wx-stage-header-spacer" aria-hidden="true"></div>
           <div class="wx-stage-title-wrap" data-wx-drag="1">
             ${renderDesktopPaneToggleGroup()}
             <span class="wx-hdr-presence ${presence.state}" title="${escapeHtml(presence.label)}"></span>
@@ -6177,8 +6178,7 @@ function renderDesktopStageArea(
                   ? `<span class="wx-stage-quota-pill ${quotaState.status}">${escapeHtml(tBackend(activeAcc.quotaText))}</span>`
                   : ""
             }
-            ${routeLabel ? `<span class="wx-stage-route-pill">${escapeHtml(routeLabel)}</span>` : ""}
-          </div>
+            ${routeLabel ? `<span class="wx-stage-route-pill" title="${escapeHtml(routeLabel)}">${escapeHtml(routeLabel)}</span>` : ""}
           <div id="wx-quota-topbar-detail" class="wx-quota-topbar-detail" aria-live="polite">${(() => {
             const d = activeAcc.quotaDetail;
             if (!d) return "";
@@ -6192,6 +6192,7 @@ function renderDesktopStageArea(
             if (extra) parts.push(`<span class="wx-qtd-extra">${escapeHtml(extra)}</span>`);
             return `<span class="wx-qtd-seg" title="${escapeHtml(text)}">${parts.join("")}</span>`;
           })()}</div>
+          </div>
           <div class="wx-stage-actions">
             ${
               presence.state === "offline"
