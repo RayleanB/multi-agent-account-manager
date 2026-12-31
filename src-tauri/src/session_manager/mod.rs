@@ -1499,11 +1499,13 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
       while ((m = re.exec(value || '')) !== null) { const c = parseRgb(m[0]); if (c) out.push(c); }
       return out;
     };
-    const isLight = (c) => !!c && c.a > 0.05 && Math.min(c.r, c.g, c.b) >= 205;
+    const isLight = (c) => !!c && c.a >= 0.9 && Math.min(c.r, c.g, c.b) >= 205; // 30版遮挡：半透明层刷实色盖内容，只认近不透明实底
     // 现代站点 computed color 常为 oklch/lab/hsl，旧版只认 rgb 会整页漏检。
     const isLightColorValue = (value) => {
       const v = (value || '').trim().toLowerCase();
       if (!v || v === 'transparent') return false;
+      const am = /\/\s*([0-9.]+)(%?)/.exec(v);
+      if (am && (am[2] ? parseFloat(am[1]) / 100 : parseFloat(am[1])) < 0.9) return false;
       if (isLight(parseRgb(v))) return true;
       let m = /oklch\(\s*([0-9.]+)(%?)/.exec(v);
       if (m) { const l = parseFloat(m[1]); return (m[2] ? l : l * 100) >= 82; }
@@ -1518,8 +1520,8 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
     const isLightGradient = (image) => {
       if (!image.includes('gradient(') || image.includes('url(')) return false;
       const tokens = image.match(/(?:rgba?|oklch|lab|lch|hsla?|color)\([^)]+\)/g) || [];
-      return tokens.length > 0 && tokens.some((t) => isLightColorValue(t)) &&
-        tokens.every((t) => /\/\s*0(?:\.0+)?\s*\)/.test(t) || isLightColorValue(t));
+      // 含透明色标的渐变是遮罩，刷实色会盖住下层内容，一律不刷
+      return tokens.length > 0 && tokens.every((t) => isLightColorValue(t));
     };
     const EXCLUDED = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], pre, code';
     const isExcluded = (el) => {
@@ -1585,11 +1587,12 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
       if (SKIP_TAGS.includes(tag)) return false;
       const cs = getComputedStyle(el);
       const r = el.getBoundingClientRect();
+      if (cs.pointerEvents === 'none') return false; // 遮罩层不刷实色
       // 28版 painted=3 根因：Muse 侧栏/主区很可能是 fixed 大面板（宽<90%），
       // 旧判定整棵跳过。只排除高 z-index 浮层（预览/弹窗通常 z 很高），
       // 大 fixed 面板照常刷背景（只改 background，不改 color）。
       const z = parseInt(cs.zIndex, 10);
-      if (cs.position === 'fixed' && !Number.isNaN(z) && z >= 100) return false;
+      if (cs.position === 'fixed' && !Number.isNaN(z) && z >= 20 && !(r.width >= vw*0.95 && r.height >= vh*0.95)) return false;
       const huge = r.width * r.height >= vw * vh * 0.08;
       if (hasDirectText(el) && !huge) return false;
       if ((parseFloat(cs.borderTopLeftRadius) || 0) >= 12 && !huge) return false;
@@ -1606,13 +1609,10 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
       if (image.includes('url(')) return false;
       if (isLightColorValue(cs.backgroundColor)) return true;
       if (isLightGradient(image)) return true;
-      // 大面板背景格式未知/透明/hex渐变也刷：只排除明确深色，
-      // 避免 oklch/color(display-p3)/hex 渐变等格式漏检导致整页不生效。
-      const rgb = parseRgb((cs.backgroundColor || '').trim().toLowerCase());
-      if (rgb && rgb.a > 0.05 && Math.min(rgb.r, rgb.g, rgb.b) < 120) return false;
-      const ok = /oklch\(\s*([0-9.]+)(%?)/.exec((cs.backgroundColor || '').toLowerCase());
-      if (ok) { const l = parseFloat(ok[1]); if ((ok[2] ? l : l * 100) < 50) return false; }
-      return area >= view * 0.08;
+      // 30版 painted=110 遮挡根因：未知/透明大容器兜底刷实色，
+      // 透明遮罩/浮层变成实色盖住顶部与预览左侧内容。只刷原本
+      // 近不透明浅色实底（或全不透明浅色渐变）的容器，其余不刷。
+      return false;
     };
     // 空渐变遮罩（无文字无子元素、pointer-events:none、贴顶/底宽条）
     // 是唯一允许刷的 absolute 元素：它本身不承载任何内容。
@@ -1623,7 +1623,8 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
       if (cs.pointerEvents !== 'none') return false;
       const image = (cs.backgroundImage || 'none').trim().toLowerCase();
       if (!image.includes('gradient(') || image.includes('url(')) return false;
-      if (!isLightGradient(image)) return false;
+      const toks = image.match(/(?:rgba?|oklch|lab|lch|hsla?|color)\([^)]+\)/g) || [];
+      if (!toks.some((t) => isLightColorValue(t))) return false;
       const r = el.getBoundingClientRect();
       return r.width >= vw * 0.5 && r.height >= 8 && r.height <= vh * 0.45 &&
         (r.top <= 8 || r.bottom >= vh - 8);
@@ -1699,11 +1700,23 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
           }
           if (SKIP_TAGS.includes(tag) || isExcluded(el)) continue;
           if (!isVisible(el)) { enqueueChildren(el, depth); continue; }
-          if (isEmptyFadeOverlay(el, vw, vh)) { paint(el); continue; }
+          if (isEmptyFadeOverlay(el, vw, vh)) {
+            // 顶部白光渐变遮罩：清成透明露出已刷底色，绝不刷实色遮挡
+            remember(el);
+            el.style.setProperty('background-color', 'transparent', 'important');
+            el.style.setProperty('background-image', 'none', 'important');
+            if (el.dataset) el.dataset.maamWebBg = COLOR;
+            continue;
+          }
           const cs = getComputedStyle(el);
-          if (cs.position === 'fixed') {
+          if (cs.position === 'fixed' || cs.position === 'absolute') {
             const z = parseInt(cs.zIndex, 10);
-            if (!Number.isNaN(z) && z >= 100) continue;
+            const r = el.getBoundingClientRect();
+            const fullShell = r.width >= vw * 0.95 && r.height >= vh * 0.95;
+            // 预览抽屉/浮层整棵排除（30版预览左侧遮挡）；全屏主壳放行
+            if (!fullShell && !Number.isNaN(z) && z >= 20) continue;
+            if (!fullShell && cs.position === 'fixed' && el.querySelector &&
+                el.querySelector('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')) continue;
           }
           if (isBackgroundLayer(el, vw, vh)) paint(el);
           enqueueChildren(el, depth);
