@@ -1302,6 +1302,7 @@ async fn set_desktop_left_pane_width(
   bottom_inset: Option<f64>,
   viewport_width: Option<f64>,
   viewport_height: Option<f64>,
+  force: Option<bool>,
 ) -> Result<(), String> {
   mgr
     .set_desktop_left_pane_width(
@@ -1312,6 +1313,7 @@ async fn set_desktop_left_pane_width(
       bottom_inset,
       viewport_width,
       viewport_height,
+      force.unwrap_or(false),
     )
     .await
 }
@@ -3765,7 +3767,7 @@ pub fn run() {
             tauri::async_runtime::spawn(async move {
               tokio::time::sleep(std::time::Duration::from_millis(16)).await;
               if seq_ref.load(Ordering::SeqCst) == seq {
-                mgr_inner.recompute_desktop_bounds(&app_inner).await;
+                mgr_inner.recompute_desktop_bounds_forced(&app_inner).await;
               }
             });
           }
@@ -3794,6 +3796,10 @@ pub fn run() {
                   // 短路。延迟再强制一遍兜底这两种时序；rect 相同
                   // 时重复 set_bounds/show 无副作用。
                   tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                  mgr_inner.recompute_desktop_bounds_forced(&app_inner).await;
+                  // 长时间后台后 DPI/显示器/恢复动画可能更晚落定，
+                  // 再校正一次，避免原生 WebView 停在过渡 bounds。
+                  tokio::time::sleep(std::time::Duration::from_millis(650)).await;
                   mgr_inner.recompute_desktop_bounds_forced(&app_inner).await;
                 }
                 mgr_inner.trigger_silent_sync(&app_inner, false).await;

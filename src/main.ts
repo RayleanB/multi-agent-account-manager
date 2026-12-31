@@ -2971,7 +2971,7 @@ async function applyFrontendUiZoom(zoomPercent: number, persist: boolean): Promi
   scheduleDesktopLayoutSyncAfterZoom();
 }
 
-function syncDesktopLeftPaneWidthToBackend(immediate = false): void {
+function syncDesktopLeftPaneWidthToBackend(immediate = false, force = false): void {
   if (!snapshot || isMobilePlatform(snapshot.platform)) return;
   const push = () => {
     desktopBackendWidthRaf = null;
@@ -2995,8 +2995,8 @@ function syncDesktopLeftPaneWidthToBackend(immediate = false): void {
     const topOffset = Number.isFinite(rawTop) && rawTop > 0 ? rawTop : 108;
     const rightInset = Number.isFinite(rawRightInset) ? Math.max(0, rawRightInset) : 15;
     const bottomInset = Number.isFinite(rawBottomInset) ? Math.max(0, rawBottomInset) : 15;
-    const key = `${width.toFixed(1)}|${topOffset.toFixed(1)}|${rightInset.toFixed(1)}|${bottomInset.toFixed(1)}|${vw.toFixed(1)}|${vh.toFixed(1)}`;
-    if (lastSyncedDesktopLayoutKey === key) return;
+    const key = `${width.toFixed(1)}|${topOffset.toFixed(1)}|${rightInset.toFixed(1)}|${bottomInset.toFixed(1)}|${vw.toFixed(1)}|${vh.toFixed(1)}|${window.devicePixelRatio || 1}`;
+    if (!force && lastSyncedDesktopLayoutKey === key) return;
     lastSyncedDesktopLayoutKey = key;
     void invoke<void>("set_desktop_left_pane_width", {
       width,
@@ -3005,6 +3005,7 @@ function syncDesktopLeftPaneWidthToBackend(immediate = false): void {
       bottomInset,
       viewportWidth: vw > 0 ? vw : undefined,
       viewportHeight: vh > 0 ? vh : undefined,
+      force,
     })
       .then(() => {
         desktopLayoutSyncRetryKey = "";
@@ -3036,6 +3037,31 @@ function syncDesktopLeftPaneWidthToBackend(immediate = false): void {
   if (desktopBackendWidthRaf === null) {
     desktopBackendWidthRaf = requestAnimationFrame(push);
   }
+}
+
+let desktopForegroundResyncTimers: number[] = [];
+
+function forceDesktopLayoutResync(): void {
+  if (!snapshot || isMobilePlatform(snapshot.platform)) return;
+  for (const timer of desktopForegroundResyncTimers) window.clearTimeout(timer);
+  desktopForegroundResyncTimers = [];
+  const run = () => {
+    if (!snapshot || isMobilePlatform(snapshot.platform)) return;
+    if (document.visibilityState === "hidden") return;
+    // 最小化恢复/DPI 切换瞬间 innerWidth 可能还是过渡值；等延迟校正，
+    // 避免把错误宽度写进后端。正常窗口远大于此下限。
+    if (window.innerWidth < 320 || window.innerHeight < 240) return;
+    // 先按当前折叠状态重申 DOM 布局变量，再实测 stage 位置同步后端；
+    // 后台期间 rAF/ResizeObserver 可能被节流，缓存 key 也可能与实际
+    // DOM 不一致，所以这里必须绕过前端去重并要求后端失效 bounds 缓存。
+    applyDesktopSidebarDom(false);
+    lastSyncedDesktopLayoutKey = "";
+    syncDesktopLeftPaneWidthToBackend(true, true);
+  };
+  run();
+  requestAnimationFrame(run);
+  // 恢复动画、DPI/缩放落定后再校正两次；重复 set_bounds 无副作用。
+  desktopForegroundResyncTimers = [120, 400].map((delay) => window.setTimeout(run, delay));
 }
 
 function applyDesktopSidebarDom(animate = false): void {
@@ -28167,6 +28193,7 @@ async function bootstrap(): Promise<void> {
     void maybeAutoCheckForUpdates();
   }, 30 * 60 * 1000);
   window.addEventListener("focus", () => {
+    forceDesktopLayoutResync();
     if (clearUnreadForActiveSelection(snapshot)) {
       requestBackgroundRender();
     }
@@ -28238,8 +28265,12 @@ async function bootstrap(): Promise<void> {
   window.addEventListener("online", () => {
     void maybeAutoCheckForUpdates();
   });
+  window.addEventListener("pageshow", () => {
+    forceDesktopLayoutResync();
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
+      forceDesktopLayoutResync();
       if (clearUnreadForActiveSelection(snapshot)) {
         requestBackgroundRender();
       }

@@ -255,6 +255,7 @@ impl SessionManager {
     bottom_inset: Option<f64>,
     viewport_width: Option<f64>,
     viewport_height: Option<f64>,
+    force: bool,
   ) -> Result<(), String> {
     let clamped_width = if width.is_finite() {
       width.clamp(0.0, 900.0)
@@ -347,11 +348,23 @@ impl SessionManager {
       locked.desktop_css_zoom_y = zy;
     }
 
-    if !changed {
+    if !changed && !force {
       return Ok(());
     }
     #[cfg(desktop)]
-    Self::apply_desktop_layout_locked(app, &locked);
+    {
+      if force {
+        // 前台恢复时即使实测值与缓存相同，也要失效原生 bounds 缓存：
+        // 后台期间 WebView2 子窗口可能已漂移，普通 apply 会因 rect
+        // 相同跳过 set_bounds，错位便修不回来。
+        let mut cache = locked
+          .desktop_layout_cache
+          .lock()
+          .unwrap_or_else(|e| e.into_inner());
+        cache.clear();
+      }
+      Self::apply_desktop_layout_locked(app, &locked);
+    }
     #[cfg(not(desktop))]
     let _ = app;
     Ok(())
