@@ -3259,7 +3259,6 @@ function setDesktopSocialEnabled(enabled: boolean): void {
   } else if (desktopSocialSwitchMode === "split" && snapshot && isDesktopSplitSocialActive()) {
     rawSplitTab?.onSplitActivate?.(buildDesktopExtensionContext(snapshot));
   }
-  desktopRailAiPage = 0;
   lastSyncedDesktopLayoutKey = "";
   syncDesktopOverlayActive();
   rerenderPreservingScroll();
@@ -3291,7 +3290,6 @@ function setDesktopSocialSwitchMode(next: DesktopSocialSwitchMode): void {
       splitTab.onSplitActivate?.(buildDesktopExtensionContext(snapshot));
     }
   }
-  desktopRailAiPage = 0;
   lastSyncedDesktopLayoutKey = "";
   syncDesktopOverlayActive();
   rerenderPreservingScroll();
@@ -3528,7 +3526,6 @@ let desktopChatSortMode: DesktopChatSortMode = loadDesktopChatSortMode();
 let desktopChatOrder: string[] = loadDesktopChatOrder();
 let draggingChatEntryId: string | null = null;
 let draggingChatEntryPinned = false;
-let desktopRailAiPage = 0;
 let desktopSplitRightRailPage = 0;
 let lastDockNavAvailHeight = 0;
 let lastSplitRightNavAvailHeight = 0;
@@ -4514,39 +4511,15 @@ function renderDesktopLeftRail(state: ManagerSnapshot): string {
     `
       : "";
 
-  const availNavH = computeDockNavAvailableHeight(".wx-left-rail.lg-dock-rail");
-  const maxFitDirect = dockNavCapacity(availNavH, false);
-  let visibleEntries = dockEntries;
-  let pagerHtml = "";
-  if (dockEntries.length > maxFitDirect) {
-    const pageSize = dockNavCapacity(availNavH, true);
-    const totalPages = Math.max(1, Math.ceil(dockEntries.length / pageSize));
-    const curPage = Math.max(0, Math.min(totalPages - 1, desktopRailAiPage));
-    desktopRailAiPage = curPage;
-    const start = curPage * pageSize;
-    const end = start + pageSize;
-    visibleEntries = dockEntries.slice(start, end);
-    const otherPageHasAlert = dockEntries.some(
-      (entry, idx) => (idx < start || idx >= end) && entry.hasAlert
-    );
-    const isLastPage = curPage >= totalPages - 1;
-    const chevronSvg = isLastPage
-      ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>`
-      : `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
-    pagerHtml = `
-      <button id="dock-rail-pager-btn" class="lg-dock-pager-btn" data-dock-pager-total="${totalPages}" title="${tHtml("切换平台页（第 {0}/{1} 页，点击翻页）", curPage + 1, totalPages)}" type="button">
-        ${chevronSvg}
-        <span class="lg-dock-pager-text">${curPage + 1}/${totalPages}</span>
-        ${otherPageHasAlert ? `<span class="lg-dock-dot unread" aria-hidden="true"></span>` : ""}
-      </button>
-    `;
-  } else {
-    desktopRailAiPage = 0;
-  }
-  const navItemsHtml = visibleEntries.map((e) => e.html).join("");
+  // 0.9.6.3：平台移账号栏顶横排，全部条目一排横向滚动，不再翻页。
+  const navItemsHtml = dockEntries.map((e) => e.html).join("");
 
   return `
-    <section class="qp-platform-nav wx-rail wx-left-rail lg-dock-rail">
+    <section class="qp-platform-strip wx-rail wx-left-rail lg-dock-rail" aria-label="${tHtml("平台")}">
+      <nav class="wx-rail-nav" aria-label="${escapeHtml(navAriaLabel)}">
+        ${navItemsHtml}
+      </nav>
+      ${domainSwitchHtml}
         ${
           allAiPills.length > 2
             ? `<button id="chat-filter-config-btn" class="wx-rail-util-btn" title="${tHtml("自定义分类显示与排序")}" type="button">
@@ -4554,11 +4527,6 @@ function renderDesktopLeftRail(state: ManagerSnapshot): string {
                </button>`
             : ""
         }
-      ${domainSwitchHtml}
-      <nav class="wx-rail-nav" aria-label="${escapeHtml(navAriaLabel)}">
-        ${navItemsHtml}
-      </nav>
-      ${pagerHtml}
     </section>
   `;
 }
@@ -4668,8 +4636,8 @@ function renderDesktopSplitSocialListCol(
 
 // 0.9.6.1 重新架构（QwenPaw 式）：全高左导航 + 右侧工作区。
 // 左导航：品牌 / 命令搜索 / 主导航（聊天·通讯录·代理池·笔记本·扩展）/
-// 平台导航（原平台栏）/ 底部（同步·主题·大脑·账户·设置·折叠）。
-// 工作区栏：当前工作区标题 / 分屏模式 / 远程 / 窗口控制。
+// 分屏模式 / 底部（远程·同步·主题·大脑·账户·设置·折叠）。
+// 0.9.6.3：平台移账号栏顶横排；删空白工作区顶栏，窗口钮入舞台头。
 // 所有按钮 id 与 data-* 保持不变，事件绑定零改动；网页 bounds 仍由
 // syncDesktopLeftPaneWidthToBackend 实测 stage 矩形同步，不依赖栏宽常量。
 function renderQpSidebar(state: ManagerSnapshot): string {
@@ -4704,7 +4672,8 @@ function renderQpSidebar(state: ManagerSnapshot): string {
         </span>
       </div>
       <button id="glass-cmd-palette-btn" class="glass-cmd-pill qp-command" title="${tHtml("打开快速命令与搜索")}" type="button">
-        <span class="qp-nav-label">${tHtml("命令与搜索")}</span>
+        <span class="qp-command-icon">${ICON_SEARCH}</span>
+        <span class="qp-nav-label qp-command-label">${tHtml("命令与搜索")}</span>
         <span class="glass-cmd-kbd qp-nav-label">${kbdText}</span>
       </button>
       <nav class="qp-primary-nav" aria-label="${tHtml("工作区")}">
@@ -4715,9 +4684,9 @@ function renderQpSidebar(state: ManagerSnapshot): string {
         <button class="lg-topbar-chip qp-nav-item ${desktopTab === "notes" ? "active" : ""}" data-desktop-tab="notes" type="button">${ICON_NOTEBOOK_SM}<span class="qp-nav-label">${tHtml("笔记本")}</span></button>
         ${extTabsHtml}
       </nav>
-      <div class="qp-nav-section qp-nav-label">${tHtml("平台")}</div>
-      ${renderDesktopLeftRail(state)}
+      ${renderQpSplitModeControl(state)}
       <div class="qp-sidebar-footer">
+        ${(state.remoteHosts ?? []).length > 0 ? `<div class="qp-remote-row qp-nav-label"><span class="wx-stage-route-pill" title="${tHtml("远程电脑")}">💻 ${(state.remoteHosts ?? []).length}</span></div>` : ""}
         <button id="sync-btn" class="topbar-status-pill qp-sync" title="${escapeHtml(syncInd ? syncInd.tooltip : t("多端加密同步"))}" type="button"><span class="topbar-status-dot ${syncInd?.dotClass ?? "idle"}"></span><span class="qp-nav-label">${escapeHtml(syncInd ? syncInd.badgeText : t("同步"))}</span></button>
         <div class="qp-footer-row">
           <div class="glass-seg-pill qp-theme-seg" data-lg-lens="theme-seg" role="group" aria-label="${tHtml("主题切换")}">
@@ -4741,49 +4710,27 @@ function renderQpSidebar(state: ManagerSnapshot): string {
   `;
 }
 
-function renderQpWorkspaceBar(state: ManagerSnapshot): string {
-  const remoteCount = (state.remoteHosts ?? []).length;
-  const winControls = renderWindowsCaptionControls(state.platform);
+// 0.9.6.3：删空白工作区顶栏。分屏模式控件迁入左导航（主导航下方），
+// 窗口钮迁入舞台头最右（见 renderDesktopStageArea），远程计数迁左导航底部。
+function renderQpSplitModeControl(state: ManagerSnapshot): string {
   const extCtx = buildDesktopExtensionContext(state);
   const splitExtTab = findSplitExtensionTab();
   const activeExtTab = findDesktopExtensionTab(desktopTab);
   const splitSegActive = desktopTab === "chats";
-  const splitModeControlHtml = !splitExtTab || activeExtTab?.fullWidthStage || desktopSocialSwitchMode === "rail"
-    ? ""
-    : desktopTab === splitExtTab.id
-      ? `<button class="lg-topbar-chip" data-split-view-mode="both" title="${tHtml("回到左右分屏")}" type="button">${tHtml("分屏")}</button>`
-      : `
-        <div class="glass-seg-pill wx-split-mode-seg" role="group" aria-label="${tHtml("分屏布局")}">
-          <button class="glass-seg-btn ${splitSegActive && desktopSplitViewMode === "left" ? "active" : ""}" data-split-view-mode="left" title="${tHtml("仅看左侧 AI（收起右侧）")}" type="button">${tHtml("助手")}</button>
-          <button class="glass-seg-btn ${splitSegActive && desktopSplitViewMode === "both" ? "active" : ""}" data-split-view-mode="both" title="${tHtml("左右分屏并行")}" type="button">${tHtml("分屏")}</button>
-          <button class="glass-seg-btn ${splitSegActive && desktopSplitViewMode === "right" ? "active" : ""}" data-split-view-mode="right" title="${tHtml("仅看右侧内容（收起左侧）")}" type="button">${escapeHtml(t(splitExtTab.railLabel?.(extCtx) ?? splitExtTab.label(extCtx)))}</button>
-        </div>
-      `;
-  const title =
-    desktopTab === "chats"
-      ? t("聊天")
-      : desktopTab === "contacts"
-        ? t("通讯录")
-        : desktopTab === "pools"
-          ? t("代理池")
-          : desktopTab === "notes"
-            ? t("笔记本")
-            : activeExtTab
-              ? t(activeExtTab.label(extCtx))
-              : t("工作区");
+  if (!splitExtTab || activeExtTab?.fullWidthStage || desktopSocialSwitchMode === "rail") {
+    return "";
+  }
+  if (desktopTab === splitExtTab.id) {
+    return `<div class="qp-split-row"><button class="lg-topbar-chip qp-split-back" data-split-view-mode="both" title="${tHtml("回到左右分屏")}" type="button">${tHtml("分屏")}</button></div>`;
+  }
   return `
-    <header class="glass-topbar qp-workspace-bar" data-wx-drag="1">
-      <div class="glass-topbar-left" data-wx-drag="1">
-        ${desktopTab === "chats" ? "" : `<span class="qp-workspace-title">${escapeHtml(title)}</span>`}
-        ${splitModeControlHtml}
+    <div class="qp-split-row">
+      <div class="glass-seg-pill wx-split-mode-seg qp-split-seg" role="group" aria-label="${tHtml("分屏布局")}">
+        <button class="glass-seg-btn ${splitSegActive && desktopSplitViewMode === "left" ? "active" : ""}" data-split-view-mode="left" title="${tHtml("仅看左侧 AI（收起右侧）")}" type="button">${tHtml("助手")}</button>
+        <button class="glass-seg-btn ${splitSegActive && desktopSplitViewMode === "both" ? "active" : ""}" data-split-view-mode="both" title="${tHtml("左右分屏并行")}" type="button">${tHtml("分屏")}</button>
+        <button class="glass-seg-btn ${splitSegActive && desktopSplitViewMode === "right" ? "active" : ""}" data-split-view-mode="right" title="${tHtml("仅看右侧内容（收起左侧）")}" type="button">${escapeHtml(t(splitExtTab.railLabel?.(extCtx) ?? splitExtTab.label(extCtx)))}</button>
       </div>
-      <div class="glass-topbar-center">
-        ${remoteCount > 0 ? `<span class="wx-stage-route-pill" title="${tHtml("远程电脑")}">💻 ${remoteCount}</span>` : ""}
-      </div>
-      <div class="glass-topbar-right">
-        ${winControls}
-      </div>
-    </header>
+    </div>
   `;
 }
 
@@ -5780,8 +5727,17 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
     }
   }
 
+  const railExtTabForStrip = findRailExtensionTab();
+  const showPlatformStrip =
+    desktopTab === "chats" ||
+    Boolean(
+      railExtTabForStrip &&
+        desktopTab === railExtTabForStrip.id &&
+        !isDesktopSplitWorkspaceActive()
+    );
   return `
     <section class="middle-column wx-middle-col">
+      ${showPlatformStrip ? renderDesktopLeftRail(state) : ""}
       <div class="wx-search-bar" data-wx-drag="1">
         <button class="wx-plus-btn wx-list-collapse-btn" data-toggle-desktop-pane="list" title="${tHtml("收起左侧列表")}" aria-label="${tHtml("收起左侧列表")}" aria-expanded="true" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 6 9 12 15 18"/></svg></button>
         <div class="wx-search-box">
@@ -6149,6 +6105,7 @@ function renderDesktopStageArea(
         <div class="wx-stage-split">
           <div class="wx-stage-primary">
             ${extTab.renderStage(extCtx)}
+            ${renderWindowsCaptionControls(state.platform)}
           </div>
         </div>
       </main>
@@ -6169,7 +6126,7 @@ function renderDesktopStageArea(
     !usesNativeDirectStage(activeAcc) &&
     !switchingKey &&
     state.conflicts.length === 0;
-  const winControls = "";
+  const winControls = renderWindowsCaptionControls(state.platform);
 
   if (isWebViewStage && activeAcc) {
     const quotaState = resolveQuotaState(activeAcc);
@@ -6194,6 +6151,16 @@ function renderDesktopStageArea(
         </div>
       `
       : `<span class="wx-stage-mode-pill webview">${tHtml("网页隔离")}</span>`;
+    // 舞台头信息排序：重要信息靠前突出（账号名 → 已使用 → 额外额度），
+    // 次要信息弱化靠后（重置时间 · 代理池）；数据来源与原先一致，只重排。
+    const usedText = activeAcc.quotaText ? tBackend(activeAcc.quotaText) : "";
+    const extraText = activeAcc.quotaDetail
+      ? (formatShortExtraText(activeAcc.quotaDetail, quotaState.extraDepleted) ?? "")
+      : "";
+    const resetText = activeAcc.quotaDetail
+      ? formatShortResetText(activeAcc.quotaDetail.planSubtext ?? null)
+      : "";
+    const secondaryText = [resetText, routeLabel].filter(Boolean).join(" · ");
     return `
       <main class="wx-stage wx-stage-webview">
         <header class="wx-stage-header" data-wx-drag="1">
@@ -6202,33 +6169,24 @@ function renderDesktopStageArea(
             ${renderDesktopPaneToggleGroup()}
             <span class="wx-hdr-presence ${presence.state}" title="${escapeHtml(presence.label)}"></span>
             <span class="wx-stage-title">${escapeHtml(localizeAccountAlias(activeAcc.alias))}</span>
-            ${modeHtml}
             ${
               presence.state === "limited"
                 ? `<button class="wx-limit-switch-btn" data-smart-switch-provider="${escapeHtml(activeAcc.providerId)}" type="button" title="${tHtml("当前账号已达限额，点击智能切到有余量的账号")}">${tHtml("已限额{0} · 智能切号", presence.resetText ? ` · ${escapeHtml(presence.resetText)}` : "")}</button>`
-                : (() => {
-                    const meta = [
-                      activeAcc.quotaText ? tBackend(activeAcc.quotaText) : "",
-                      routeLabel,
-                    ].filter(Boolean).join(" · ");
-                    return meta
-                      ? `<span class="wx-stage-meta ${quotaState.status}" title="${escapeHtml(meta)}">${escapeHtml(meta)}</span>`
-                      : "";
-                  })()
+                : usedText
+                  ? `<span class="wx-stage-primary-info is-used ${quotaState.status}" title="${escapeHtml(usedText)}">${escapeHtml(usedText)}</span>`
+                  : ""
             }
-          <div id="wx-quota-topbar-detail" class="wx-quota-topbar-detail" aria-live="polite">${(() => {
-            const d = activeAcc.quotaDetail;
-            if (!d) return "";
-            const reset = formatShortResetText(d.planSubtext ?? null);
-            const extra = formatShortExtraText(d, quotaState.extraDepleted) ?? "";
-            const text = [reset, extra].filter(Boolean).join(" · ");
-            if (!text) return "";
-            const parts: string[] = [];
-            if (reset) parts.push(`<span class="wx-qtd-reset">${escapeHtml(reset)}</span>`);
-            if (reset && extra) parts.push(`<span class="wx-qtd-dot">·</span>`);
-            if (extra) parts.push(`<span class="wx-qtd-extra">${escapeHtml(extra)}</span>`);
-            return `<span class="wx-qtd-seg" title="${escapeHtml(text)}">${parts.join("")}</span>`;
-          })()}</div>
+            <div id="wx-quota-topbar-detail" class="wx-quota-topbar-detail wx-stage-primary-info is-extra${quotaState.extraDepleted ? " is-depleted" : ""}" aria-live="polite">${
+              extraText
+                ? `<span class="wx-qtd-extra" title="${escapeHtml(extraText)}">${escapeHtml(extraText)}</span>`
+                : ""
+            }</div>
+            ${modeHtml}
+            ${
+              secondaryText
+                ? `<span class="wx-stage-secondary-meta" title="${escapeHtml(secondaryText)}">${escapeHtml(secondaryText)}</span>`
+                : ""
+            }
           </div>
           <div class="wx-stage-actions">
             ${
@@ -16455,7 +16413,7 @@ function renderNow(): void {
         <div class="wx-top-edge-drag" data-wx-drag="1" aria-hidden="true"></div>
         ${renderQpSidebar(snapshot)}
         <div class="qp-workspace">
-        ${renderQpWorkspaceBar(snapshot)}
+        ${!splitLeftVisible ? `<div class="qp-win-overlay">${renderWindowsCaptionControls(snapshot.platform)}</div>` : ""}
         <div class="wx-workspace-body qp-workspace-body">
           ${!fullWidthExtStage && splitLeftVisible ? renderDesktopMiddleColumn(snapshot, provider) : ""}
           ${splitLeftVisible ? renderDesktopStageArea(snapshot, provider, isGroupsView) : ""}
@@ -16508,18 +16466,6 @@ function renderNow(): void {
     detachAllLiquidLens();
   } else if (!isMobilePlatform(snapshot.platform)) {
     if (!isLiquidPerfMode()) ensureGooFilter();
-    attachLiquidLens(
-      document.querySelector<HTMLElement>(".wx-left-rail .wx-rail-nav"),
-      "rail-ai",
-      {
-        axis: "y",
-        goo: true,
-        itemSelector: ".wx-rail-btn",
-        activeSelector: ".wx-rail-btn.active",
-        iconSelector: ".wx-rail-icon",
-        onSelect: (el) => el.click(),
-      }
-    );
     attachLiquidLens(
       document.querySelector<HTMLElement>(".wx-split-right-rail .wx-rail-nav"),
       "rail-social-split",
@@ -17487,7 +17433,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         desktopSidebarLayout.listVisible = false;
         desktopListAutoExpandedForTab = false;
       }
-      desktopRailAiPage = 0;
       desktopQuickMenuOpen = false;
       const extTab = findDesktopExtensionTab(next);
       if (extTab && snapshot) {
@@ -17623,7 +17568,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       const domain = btn.dataset.dockDomain;
       if (!domain) return;
       desktopQuickMenuOpen = false;
-      desktopRailAiPage = 0;
       if (domain === "ai") {
         if (findDesktopExtensionTab(desktopTab)) {
           changeDesktopTab("chats");
@@ -17993,27 +17937,13 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     });
   });
 
-  document.querySelector("#dock-rail-pager-btn")?.addEventListener("click", (ev) => {
-    const btn = ev.currentTarget as HTMLButtonElement;
-    const total = Math.max(1, Number(btn.dataset.dockPagerTotal || "1"));
-    const delta = (ev as MouseEvent).shiftKey ? -1 : 1;
-    desktopRailAiPage = (desktopRailAiPage + delta + total) % total;
-    rerenderPreservingScroll();
-  });
-
-  document.querySelector<HTMLElement>(".wx-left-rail .wx-rail-nav")?.addEventListener(
+  document.querySelector<HTMLElement>(".qp-platform-strip .wx-rail-nav")?.addEventListener(
     "wheel",
     (ev) => {
-      const pager = document.querySelector<HTMLButtonElement>("#dock-rail-pager-btn");
-      if (!pager || Math.abs(ev.deltaY) < 8) return;
-      const now = Date.now();
-      if (now - lastDockWheelAt < 180) return;
-      lastDockWheelAt = now;
+      const nav = ev.currentTarget as HTMLElement;
+      if (nav.scrollWidth <= nav.clientWidth) return;
       ev.preventDefault();
-      const total = Math.max(1, Number(pager.dataset.dockPagerTotal || "1"));
-      const delta = ev.deltaY > 0 ? 1 : -1;
-      desktopRailAiPage = (desktopRailAiPage + delta + total) % total;
-      rerenderPreservingScroll();
+      nav.scrollLeft += ev.deltaY + ev.deltaX;
     },
     { passive: false }
   );

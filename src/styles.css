@@ -17355,3 +17355,147 @@ body.wx-split-dragging {
 .wx-desktop.qp-shell .wx-mini-acc { width: 54px; height: 60px; flex-basis: 60px; gap: 2px; }
 .wx-desktop.qp-shell .wx-mini-avatar { width: 36px; height: 36px; border-radius: 11px; }
 .wx-desktop.qp-shell .wx-mini-pct { font-size: 11px; font-weight: 650; }
+
+/* =====================================================================
+   0.9.6.3 布局优化：删空白顶栏（窗口钮入舞台头最右）、
+   左导航折叠去白框/图标统一、平台移账号栏顶横排。
+   仅桌面 .qp-shell；按钮 id/data-* 不变；网页 bounds 实测 stage 同步，
+   顶栏删除后网页区纵向多 44px。
+   ===================================================================== */
+/* 舞台头一行：账号名左、信息居中、刷新/更多/窗口钮右 */
+.wx-desktop.qp-shell .wx-stage-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: 0 8px 0 16px;
+}
+.wx-desktop.qp-shell .wx-stage-header-spacer { display: none; }
+.wx-desktop.qp-shell .wx-stage-title-wrap {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; align-items: center; justify-content: flex-start; gap: 8px;
+  overflow: hidden;
+}
+.wx-desktop.qp-shell .wx-stage-title-wrap .wx-stage-meta { margin-left: auto; }
+.wx-desktop.qp-shell .wx-stage-title-wrap .wx-quota-topbar-detail { margin-right: auto; }
+.wx-desktop.qp-shell .wx-stage-actions {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px;
+}
+.wx-desktop.qp-shell .wx-stage-actions .wx-win-controls { margin-left: 8px; }
+/* 非网页舞台：窗口钮舞台右上角，角按钮左移避让（仅 Windows 有窗口钮） */
+.wx-desktop.qp-shell.is-windows .wx-stage-corner-actions { right: 112px; }
+/* 仅右分屏（左舞台隐藏）时窗口钮浮层，避开右侧 rail */
+.wx-desktop.qp-shell .qp-workspace { position: relative; }
+.wx-desktop.qp-shell .qp-win-overlay {
+  position: absolute; top: 8px; right: 84px; z-index: 30;
+}
+/* 左导航：底部贴底，中间留白（平台已移出） */
+.wx-desktop.qp-shell .qp-sidebar-footer { margin-top: auto; }
+.wx-desktop.qp-shell .qp-remote-row { display: flex; padding: 0 2px; }
+/* 分屏模式控件（原工作区栏迁入） */
+.wx-desktop.qp-shell .qp-split-row { padding: 10px 0 2px; }
+.wx-desktop.qp-shell .qp-split-seg { width: 100%; justify-content: space-between; }
+.wx-desktop.qp-shell .qp-split-seg .glass-seg-btn { flex: 1; height: 30px; font-size: 12.5px; }
+.wx-desktop.qp-shell .qp-split-back { width: 100%; height: 32px; border-radius: 10px; }
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-split-row { display: none; }
+/* 命令钮：图标+标签，折叠态只剩图标且透明底，不再是白框 */
+.wx-desktop.qp-shell .qp-command { justify-content: flex-start; gap: 9px; }
+.wx-desktop.qp-shell .qp-command-icon { display: inline-flex; flex: 0 0 auto; }
+.wx-desktop.qp-shell .qp-command-icon svg { width: 17px; height: 17px; }
+.wx-desktop.qp-shell .qp-command-label { flex: 1 1 auto; text-align: left; }
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-command {
+  background: transparent; border-color: transparent; color: var(--text-sub);
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-command:hover {
+  background: var(--nt-hover); color: var(--text-main);
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-sync {
+  background: transparent; border-color: transparent; box-shadow: none;
+  justify-content: center;
+}
+/* 图标统一：左导航 20px / 1.9 线宽圆头（根 svg 继承，圆点路径自带线宽保留） */
+.wx-desktop.qp-shell .qp-nav-item svg,
+.wx-desktop.qp-shell .qp-util-row .qp-util-btn svg,
+.wx-desktop.qp-shell .qp-theme-seg svg {
+  width: 20px; height: 20px; stroke-width: 1.9;
+}
+.wx-desktop.qp-shell .qp-theme-seg svg { width: 18px; height: 18px; }
+/* 平台横条：账号栏顶，一排横向滚动，图标+标签 chip */
+.wx-desktop.qp-shell .qp-platform-strip.wx-rail.lg-dock-rail {
+  width: auto; flex: 0 0 auto; min-height: 0;
+  display: flex; flex-direction: row; align-items: center; gap: 6px;
+  padding: 10px 12px 4px !important;
+  background: transparent !important; border-right: none;
+}
+:root[data-platform="windows"] .wx-desktop.qp-shell .qp-platform-strip.wx-rail { background: transparent !important; }
+.wx-desktop.qp-shell .qp-platform-strip .wx-rail-nav {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; flex-direction: row; align-items: center; gap: 6px;
+  overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none; padding: 2px;
+}
+.wx-desktop.qp-shell .qp-platform-strip .wx-rail-nav::-webkit-scrollbar { display: none; }
+.wx-desktop.qp-shell .qp-platform-strip .wx-rail-btn {
+  width: auto; max-width: none; height: 36px; flex: 0 0 auto;
+  flex-direction: row; justify-content: center; gap: 7px;
+  padding: 0 12px; border-radius: 999px;
+  color: var(--text-sub); font-size: 13px; white-space: nowrap;
+}
+.wx-desktop.qp-shell .qp-platform-strip .wx-rail-btn:hover { background: var(--nt-hover); color: var(--text-main); }
+.wx-desktop.qp-shell .qp-platform-strip .wx-rail-btn.active {
+  background: var(--nt-card); color: var(--qp-accent); font-weight: 700;
+  box-shadow: 0 1px 4px rgba(74, 64, 52, 0.14), inset 0 0 0 1px var(--border);
+}
+.wx-desktop.qp-shell .qp-platform-strip .wx-rail-icon { position: relative; display: inline-flex; }
+.wx-desktop.qp-shell .qp-platform-strip .wx-rail-icon svg { width: 18px; height: 18px; stroke-width: 1.9; }
+.wx-desktop.qp-shell .qp-platform-strip .wx-rail-label {
+  max-width: none; font-size: 13px; font-weight: 550; text-align: left;
+}
+.wx-desktop.qp-shell .qp-platform-strip .lg-dock-app-tile { width: 22px; height: 22px; border-radius: 7px; }
+.wx-desktop.qp-shell .qp-platform-strip .lg-dock-provider-logo { width: 16px; height: 16px; }
+.wx-desktop.qp-shell .qp-platform-strip .wx-rail-util-btn {
+  width: 36px; height: 36px; flex: 0 0 36px; border-radius: 999px;
+}
+.wx-desktop.qp-shell .qp-platform-strip .lg-dock-domain-stack { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; }
+.wx-desktop.qp-shell .qp-platform-strip .lg-dock-domain-switch { display: flex; width: auto; }
+.wx-desktop.qp-shell .qp-platform-strip .lg-dock-domain-btn { flex: 0 0 auto; width: 36px; height: 36px; }
+.wx-desktop.qp-shell .qp-platform-strip .wx-rail-dock-toggle { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 999px; }
+
+/* =====================================================================
+   0.9.6.3 舞台头信息排序：重要信息靠前突出、次要信息弱化靠后。
+   顺序：账号名 → 已使用 → 额外额度 → 协议/网页切换 →（靠右）重置 · 代理池。
+   仅桌面 .qp-shell；只改舞台头排版，按钮 id/data-* 与网页 bounds 不变。
+   ===================================================================== */
+.wx-desktop.qp-shell .wx-stage-title-wrap { gap: 10px; }
+.wx-desktop.qp-shell .wx-stage-title {
+  font-size: 15px; font-weight: 750; color: var(--text-main);
+  white-space: nowrap; flex: 0 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.wx-desktop.qp-shell .wx-stage-primary-info {
+  flex: 0 0 auto; white-space: nowrap;
+  font-size: 13.5px; font-weight: 750; color: var(--qp-accent);
+  font-variant-numeric: tabular-nums;
+}
+.wx-desktop.qp-shell .wx-stage-primary-info.is-used.low { color: #d98a1f; }
+.wx-desktop.qp-shell .wx-stage-primary-info.is-used.critical { color: var(--danger); }
+.wx-desktop.qp-shell .wx-stage-title-wrap .wx-quota-topbar-detail.wx-stage-primary-info {
+  margin: 0; padding: 0; background: transparent; border: none;
+}
+.wx-desktop.qp-shell .wx-stage-primary-info.is-extra:empty { display: none; }
+.wx-desktop.qp-shell .wx-stage-primary-info.is-extra .wx-qtd-extra {
+  color: var(--qp-accent); font-weight: 750;
+}
+.wx-desktop.qp-shell .wx-stage-primary-info.is-extra.is-depleted .wx-qtd-extra {
+  color: var(--danger);
+}
+.wx-desktop.qp-shell .wx-stage-secondary-meta {
+  margin-left: auto; flex: 0 1 auto; min-width: 0;
+  font-size: 12px; font-weight: 400; color: var(--text-sub); opacity: 0.75;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+/* 窗口变窄时先牺牲次要信息，重要信息（账号/已使用/额外）始终完整显示 */
+@media (max-width: 1180px) {
+  .wx-desktop.qp-shell .wx-stage-secondary-meta { max-width: 30vw; }
+}
+@media (max-width: 920px) {
+  .wx-desktop.qp-shell .wx-stage-secondary-meta { display: none; }
+}

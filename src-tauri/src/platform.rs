@@ -719,8 +719,11 @@ pub fn format_account_proxy(proxy: &url::Url) -> String {
 
 /// 账号网页 WebView2 基础参数：禁用后台定时器节流/渲染进程后台化/
 /// 被遮挡窗口后台化，避免切到后台再切回来时网页状态卡死。
+/// CalculateNativeWinOcclusion 与管理器 WebView 一致禁用：子窗口被误判
+/// 遮挡时 visibilityState 变 hidden，批准卡等依赖可见性的渲染会被推迟
+/// 到切应用再切回才刷出（0.9.6.3 根因修复）。
 #[cfg(windows)]
-pub const WINDOWS_ACCOUNT_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+pub const WINDOWS_ACCOUNT_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion \
   --autoplay-policy=no-user-gesture-required \
   --disable-background-timer-throttling \
   --disable-renderer-backgrounding \
