@@ -17292,3 +17292,66 @@ body.wx-split-dragging {
 .wx-desktop.qp-shell .qp-sidebar .wx-rail-resizer { position: absolute; top: 0; right: 0; bottom: 0; width: 6px; margin: 0; z-index: 25; }
 /* 分屏右栏不随左导航宽度变量变化，保持 72px */
 .wx-desktop.qp-shell .wx-rail.wx-split-right-rail.lg-dock-rail { width: 72px; flex: 0 0 72px; }
+
+/* =====================================================================
+   0.9.6.2 复盘优化：左导航展开带标签/图标放大、顶栏药丸精简、
+   双栏占宽优化（左导航 212→196、折叠 64→68 图标更舒展）、
+   舞台头去重复（平台/额度/代理药丸合并为一行纯文本 meta）。
+   仅桌面 .qp-shell；按钮 id/data-* 不变；网页 bounds 实测 stage 同步。
+   ===================================================================== */
+.wx-desktop.qp-shell .qp-sidebar { padding: 16px 12px 12px; gap: 7px; }
+.wx-desktop.qp-shell .qp-brand .glass-topbar-brand-img { width: 38px; height: 38px; border-radius: 11px; }
+.wx-desktop.qp-shell .qp-brand-name { font-size: 17px; }
+.wx-desktop.qp-shell .qp-command { height: 38px; flex-basis: 38px; font-size: 13px; border-radius: 11px; }
+.wx-desktop.qp-shell .qp-nav-item {
+  height: 42px; flex-basis: 42px; gap: 11px; padding: 0 12px;
+  font-size: 14px; border-radius: 11px;
+}
+.wx-desktop.qp-shell .qp-nav-item svg { width: 20px; height: 20px; }
+.wx-desktop.qp-shell .qp-platform-nav .wx-rail-btn {
+  height: 42px; flex-basis: 42px; gap: 11px; font-size: 13.5px; border-radius: 11px;
+}
+.wx-desktop.qp-shell .qp-platform-nav .wx-rail-label { font-size: 13.5px; }
+.wx-desktop.qp-shell .qp-platform-nav .lg-dock-app-tile { width: 28px; height: 28px; border-radius: 8px; }
+.wx-desktop.qp-shell .qp-platform-nav .lg-dock-provider-logo { width: 20px; height: 20px; }
+.wx-desktop.qp-shell .qp-sync { height: 36px; font-size: 13px; border-radius: 11px; }
+.wx-desktop.qp-shell .qp-theme-seg { height: 36px; }
+.wx-desktop.qp-shell .qp-account { height: 38px; border-radius: 11px; font-size: 13px; }
+.wx-desktop.qp-shell .qp-util-row .qp-util-btn {
+  flex: 1 1 0; width: auto; height: 38px; flex-basis: auto;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border-radius: 11px; font-size: 12.5px; color: var(--text-sub);
+}
+.wx-desktop.qp-shell .qp-util-row .qp-util-btn svg { width: 18px; height: 18px; }
+.wx-desktop.qp-shell .qp-util-row .qp-util-btn:hover { color: var(--text-main); background: var(--nt-hover); }
+.wx-desktop.qp-shell .qp-update { height: 36px; }
+/* 折叠态：68px 图标栏，命中区与图标放大，不再挤 */
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed { padding: 16px 12px 12px; }
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-command,
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-nav-item,
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-platform-nav .wx-rail-btn {
+  width: 44px; height: 44px; flex-basis: 44px; border-radius: 12px;
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-sync { width: 44px; height: 40px; }
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-account { flex-basis: 40px; width: 40px; height: 40px; }
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-util-row .qp-util-btn {
+  flex: 0 0 44px; width: 44px; height: 44px; border-radius: 12px;
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-theme-seg { height: auto; }
+/* 工作区栏与舞台头压高，药丸精简为纯文本 meta */
+.wx-desktop.qp-shell .qp-workspace-bar.glass-topbar { height: 44px; flex-basis: 44px; }
+.wx-desktop.qp-shell .wx-stage-header { height: 40px; flex-basis: 40px; }
+.wx-desktop.qp-shell .wx-stage-title-wrap { gap: 8px; min-width: 0; }
+.wx-desktop.qp-shell .wx-stage-meta {
+  font-size: 12px; color: var(--text-sub); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; max-width: 46vw;
+}
+.wx-desktop.qp-shell .wx-stage-meta.low { color: #d98a1f; }
+.wx-desktop.qp-shell .wx-stage-meta.critical { color: var(--danger); }
+.wx-desktop.qp-shell .wx-quota-topbar-detail:not(:empty) {
+  background: transparent; border: none; padding: 0; font-size: 12px;
+}
+/* 折叠账号窄条：头像与百分比放大舒展 */
+.wx-desktop.qp-shell .wx-mini-acc { width: 54px; height: 60px; flex-basis: 60px; gap: 2px; }
+.wx-desktop.qp-shell .wx-mini-avatar { width: 36px; height: 36px; border-radius: 11px; }
+.wx-desktop.qp-shell .wx-mini-pct { font-size: 11px; font-weight: 650; }

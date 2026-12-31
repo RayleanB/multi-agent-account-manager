@@ -2627,10 +2627,10 @@ const SYNC_INCLUDE_PROXY_KEY = "maam_sync_include_proxy";
 const SYNC_INCLUDE_FULL_CONFIG_KEY = "maam_sync_include_full_config_v1";
 // 0.9.6.1 重新架构：左导航侧栏（品牌/主导航/平台/账户设置）展开 212px，
 // 折叠为 64px 图标栏。railVisible 语义变为「侧栏展开」，railWidth 为展开宽。
-const DESKTOP_RAIL_DEFAULT_W = 212;
-const DESKTOP_RAIL_MIN_W = 180;
-const DESKTOP_RAIL_MAX_W = 260;
-const DESKTOP_SIDEBAR_COLLAPSED_W = 64;
+const DESKTOP_RAIL_DEFAULT_W = 196;
+const DESKTOP_RAIL_MIN_W = 176;
+const DESKTOP_RAIL_MAX_W = 240;
+const DESKTOP_SIDEBAR_COLLAPSED_W = 68;
 const DESKTOP_LIST_MINI_W = 64;
 const DESKTOP_RAIL_COLLAPSE_THRESHOLD = 120;
 const DESKTOP_LIST_DEFAULT_W = 324;
@@ -2807,6 +2807,9 @@ type DesktopSidebarLayout = {
   // 0.9.5.24：账号栏加宽迁移标记，旧窄宽度一次性升到默认 324，
   // 之后用户拖拽的宽度照常保存、不再被覆盖。
   listWidthV2?: boolean;
+  // 0.9.6.2：旧平台栏折叠状态不带入新左导航，一次性恢复展开带标签，
+  // 之后用户手动折叠照常保存。
+  qpSidebarV2?: boolean;
 };
 
 function loadDesktopSidebarLayout(): DesktopSidebarLayout {
@@ -2821,10 +2824,15 @@ function loadDesktopSidebarLayout(): DesktopSidebarLayout {
     if (!raw) return def;
     const p = JSON.parse(raw) as Partial<DesktopSidebarLayout>;
     return {
-      railVisible: typeof p.railVisible === "boolean" ? p.railVisible : true,
+      railVisible: p.qpSidebarV2
+        ? typeof p.railVisible === "boolean"
+          ? p.railVisible
+          : true
+        : true,
       listVisible: typeof p.listVisible === "boolean" ? p.listVisible : true,
-      railWidth:
-        typeof p.railWidth === "number" && Number.isFinite(p.railWidth) && p.railWidth >= DESKTOP_RAIL_MIN_W
+      railWidth: !p.qpSidebarV2
+        ? DESKTOP_RAIL_DEFAULT_W
+        : typeof p.railWidth === "number" && Number.isFinite(p.railWidth) && p.railWidth >= DESKTOP_RAIL_MIN_W
           ? Math.min(DESKTOP_RAIL_MAX_W, Math.round(p.railWidth))
           : DESKTOP_RAIL_DEFAULT_W,
       listWidth: (() => {
@@ -2837,6 +2845,7 @@ function loadDesktopSidebarLayout(): DesktopSidebarLayout {
         return p.listWidthV2 ? stored : Math.max(stored, DESKTOP_LIST_DEFAULT_W);
       })(),
       listWidthV2: true,
+      qpSidebarV2: true,
     };
   } catch {
     return def;
@@ -4716,13 +4725,15 @@ function renderQpSidebar(state: ManagerSnapshot): string {
             <button class="glass-seg-btn icon-pill ${themeMode === "dark" ? "active" : ""}" data-appearance-theme="dark" title="${tHtml("夜晚")}" type="button">${ICON_THEME_DARK}</button>
             <button class="glass-seg-btn icon-pill ${themeMode === "system" ? "active" : ""}" data-appearance-theme="system" title="${tHtml("跟随系统")}" type="button">${ICON_THEME_SYSTEM}</button>
           </div>
-          <button id="rail-brain-btn" class="glass-icon-pill ${modal.kind === "brain" ? "active" : ""}" title="${tHtml("内置大脑 · 接入第三方模型与控制电脑")}" type="button">${ICON_BRAIN}${state.settings.computerUse?.enabled ? `<span class="brain-rail-dot" aria-hidden="true"></span>` : ""}</button>
           ${updateState.result?.hasUpdate ? `<button id="check-update-btn" class="lg-topbar-chip qp-update active" title="${tHtml("发现新版本")}" type="button">${tHtml("更新")}</button>` : ""}
         </div>
         <div class="qp-footer-row qp-account-row">
           ${accountHtml}
-          <button id="settings-btn" class="glass-icon-pill ${state.globalShortcutError || updateState.result?.hasUpdate ? "has-warn" : ""}" title="${state.globalShortcutError ? escapeHtml(state.globalShortcutError) : t("设置与外观")}" type="button">${ICON_SETTINGS}${state.globalShortcutError || updateState.result?.hasUpdate ? `<span class="warn-dot" aria-hidden="true"></span>` : ""}</button>
-          ${renderRailToggleButton("glass-icon-pill qp-collapse-btn")}
+        </div>
+        <div class="qp-footer-row qp-util-row">
+          <button id="rail-brain-btn" class="glass-icon-pill qp-util-btn ${modal.kind === "brain" ? "active" : ""}" title="${tHtml("内置大脑 · 接入第三方模型与控制电脑")}" type="button">${ICON_BRAIN}<span class="qp-nav-label">${tHtml("大脑")}</span>${state.settings.computerUse?.enabled ? `<span class="brain-rail-dot" aria-hidden="true"></span>` : ""}</button>
+          <button id="settings-btn" class="glass-icon-pill qp-util-btn ${state.globalShortcutError || updateState.result?.hasUpdate ? "has-warn" : ""}" title="${state.globalShortcutError ? escapeHtml(state.globalShortcutError) : t("设置与外观")}" type="button">${ICON_SETTINGS}<span class="qp-nav-label">${tHtml("设置")}</span>${state.globalShortcutError || updateState.result?.hasUpdate ? `<span class="warn-dot" aria-hidden="true"></span>` : ""}</button>
+          ${renderRailToggleButton("glass-icon-pill qp-util-btn qp-collapse-btn")}
         </div>
       </div>
       <div id="wx-rail-resizer" class="wx-col-resizer wx-rail-resizer" title="${tHtml("拖拽缩放左导航宽度（双击恢复默认，拖至最左折叠）")}"></div>
@@ -4763,7 +4774,7 @@ function renderQpWorkspaceBar(state: ManagerSnapshot): string {
   return `
     <header class="glass-topbar qp-workspace-bar" data-wx-drag="1">
       <div class="glass-topbar-left" data-wx-drag="1">
-        <span class="qp-workspace-title">${escapeHtml(title)}</span>
+        ${desktopTab === "chats" ? "" : `<span class="qp-workspace-title">${escapeHtml(title)}</span>`}
         ${splitModeControlHtml}
       </div>
       <div class="glass-topbar-center">
@@ -5666,7 +5677,7 @@ function renderDesktopNotesTab(state: ManagerSnapshot, query: string): string {
 function renderRailToggleButton(extraClass: string): string {
   const visible = desktopSidebarLayout.railVisible;
   const label = visible ? "折叠左导航" : "展开左导航";
-  return `<button class="${extraClass} wx-rail-toggle-btn ${visible ? "active" : ""}" data-toggle-desktop-pane="rail" title="${tHtml(label)}" aria-label="${tHtml(label)}" aria-pressed="${visible}" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="9.5" y1="4" x2="9.5" y2="20"/><polyline points="${visible ? "16.5 9.5 14 12 16.5 14.5" : "14 9.5 16.5 12 14 14.5"}"/></svg></button>`;
+  return `<button class="${extraClass} wx-rail-toggle-btn ${visible ? "active" : ""}" data-toggle-desktop-pane="rail" title="${tHtml(label)}" aria-label="${tHtml(label)}" aria-pressed="${visible}" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="9.5" y1="4" x2="9.5" y2="20"/><polyline points="${visible ? "16.5 9.5 14 12 16.5 14.5" : "14 9.5 16.5 12 14 14.5"}"/></svg><span class="qp-nav-label">${tHtml(visible ? "折叠" : "展开")}</span></button>`;
 }
 
 function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInfo): string {
@@ -6161,7 +6172,6 @@ function renderDesktopStageArea(
   const winControls = "";
 
   if (isWebViewStage && activeAcc) {
-    const prov = state.providers.find((p) => p.id === activeAcc.providerId) ?? provider;
     const quotaState = resolveQuotaState(activeAcc);
     const presence = resolveAccountPresence(state, activeAcc);
     const poolSummary = resolveAccountPoolSummary(state, activeAcc);
@@ -6192,16 +6202,20 @@ function renderDesktopStageArea(
             ${renderDesktopPaneToggleGroup()}
             <span class="wx-hdr-presence ${presence.state}" title="${escapeHtml(presence.label)}"></span>
             <span class="wx-stage-title">${escapeHtml(localizeAccountAlias(activeAcc.alias))}</span>
-            <span class="wx-brand-tag">${escapeHtml(localizeProviderShortName(prov))}</span>
             ${modeHtml}
             ${
               presence.state === "limited"
                 ? `<button class="wx-limit-switch-btn" data-smart-switch-provider="${escapeHtml(activeAcc.providerId)}" type="button" title="${tHtml("当前账号已达限额，点击智能切到有余量的账号")}">${tHtml("已限额{0} · 智能切号", presence.resetText ? ` · ${escapeHtml(presence.resetText)}` : "")}</button>`
-                : activeAcc.quotaText
-                  ? `<span class="wx-stage-quota-pill ${quotaState.status}">${escapeHtml(tBackend(activeAcc.quotaText))}</span>`
-                  : ""
+                : (() => {
+                    const meta = [
+                      activeAcc.quotaText ? tBackend(activeAcc.quotaText) : "",
+                      routeLabel,
+                    ].filter(Boolean).join(" · ");
+                    return meta
+                      ? `<span class="wx-stage-meta ${quotaState.status}" title="${escapeHtml(meta)}">${escapeHtml(meta)}</span>`
+                      : "";
+                  })()
             }
-            ${routeLabel ? `<span class="wx-stage-route-pill" title="${escapeHtml(routeLabel)}">${escapeHtml(routeLabel)}</span>` : ""}
           <div id="wx-quota-topbar-detail" class="wx-quota-topbar-detail" aria-live="polite">${(() => {
             const d = activeAcc.quotaDetail;
             if (!d) return "";
