@@ -16847,3 +16847,448 @@ body.wx-split-dragging {
 /* 主按钮/焦点环橙色（管理器 UI，不影响账号网页） */
 .wx-desktop button:focus-visible,
 .wx-mobile button:focus-visible { outline-color: var(--qp-accent); }
+
+/* =====================================================================
+   QwenPaw 大改重设计 0.9.6.0（推翻旧布局语言，非换色）
+   - 平台栏：44px 纯图标 -> 72px 带标签左导航（图标 tile + 平台名），
+     选中为白卡 + 橙色图标/标签；折叠钮位置不变（展开在栏底）。
+   - 顶栏：segmented 胶囊页签 -> 工作台下划线页签（图标+文字，橙色下划线）。
+   - 账号栏：扁平列表行 -> 白色卡片行（边框/圆角/间距），搜索改药丸框。
+   - 舞台/群聊/设置：白面卡片化、橙色主按钮与发送钮、设置左导航白卡选中。
+   约束：功能与 DOM 结构不变；网页区 bounds 由实测 stage 同步
+   （syncDesktopLeftPaneWidthToBackend），栏宽/顶栏高变化自动跟随；
+   不恢复 backdrop blur/透镜；作用域以 .wx-desktop 为主，移动端仅图标/logo 统一。
+   ===================================================================== */
+.desktop-shell.wx-desktop {
+  background: var(--nt-bg);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+}
+/* ---- 顶栏：工作台式，48px 白面 + 下划线页签 ---- */
+.wx-desktop .glass-topbar {
+  height: 48px;
+  flex: 0 0 48px;
+  padding: 0 12px 0 var(--wx-topbar-pl, 12px);
+  background: var(--nt-card) !important;
+  border-bottom: 1px solid var(--border);
+}
+:root[data-platform="windows"] .wx-desktop .glass-topbar { background: var(--nt-card) !important; }
+.wx-desktop .glass-topbar-brand-img { width: 34px; height: 34px; border-radius: 9px; }
+.wx-desktop .lg-topbar-nav-chips {
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+  gap: 2px;
+  margin-left: 14px;
+  align-self: stretch;
+  align-items: stretch;
+}
+.wx-desktop .glass-topbar-left { align-self: stretch; }
+.wx-desktop .lg-topbar-nav-chips .glass-seg-pill { align-self: center; }
+.wx-desktop .glass-topbar .lg-topbar-chip {
+  height: auto;
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-sub);
+  font-size: 13px;
+  font-weight: 550;
+  box-shadow: none;
+}
+.wx-desktop .glass-topbar .lg-topbar-chip svg { width: 15px; height: 15px; flex-shrink: 0; }
+.wx-desktop .glass-topbar .lg-topbar-chip:hover { background: transparent; color: var(--text-main); }
+.wx-desktop .glass-topbar .lg-topbar-chip.active {
+  background: transparent;
+  color: var(--qp-accent);
+  font-weight: 700;
+  box-shadow: inset 0 -2.5px 0 var(--qp-accent);
+}
+.wx-desktop .glass-topbar .glass-seg-pill { border-radius: 999px; padding: 3px; background: var(--nt-seg-bg); }
+.wx-desktop .glass-topbar .glass-seg-btn { border-radius: 999px; height: 24px; }
+.wx-desktop .glass-topbar .glass-seg-btn.active {
+  background: var(--nt-card);
+  color: var(--qp-accent);
+  box-shadow: 0 1px 3px rgba(74, 64, 52, 0.16);
+}
+.wx-desktop .glass-topbar .glass-icon-pill { width: 32px; height: 32px; border-radius: 10px; }
+.wx-desktop .glass-topbar .glass-icon-pill:hover { background: var(--qp-accent-softer); color: var(--qp-accent); }
+.wx-desktop .glass-topbar .glass-icon-pill.active { background: var(--qp-accent-soft); color: var(--qp-accent); }
+.wx-desktop .glass-topbar .glass-cmd-pill {
+  height: 32px; border-radius: 999px; background: var(--nt-bg);
+}
+.wx-desktop .glass-topbar .glass-account-pill { height: 32px; border-radius: 999px; }
+.wx-desktop .topbar-status-pill { height: 28px; background: var(--nt-bg); }
+
+/* ---- 平台栏：72px 带标签左导航 ---- */
+.wx-desktop .wx-rail.lg-dock-rail {
+  width: var(--wx-rail-w, 72px);
+  flex: 0 0 var(--wx-rail-w, 72px);
+  padding: 10px 8px !important;
+  gap: 6px !important;
+  background: var(--nt-rail) !important;
+  border-right: 1px solid var(--border);
+}
+:root[data-platform="windows"] .wx-desktop .wx-rail { background: var(--nt-rail) !important; }
+.wx-desktop .wx-rail .wx-rail-nav { gap: 4px; padding: 2px 0; }
+.wx-desktop .wx-rail .wx-rail-btn {
+  width: 56px;
+  height: 54px;
+  flex: 0 0 54px;
+  padding: 6px 2px 4px;
+  border-radius: 12px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--text-sub);
+}
+.wx-desktop .wx-rail .wx-rail-btn:hover { background: var(--nt-hover); color: var(--text-main); }
+.wx-desktop .wx-rail .wx-rail-btn.active {
+  background: var(--nt-card);
+  color: var(--qp-accent);
+  box-shadow: 0 1px 4px rgba(74, 64, 52, 0.14), inset 0 0 0 1px var(--border);
+}
+.wx-desktop .wx-rail .wx-rail-label {
+  display: block;
+  max-width: 52px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.wx-desktop .wx-rail .wx-rail-btn.active .wx-rail-label { color: var(--qp-accent); }
+.wx-desktop .wx-rail .lg-dock-app-tile { width: 30px; height: 30px; border-radius: 9px; }
+.wx-desktop .wx-rail .lg-dock-provider-logo { width: 21px; height: 21px; border-radius: 6px; }
+.wx-desktop .wx-rail .wx-rail-util-btn {
+  width: 56px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 10px;
+  color: var(--text-sub);
+}
+.wx-desktop .wx-rail .wx-rail-util-btn:hover { background: var(--nt-hover); color: var(--text-main); }
+.wx-desktop .wx-rail .wx-rail-util-btn.active { background: var(--qp-accent-soft); color: var(--qp-accent); }
+.wx-desktop .wx-left-rail .lg-dock-domain-switch,
+.wx-desktop .wx-left-rail .wx-rail-dock-toggle,
+.wx-desktop .wx-left-rail .lg-dock-pager-btn,
+.wx-desktop .wx-split-right-rail .wx-rail-dock-toggle,
+.wx-desktop .wx-split-right-rail .lg-dock-pager-btn { width: 56px; }
+.wx-desktop .wx-left-rail .lg-dock-domain-switch { height: 32px; border-radius: 10px; }
+.wx-desktop .lg-dock-domain-btn.active {
+  background: var(--nt-card);
+  color: var(--qp-accent);
+  box-shadow: 0 1px 3px rgba(74, 64, 52, 0.16);
+}
+.wx-desktop .wx-rail.wx-split-right-rail {
+  background: var(--nt-rail) !important;
+  border-right: none;
+  border-left: 1px solid var(--border);
+}
+:root[data-platform="windows"] .wx-desktop .wx-rail.wx-split-right-rail.lg-dock-rail { background: var(--nt-rail) !important; }
+
+/* ---- 账号栏：暖画布 + 药丸搜索 + 卡片行 ---- */
+.wx-desktop .wx-middle-col,
+:root[data-platform="windows"] .wx-desktop .wx-middle-col {
+  background: var(--nt-bg) !important;
+  border-right: 1px solid var(--border);
+}
+.wx-desktop .wx-middle-col .wx-search-bar {
+  height: 44px;
+  flex: 0 0 44px;
+  padding: 5px 12px;
+  gap: 8px;
+  border-bottom: none;
+}
+.wx-desktop .wx-search-box {
+  height: 34px;
+  border-radius: 999px;
+  background: var(--nt-card);
+  border: 1px solid var(--border);
+  padding: 0 13px;
+}
+.wx-desktop .wx-search-box:focus-within {
+  border-color: var(--qp-accent);
+  box-shadow: 0 0 0 3px var(--qp-accent-soft);
+}
+.wx-desktop .wx-plus-btn {
+  width: 34px; height: 34px; flex-basis: 34px;
+  border-radius: 999px;
+  background: var(--qp-accent-softer);
+  color: var(--qp-accent);
+}
+.wx-desktop .wx-plus-btn:hover { background: var(--qp-accent-soft); color: var(--qp-accent); }
+.wx-desktop .wx-plus-btn.active { background: var(--qp-accent); color: #fff; }
+.wx-desktop .wx-list-scroll { padding: 2px 0 14px; }
+.wx-desktop .wx-group-head { padding: 16px 14px 6px; }
+.wx-desktop .wx-group-title { font-size: 12px; font-weight: 700; color: var(--text-main); }
+.wx-desktop .wx-group-title::before {
+  content: "";
+  display: inline-block;
+  width: 3px; height: 12px;
+  margin-right: 7px;
+  border-radius: 2px;
+  background: var(--qp-accent);
+  vertical-align: -1px;
+}
+.wx-desktop .wx-contact-row,
+.wx-desktop .wx-contact-row.account-row,
+.wx-desktop .wx-chat-row {
+  margin: 5px 10px;
+  padding: 10px 11px;
+  gap: 10px;
+  background: var(--nt-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(74, 64, 52, 0.05);
+}
+.wx-desktop .wx-contact-row:hover,
+.wx-desktop .wx-contact-row.account-row:hover,
+.wx-desktop .wx-chat-row:hover {
+  background: var(--nt-card);
+  border-color: color-mix(in srgb, var(--qp-accent) 45%, var(--border));
+}
+.wx-desktop .wx-contact-row.active,
+.wx-desktop .wx-contact-row.account-row.active,
+.wx-desktop .wx-chat-row.active {
+  background: color-mix(in srgb, var(--qp-accent) 7%, var(--nt-card));
+  border-color: var(--qp-accent);
+  box-shadow: 0 0 0 1px var(--qp-accent), 0 2px 8px rgba(255, 127, 22, 0.14);
+}
+.wx-desktop .wx-contact-row.account-row.active:hover {
+  background: color-mix(in srgb, var(--qp-accent) 10%, var(--nt-card));
+}
+.wx-desktop .wx-contact-row.account-row.active .wx-contact-name { color: var(--text-main); font-weight: 700; }
+.wx-desktop .wx-contact-avatar { width: 36px; height: 36px; flex-basis: 36px; border-radius: 11px; }
+.wx-desktop .wx-chat-avatar { width: 38px; height: 38px; flex-basis: 38px; border-radius: 11px; }
+.wx-desktop .wx-avatar-img { border-radius: 11px; }
+.wx-desktop .wx-quota-bar { width: 52px; height: 5px; border-radius: 999px; }
+.wx-desktop .wx-acc-overview {
+  margin: 10px 10px 6px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: var(--qp-accent-softer);
+  border: 1px solid color-mix(in srgb, var(--qp-accent) 28%, var(--border));
+}
+.wx-desktop .wx-mini-acc { border-radius: 14px; }
+.wx-desktop .wx-mini-acc.active { background: var(--qp-accent-soft); }
+.wx-desktop .wx-mini-avatar { border-radius: 11px; }
+.wx-desktop .wx-mini-acc.active .wx-mini-avatar {
+  box-shadow: 0 0 0 2px var(--qp-accent), 0 0 0 4px var(--qp-accent-soft);
+}
+.wx-desktop .wx-mini-acc.active .wx-mini-pct { color: var(--qp-accent); }
+
+/* ---- 舞台：白面 + 44px 头 ---- */
+.wx-desktop .wx-stage,
+:root[data-platform="windows"] .wx-desktop .wx-stage { background: var(--nt-card) !important; }
+.wx-desktop .wx-stage-header {
+  height: 44px;
+  flex: 0 0 44px;
+  background: var(--nt-card);
+  border-bottom: 1px solid var(--border);
+}
+.wx-desktop .wx-stage-title { font-size: 14px; font-weight: 700; }
+.wx-desktop .wx-stage-title-wrap .wx-brand-tag,
+.wx-desktop .wx-stage-title-wrap .wx-stage-mode-pill,
+.wx-desktop .wx-stage-title-wrap .wx-stage-quota-pill,
+.wx-desktop .wx-stage-title-wrap .wx-stage-route-pill,
+.wx-desktop .wx-stage-title-wrap .wx-quota-topbar-detail:not(:empty) {
+  background: var(--nt-bg);
+  border: 1px solid var(--border);
+}
+.wx-desktop .wx-stage-title-wrap .wx-qtd-extra { color: var(--qp-accent); }
+.wx-desktop .wx-hdr-btn { border-radius: 10px; }
+.wx-desktop .wx-hdr-btn:hover { background: var(--qp-accent-softer); color: var(--qp-accent); }
+
+/* ---- 群聊：卡片气泡 + 橙色发送 ---- */
+.wx-desktop .group-chat-stage { background: var(--nt-bg); }
+.wx-desktop .group-bubble { border-radius: 16px; }
+.wx-desktop .group-bubble.user { background: var(--qp-accent); color: #fff; }
+.wx-desktop .group-bubble.assistant { background: var(--nt-card); border: 1px solid var(--border); }
+.wx-desktop .group-input-row {
+  border-radius: 18px;
+  background: var(--nt-card);
+  border: 1px solid var(--border);
+}
+.wx-desktop .group-input-row:focus-within {
+  border-color: var(--qp-accent);
+  box-shadow: 0 0 0 3px var(--qp-accent-soft);
+}
+.wx-desktop .group-send-btn { border-radius: 999px; background: var(--qp-accent); color: #fff; }
+.wx-desktop .group-send-btn:hover:not(:disabled) { background: var(--qp-accent-hover); }
+
+/* ---- 设置/弹窗/控件：暖导航 + 白卡选中 ---- */
+.wx-desktop .modal-card { border-radius: 18px; }
+.wx-desktop .settings-nav-col { background: var(--nt-rail); }
+.wx-desktop .settings-nav-item { border-radius: 10px; }
+.wx-desktop .settings-nav-item.active {
+  background: var(--nt-card);
+  color: var(--text-main);
+  box-shadow: 0 1px 4px rgba(74, 64, 52, 0.14), inset 0 0 0 1px var(--border);
+}
+.wx-desktop .settings-nav-item.active .settings-nav-icon { color: var(--qp-accent); }
+.wx-desktop .settings-tab-body .appearance-section,
+.wx-desktop .settings-tab-body .notify-sound-panel,
+.wx-desktop .settings-tab-body .setting-row,
+.wx-desktop .settings-tab-body .setting-field,
+.wx-desktop .wx-pools-head-card,
+.wx-desktop .wx-pool-card { border-radius: 14px; background: var(--nt-card); }
+.wx-desktop .btn { height: 32px; border-radius: 10px; }
+.wx-desktop .btn.primary { background: var(--qp-accent); border-color: var(--qp-accent); }
+.wx-desktop .btn.primary:hover:not(:disabled) { background: var(--qp-accent-hover); border-color: var(--qp-accent-hover); }
+.wx-desktop .modal-input,
+.wx-desktop select.modal-input,
+.wx-desktop textarea.modal-input { border-radius: 10px; }
+.wx-desktop .modal-input:focus {
+  border-color: var(--qp-accent);
+  box-shadow: 0 0 0 3px var(--qp-accent-soft);
+}
+.wx-desktop .wx-plus-menu { border-radius: 16px; }
+
+/* =====================================================================
+   0.9.6.1 界面重新架构：QwenPaw 式左导航 + 工作区（DOM 重构，非换色）
+   旧架构：全宽顶栏 / 平台栏 / 账号栏 / 舞台 横向并列。
+   新架构：全高左导航（品牌·命令·主导航·平台·账户设置）
+           + 工作区列（工作区栏 / 账号列表·舞台·分屏）。
+   约束：按钮 id/data-* 不变；stage 仍是 .wx-workspace-body 直接子级，
+   网页 bounds 实测 stage 矩形同步；折叠左导航为 64px 图标栏；
+   账号栏 324px 与舞台结构不变；移动端不受影响（.qp-shell 仅桌面）。
+   ===================================================================== */
+.desktop-shell.wx-desktop.qp-shell {
+  flex-direction: row;
+  align-items: stretch;
+}
+.wx-desktop.qp-shell .qp-sidebar {
+  position: relative;
+  width: var(--wx-rail-w, 212px);
+  flex: 0 0 var(--wx-rail-w, 212px);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 12px 12px;
+  background: var(--nt-rail) !important;
+  border-right: 1px solid var(--border);
+  overflow: hidden;
+  z-index: 5;
+  user-select: none;
+}
+.wx-desktop.qp-shell .qp-workspace {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.wx-desktop.qp-shell .qp-workspace-body { flex: 1 1 auto; min-height: 0; }
+.wx-desktop.qp-shell .qp-brand {
+  display: flex; align-items: center; gap: 10px;
+  padding: 2px 6px 10px;
+  min-height: 48px;
+}
+.wx-desktop.qp-shell .qp-brand .glass-topbar-brand-img { width: 36px; height: 36px; border-radius: 10px; }
+.wx-desktop.qp-shell .qp-brand-text { display: flex; flex-direction: column; min-width: 0; }
+.wx-desktop.qp-shell .qp-brand-name { font-size: 16px; font-weight: 750; color: var(--text-main); line-height: 1.2; }
+.wx-desktop.qp-shell .qp-brand-sub { font-size: 11px; color: var(--text-sub); white-space: nowrap; }
+.wx-desktop.qp-shell .qp-command {
+  width: 100%; height: 36px; flex: 0 0 36px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--nt-card); color: var(--text-sub);
+  font-size: 12.5px; cursor: pointer;
+}
+.wx-desktop.qp-shell .qp-command:hover { color: var(--text-main); border-color: var(--border-strong); }
+.wx-desktop.qp-shell .qp-nav-section {
+  padding: 12px 10px 5px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+  color: var(--text-sub);
+}
+.wx-desktop.qp-shell .qp-primary-nav { display: flex; flex-direction: column; gap: 2px; }
+.wx-desktop.qp-shell .qp-primary-nav .qp-nav-section { padding-top: 8px; }
+.wx-desktop.qp-shell .qp-nav-item {
+  width: 100%; height: 40px; flex: 0 0 40px;
+  display: flex; align-items: center; gap: 10px;
+  padding: 0 12px;
+  border: none; border-radius: 10px;
+  background: transparent; color: var(--text-sub);
+  font-size: 13.5px; font-weight: 550; text-align: left; cursor: pointer;
+  box-shadow: none;
+}
+.wx-desktop.qp-shell .qp-nav-item svg { width: 17px; height: 17px; flex-shrink: 0; }
+.wx-desktop.qp-shell .qp-nav-item:hover { background: var(--nt-hover); color: var(--text-main); }
+.wx-desktop.qp-shell .qp-nav-item.active {
+  background: var(--nt-card); color: var(--qp-accent); font-weight: 700;
+  box-shadow: 0 1px 4px rgba(74, 64, 52, 0.14), inset 0 0 0 1px var(--border), inset 3px 0 0 var(--qp-accent);
+}
+.wx-desktop.qp-shell .qp-nav-item .wx-chip-unread { margin-left: auto; }
+/* 平台导航：左导航内的行式列表（原 72px 平台栏解散并入） */
+.wx-desktop.qp-shell .qp-platform-nav.wx-rail.lg-dock-rail {
+  width: auto; flex: 1 1 auto; min-height: 0;
+  padding: 0 !important; gap: 4px !important;
+  background: transparent !important; border-right: none;
+  align-items: stretch;
+}
+:root[data-platform="windows"] .wx-desktop.qp-shell .qp-platform-nav.wx-rail { background: transparent !important; }
+.wx-desktop.qp-shell .qp-platform-nav .wx-rail-nav { align-items: stretch; overflow: hidden; }
+.wx-desktop.qp-shell .qp-platform-nav .wx-rail-btn {
+  width: 100%; max-width: none; height: 40px; flex: 0 0 40px;
+  flex-direction: row; justify-content: flex-start; gap: 10px;
+  padding: 0 12px; border-radius: 10px;
+  color: var(--text-sub); font-size: 13px;
+}
+.wx-desktop.qp-shell .qp-platform-nav .wx-rail-label {
+  max-width: none; font-size: 13px; font-weight: 550; text-align: left;
+}
+.wx-desktop.qp-shell .qp-platform-nav .lg-dock-app-tile { width: 24px; height: 24px; border-radius: 7px; }
+.wx-desktop.qp-shell .qp-platform-nav .lg-dock-provider-logo { width: 17px; height: 17px; }
+.wx-desktop.qp-shell .qp-platform-nav .wx-rail-util-btn,
+.wx-desktop.qp-shell .qp-platform-nav .lg-dock-pager-btn,
+.wx-desktop.qp-shell .qp-platform-nav .wx-rail-dock-toggle { width: 100%; height: 32px; flex: 0 0 32px; border-radius: 10px; }
+.wx-desktop.qp-shell .qp-platform-nav .lg-dock-domain-stack,
+.wx-desktop.qp-shell .qp-platform-nav .lg-dock-domain-switch { width: 100%; }
+.wx-desktop.qp-shell .qp-platform-nav .lg-dock-domain-switch { display: flex; }
+.wx-desktop.qp-shell .qp-platform-nav .lg-dock-domain-btn { flex: 1; height: 32px; }
+/* 左导航底部：同步 / 主题·大脑 / 账户·设置·折叠 */
+.wx-desktop.qp-shell .qp-sidebar-footer {
+  flex: 0 0 auto;
+  display: flex; flex-direction: column; gap: 8px;
+  padding-top: 10px; margin-top: 4px;
+  border-top: 1px solid var(--border);
+}
+.wx-desktop.qp-shell .qp-sync { width: 100%; height: 34px; justify-content: flex-start; padding: 0 12px; border-radius: 10px; }
+.wx-desktop.qp-shell .qp-footer-row { display: flex; align-items: center; gap: 6px; }
+.wx-desktop.qp-shell .qp-theme-seg { flex: 1; justify-content: space-between; }
+.wx-desktop.qp-shell .qp-account { flex: 1; min-width: 0; height: 36px; justify-content: flex-start; border-radius: 10px; }
+.wx-desktop.qp-shell .qp-sidebar .glass-icon-pill { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 10px; }
+.wx-desktop.qp-shell .qp-update { height: 36px; padding: 0 10px; border-radius: 10px; }
+/* 工作区栏：只剩上下文标题 / 分屏模式 / 窗口控制 */
+.wx-desktop.qp-shell .qp-workspace-bar.glass-topbar {
+  height: 48px; flex: 0 0 48px;
+  padding: 0 8px 0 18px;
+}
+.wx-desktop.qp-shell .qp-workspace-title { font-size: 14px; font-weight: 700; color: var(--text-main); margin-right: 14px; }
+.wx-desktop.qp-shell .qp-workspace-bar .lg-topbar-chip {
+  height: 30px; align-self: center; border-radius: 8px; padding: 0 12px;
+}
+/* 折叠态：64px 图标栏，标签全隐，功能入口保留 */
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed { padding: 14px 10px 12px; align-items: center; }
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-nav-label,
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-brand-text,
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .wx-rail-label { display: none !important; }
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-brand { justify-content: center; padding-left: 0; padding-right: 0; }
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-command,
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-nav-item,
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-platform-nav .wx-rail-btn,
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-sync { justify-content: center; padding: 0; }
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-footer-row { flex-direction: column; }
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-theme-seg { flex-direction: column; }
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-account { flex: 0 0 36px; width: 36px; justify-content: center; padding: 0; }
+.wx-desktop.qp-shell .qp-sidebar .wx-rail-resizer { position: absolute; top: 0; right: 0; bottom: 0; width: 6px; margin: 0; z-index: 25; }
+/* 分屏右栏不随左导航宽度变量变化，保持 72px */
+.wx-desktop.qp-shell .wx-rail.wx-split-right-rail.lg-dock-rail { width: 72px; flex: 0 0 72px; }

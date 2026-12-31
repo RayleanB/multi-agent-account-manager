@@ -396,7 +396,7 @@ async function refreshProxyHealth(providerId: ProviderId): Promise<void> {
   }
 }
 
-const ICON_PROXY_STATUS = `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M2.3 8h11.4"/><path d="M8 2a8.6 8.6 0 0 1 2.4 6A8.6 8.6 0 0 1 8 14a8.6 8.6 0 0 1-2.4-6A8.6 8.6 0 0 1 8 2z"/></svg>`;
+const ICON_PROXY_STATUS = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.3 2.3 3.4 5.2 3.4 8.5s-1.1 6.2-3.4 8.5c-2.3-2.3-3.4-5.2-3.4-8.5S9.7 5.8 12 3.5z"/></svg>`;
 
 type SettingsTab = "general" | "appearance" | "automation" | "notifications" | "integrations" | "network";
 
@@ -2036,44 +2036,44 @@ const EXTERNAL_AGENT_PRESETS: Array<{
   },
 ];
 
-const ICON_REFRESH = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>`;
-const ICON_EDIT = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`;
-const ICON_TRASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
+const ICON_REFRESH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3.5V8h-4.5"/></svg>`;
+const ICON_EDIT = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 18.5 9.5 9 19l-4.5 1L5.5 15.5z"/><path d="m12.5 7.5 4 4"/></svg>`;
+const ICON_TRASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>`;
 const ICON_USER_PLUS = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>`;
-const ICON_UPDATE = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
-const ICON_SETTINGS = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
-const ICON_THEME_DARK = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
-const ICON_THEME_LIGHT = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="6.34" y1="17.66" x2="4.93" y2="19.07"/><line x1="19.07" y1="4.93" x2="17.66" y2="6.34"/></svg>`;
-const ICON_THEME_SYSTEM = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`;
-const ICON_BOLT = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
-const ICON_SORT = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg>`;
-const ICON_GROUP = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.5" r="3"/><path d="M6.8 20v-1.6A4.6 4.6 0 0 1 11.4 13.8h1.2a4.6 4.6 0 0 1 4.6 4.6V20"/><circle cx="5.2" cy="10" r="2.2"/><path d="M2 19.5v-.9a3.2 3.2 0 0 1 2.7-3.15"/><circle cx="18.8" cy="10" r="2.2"/><path d="M22 19.5v-.9a3.2 3.2 0 0 0-2.7-3.15"/></svg>`;
+const ICON_UPDATE = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10M7.5 10 12 14.5 16.5 10"/><path d="M4.5 17.5v1A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5v-1"/></svg>`;
+const ICON_SETTINGS = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>`;
+const ICON_THEME_DARK = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg>`;
+const ICON_THEME_LIGHT = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.8"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></svg>`;
+const ICON_THEME_SYSTEM = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20.5h6M12 16.5v4"/></svg>`;
+const ICON_BOLT = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2.5 4.5 13.5H11L9.8 21.5 18.5 10H12z"/></svg>`;
+const ICON_SORT = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h13M4 12h9M4 18h5"/><path d="m17.5 15 2.5 3 2.5-3"/></svg>`;
+const ICON_GROUP = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><path d="M15.5 5.9a3.2 3.2 0 0 1 0 5.4M17.8 15.3c1.5.7 2.4 2 2.7 4.2"/></svg>`;
 const ICON_PIN = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/><line x1="12" x2="12" y1="7" y2="13"/><line x1="15" x2="9" y1="10" y2="10"/></svg>`;
-const ICON_SYNC = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`;
+const ICON_SYNC = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 8.5A8 8 0 0 0 5.6 6L4 7.6M4 3.5v4.1h4.1M4 15.5a8 8 0 0 0 14.4 2.5L20 16.4M20 20.5v-4.1h-4.1"/></svg>`;
 const ICON_QR_SCAN = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" x2="17" y1="12" y2="12"/></svg>`;
 const ICON_COPY = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
 const ICON_QUOTE = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6a4 4 0 0 1-4 4Z"/><path d="M20 17h-4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6a4 4 0 0 1-4 4Z"/></svg>`;
-const ICON_SEARCH = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`;
+const ICON_SEARCH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-3.8-3.8"/></svg>`;
 const ICON_EXPORT = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>`;
-const ICON_CONTACTS = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`;
-const ICON_ME = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>`;
-const ICON_PLUS = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
+const ICON_CONTACTS = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><circle cx="12" cy="10" r="2.6"/><path d="M7.5 17.5c.8-2 2.5-3 4.5-3s3.7 1 4.5 3"/></svg>`;
+const ICON_ME = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.9-3.4 3.7-5 7-5s6.1 1.6 7 5"/></svg>`;
+const ICON_PLUS = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>`;
 const ICON_GRIP_SIX = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="3.5" r="1.3"/><circle cx="10.5" cy="3.5" r="1.3"/><circle cx="5.5" cy="8" r="1.3"/><circle cx="10.5" cy="8" r="1.3"/><circle cx="5.5" cy="12.5" r="1.3"/><circle cx="10.5" cy="12.5" r="1.3"/></svg>`;
-const ICON_CHAT_BUBBLE = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`;
+const ICON_CHAT_BUBBLE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3h-11A2.5 2.5 0 0 0 4 5.5v8A2.5 2.5 0 0 0 6.5 16H9l-1.2 4.2L13 16h4.5A2.5 2.5 0 0 0 20 13.5z"/><path d="M8.5 9.5h.01M12 9.5h.01M15.5 9.5h.01" stroke-width="2.6"/></svg>`;
 const ICON_MORE_DOTS = `<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>`;
-const ICON_PANEL_LEFT_CLOSE = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/><polyline points="14 9 11 12 14 15"/></svg>`;
-const ICON_PANEL_RIGHT_OPEN = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="15" y1="3" x2="15" y2="21"/><polyline points="11 9 8 12 11 15"/></svg>`;
-const ICON_PANEL_RIGHT_CLOSE = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="15" y1="3" x2="15" y2="21"/><polyline points="10 9 13 12 10 15"/></svg>`;
+const ICON_PANEL_LEFT_CLOSE = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M9.5 4v16M16.5 9.5 14 12l2.5 2.5"/></svg>`;
+const ICON_PANEL_RIGHT_OPEN = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M14.5 4v16M10.5 9.5 8 12l2.5 2.5"/></svg>`;
+const ICON_PANEL_RIGHT_CLOSE = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M14.5 4v16M8.5 9.5 11 12l-2.5 2.5"/></svg>`;
 const ICON_CHEVRON_DOWN = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
 const ICON_CHEVRON_RIGHT = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`;
 const ICON_WIN_MIN = `<svg width="10" height="10" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.4"><line x1="2" y1="6" x2="10" y2="6"/></svg>`;
 const ICON_WIN_MAX = `<svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="2.5" y="2.5" width="7" height="7" rx="0.8"/></svg>`;
 const ICON_WIN_CLOSE = `<svg width="10" height="10" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5"/></svg>`;
-const ICON_DASHBOARD = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>`;
+const ICON_DASHBOARD = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>`;
 const ICON_TEMPLATE = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>`;
 const ICON_HISTORY = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>`;
-const ICON_BRAIN = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/><path d="M17.599 6.5a3 3 0 0 0 .399-1.375"/><path d="M6.003 5.125A3 3 0 0 0 6.401 6.5"/><path d="M3.477 10.896a4 4 0 0 1 .585-.396"/><path d="M19.938 10.5a4 4 0 0 1 .585.396"/><path d="M6 18a4 4 0 0 1-1.967-.516"/><path d="M19.967 17.484A4 4 0 0 1 18 18"/></svg>`;
-const ICON_NOTEBOOK_SM = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="8" y1="7" x2="15" y2="7"/></svg>`;
+const ICON_BRAIN = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 4A3.5 3.5 0 0 0 6 7.5c-1.7.6-2.5 2-2.5 3.5 0 1 .4 1.9 1 2.5C4.2 15.6 5.6 18 8 18h1.5z"/><path d="M14.5 4A3.5 3.5 0 0 1 18 7.5c1.7.6 2.5 2 2.5 3.5 0 1-.4 1.9-1 2.5.3 2.1-1.1 4.5-3.5 4.5h-1.5z"/><path d="M12 4v14"/></svg>`;
+const ICON_NOTEBOOK_SM = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h13.5v17H6z"/><path d="M6 3.5A1.5 1.5 0 0 0 4.5 5v14A1.5 1.5 0 0 0 6 20.5"/><path d="M9.5 8h6M9.5 12h4"/></svg>`;
 // 设置左导航图标（Notion 式：15px 线性图标，统一 1.8 线宽）
 const SETTINGS_TAB_ICONS: Record<string, string> = {
   general: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2.2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="7" cy="18" r="2.2"/></svg>`,
@@ -2625,11 +2625,14 @@ const DESKTOP_SOCIAL_SWITCH_MODE_KEY = "maam_desktop_social_switch_mode_v1";
 const DESKTOP_SOCIAL_ENABLED_KEY = "maam_desktop_social_enabled_v1";
 const SYNC_INCLUDE_PROXY_KEY = "maam_sync_include_proxy";
 const SYNC_INCLUDE_FULL_CONFIG_KEY = "maam_sync_include_full_config_v1";
-const DESKTOP_RAIL_DEFAULT_W = 44;
-const DESKTOP_RAIL_MIN_W = 40;
-const DESKTOP_RAIL_MAX_W = 64;
+// 0.9.6.1 重新架构：左导航侧栏（品牌/主导航/平台/账户设置）展开 212px，
+// 折叠为 64px 图标栏。railVisible 语义变为「侧栏展开」，railWidth 为展开宽。
+const DESKTOP_RAIL_DEFAULT_W = 212;
+const DESKTOP_RAIL_MIN_W = 180;
+const DESKTOP_RAIL_MAX_W = 260;
+const DESKTOP_SIDEBAR_COLLAPSED_W = 64;
 const DESKTOP_LIST_MINI_W = 64;
-const DESKTOP_RAIL_COLLAPSE_THRESHOLD = 36;
+const DESKTOP_RAIL_COLLAPSE_THRESHOLD = 120;
 const DESKTOP_LIST_DEFAULT_W = 324;
 const DESKTOP_LIST_MIN_W = 180;
 const DESKTOP_LIST_MAX_W = 400;
@@ -2821,8 +2824,8 @@ function loadDesktopSidebarLayout(): DesktopSidebarLayout {
       railVisible: typeof p.railVisible === "boolean" ? p.railVisible : true,
       listVisible: typeof p.listVisible === "boolean" ? p.listVisible : true,
       railWidth:
-        typeof p.railWidth === "number" && Number.isFinite(p.railWidth)
-          ? Math.max(DESKTOP_RAIL_MIN_W, Math.min(DESKTOP_RAIL_MAX_W, Math.round(p.railWidth)))
+        typeof p.railWidth === "number" && Number.isFinite(p.railWidth) && p.railWidth >= DESKTOP_RAIL_MIN_W
+          ? Math.min(DESKTOP_RAIL_MAX_W, Math.round(p.railWidth))
           : DESKTOP_RAIL_DEFAULT_W,
       listWidth: (() => {
         const stored =
@@ -2881,7 +2884,9 @@ function saveDesktopSidebarLayout(): void {
 }
 
 function getEffectiveRailWidth(): number {
-  return desktopSidebarLayout.railVisible ? DESKTOP_RAIL_DEFAULT_W : 0;
+  return desktopSidebarLayout.railVisible
+    ? desktopSidebarLayout.railWidth
+    : DESKTOP_SIDEBAR_COLLAPSED_W;
 }
 
 function getEffectiveListWidth(): number {
@@ -3076,15 +3081,15 @@ function applyDesktopSidebarDom(animate = false): void {
   shell.style.setProperty("--wx-list-search-pl", `${listSearchPl}px`);
   shell.style.setProperty("--wx-stage-header-pl", `${stageHeaderPl}px`);
 
-  const rail = shell.querySelector<HTMLElement>(".wx-left-rail");
+  const rail = shell.querySelector<HTMLElement>(".qp-sidebar");
   if (rail) {
     rail.classList.toggle("is-collapsed", !desktopSidebarLayout.railVisible);
-    rail.classList.toggle("is-compact", rw > 0 && rw <= 58);
-    rail.classList.toggle("is-wide", rw >= 95);
+    rail.classList.toggle("is-compact", !desktopSidebarLayout.railVisible);
+    rail.classList.toggle("is-wide", desktopSidebarLayout.railVisible);
   }
   const railResizer = shell.querySelector<HTMLElement>("#wx-rail-resizer");
   if (railResizer) {
-    railResizer.style.display = desktopSidebarLayout.railVisible ? "" : "none";
+    railResizer.style.display = "";
   }
 
   const listCol = shell.querySelector<HTMLElement>(".wx-middle-col");
@@ -3520,14 +3525,14 @@ let lastDockNavAvailHeight = 0;
 let lastSplitRightNavAvailHeight = 0;
 let lastDockWheelAt = 0;
 
-// 平台栏现行尺寸（styles.css 末尾改版块）：图标钮 34px、nav 间距 6px、nav 上下 padding 各 2px。
-const DOCK_ENTRY_PITCH = 40; // 34 + 6
-const DOCK_PAGER_RESERVE = 34; // 翻页钮 28 + rail gap 6
+// 平台导航行高：左导航内为 40px 行（pitch 44），分屏右栏仍为 54px 钮（pitch 58）。
+const DOCK_ENTRY_PITCH = 44;
+const DOCK_RIGHT_ENTRY_PITCH = 58;
+const DOCK_PAGER_RESERVE = 38;
 
-function dockNavCapacity(availNavH: number, reservePager: boolean): number {
+function dockNavCapacity(availNavH: number, reservePager: boolean, pitch = DOCK_ENTRY_PITCH): number {
   const usable = availNavH - (reservePager ? DOCK_PAGER_RESERVE : 0);
-  // n 项占 n*34 + (n-1)*6 + nav padding 4 <= usable
-  return Math.max(2, Math.floor((usable + 2) / DOCK_ENTRY_PITCH));
+  return Math.max(2, Math.floor((usable + 2) / pitch));
 }
 
 function computeDockNavAvailableHeight(selector = ".wx-left-rail.lg-dock-rail"): number {
@@ -3548,7 +3553,7 @@ function computeDockNavAvailableHeight(selector = ".wx-left-rail.lg-dock-rail"):
   // 首帧无 DOM 时按现行布局估算：外壳 padding 28 + 顶栏 40 + gap 14 = 82；
   // 左栏再扣 rail padding 16 + util 40 + domain 区 60 + nav padding 4；
   // 右栏扣 rail padding 20 + 切换钮 30 + footer 约 169 + nav padding 4。
-  return Math.max(96, window.innerHeight - (isRight ? 305 : 202));
+  return Math.max(96, window.innerHeight - (isRight ? 305 : 470));
 }
 
 let lastSyncedDesktopOverlayActive = false;
@@ -4330,8 +4335,8 @@ function renderGroupAvatarGrid(
 }
 
 function renderAppLogoSvg(className: string): string {
-  // logo：三张等大圆角卡片错位叠放（前面完整露出、后面只露边）= 多账号叠放；Google 式几何四色、扁平无渐变。
-  return `<svg class="${className}" viewBox="0 0 512 512" aria-label="${tHtml("叠号")}" role="img"><rect x="82" y="10" width="420" height="420" rx="92" fill="#fbbc04"/><rect x="46" y="46" width="420" height="420" rx="92" fill="#ea4335"/><rect x="10" y="82" width="420" height="420" rx="92" fill="#4285f4"/><circle cx="220" cy="238" r="56" fill="#ffffff"/><path d="M108 452c10-90 54-126 112-126s102 36 112 126z" fill="#ffffff"/><circle cx="408" cy="408" r="60" fill="#34a853"/><path d="M408 378v60M378 408h60" stroke="#ffffff" stroke-width="24" stroke-linecap="round"/></svg>`;
+  // QwenPaw 式 logo：暖橙圆角底 + 白色爪印，右下叠卡小标保留「多账号叠放」。
+  return `<svg class="${className}" viewBox="0 0 512 512" aria-label="${tHtml("叠号")}" role="img"><rect x="16" y="16" width="480" height="480" rx="112" fill="#ff7f16"/><g fill="#ffffff"><ellipse cx="256" cy="318" rx="104" ry="82"/><ellipse cx="140" cy="222" rx="42" ry="58" transform="rotate(-18 140 222)"/><ellipse cx="216" cy="176" rx="44" ry="62" transform="rotate(-6 216 176)"/><ellipse cx="300" cy="176" rx="44" ry="62" transform="rotate(6 300 176)"/><ellipse cx="374" cy="222" rx="42" ry="58" transform="rotate(18 374 222)"/></g><rect x="330" y="352" width="132" height="132" rx="34" fill="#ffffff"/><rect x="352" y="374" width="88" height="88" rx="24" fill="#ffb26e"/><circle cx="396" cy="408" r="17" fill="#ffffff"/><path d="M366 462c4-24 15-34 30-34s26 10 30 34z" fill="#ffffff"/></svg>`;
 }
 
 function normalizeCloudProviderUi(provider?: CloudSyncProvider | null): "self_hosted" | "webdav" {
@@ -4472,6 +4477,7 @@ function renderDesktopLeftRail(state: ManagerSnapshot): string {
       html: `
         <button class="wx-rail-btn ${active ? "active" : ""} ${unsupported ? "is-unsupported" : ""}" data-chat-filter="${escapeHtml(p.id)}" title="${escapeHtml(tip)}" type="button" ${unsupported ? `disabled aria-disabled="true"` : ""}>
           <span class="wx-rail-icon">${iconInner}</span>
+          <span class="wx-rail-label">${escapeHtml(p.label)}</span>
         </button>
       `,
     };
@@ -4531,7 +4537,7 @@ function renderDesktopLeftRail(state: ManagerSnapshot): string {
   const navItemsHtml = visibleEntries.map((e) => e.html).join("");
 
   return `
-    <aside class="wx-rail wx-left-rail lg-dock-rail" data-wx-drag="1">
+    <section class="qp-platform-nav wx-rail wx-left-rail lg-dock-rail">
         ${
           allAiPills.length > 2
             ? `<button id="chat-filter-config-btn" class="wx-rail-util-btn" title="${tHtml("自定义分类显示与排序")}" type="button">
@@ -4544,8 +4550,7 @@ function renderDesktopLeftRail(state: ManagerSnapshot): string {
         ${navItemsHtml}
       </nav>
       ${pagerHtml}
-      ${desktopSidebarLayout.railVisible ? `<div class="wx-rail-footer wx-left-rail-footer">${renderRailToggleButton("wx-rail-util-btn")}</div>` : ""}
-    </aside>
+    </section>
   `;
 }
 
@@ -4559,11 +4564,11 @@ function renderDesktopSplitRightRail(
     hasAlert: Boolean(item.hasAlert),
   }));
   const availNavH = computeDockNavAvailableHeight(".wx-split-right-rail.lg-dock-rail");
-  const maxFitDirect = dockNavCapacity(availNavH, false);
+  const maxFitDirect = dockNavCapacity(availNavH, false, DOCK_RIGHT_ENTRY_PITCH);
   let visibleEntries = dockEntries;
   let pagerHtml = "";
   if (dockEntries.length > maxFitDirect) {
-    const pageSize = dockNavCapacity(availNavH, true);
+    const pageSize = dockNavCapacity(availNavH, true, DOCK_RIGHT_ENTRY_PITCH);
     const totalPages = Math.max(1, Math.ceil(dockEntries.length / pageSize));
     const curPage = Math.max(0, Math.min(totalPages - 1, desktopSplitRightRailPage));
     desktopSplitRightRailPage = curPage;
@@ -4652,17 +4657,83 @@ function renderDesktopSplitSocialListCol(
   `;
 }
 
-function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
+// 0.9.6.1 重新架构（QwenPaw 式）：全高左导航 + 右侧工作区。
+// 左导航：品牌 / 命令搜索 / 主导航（聊天·通讯录·代理池·笔记本·扩展）/
+// 平台导航（原平台栏）/ 底部（同步·主题·大脑·账户·设置·折叠）。
+// 工作区栏：当前工作区标题 / 分屏模式 / 远程 / 窗口控制。
+// 所有按钮 id 与 data-* 保持不变，事件绑定零改动；网页 bounds 仍由
+// syncDesktopLeftPaneWidthToBackend 实测 stage 矩形同步，不依赖栏宽常量。
+function renderQpSidebar(state: ManagerSnapshot): string {
   const isMac = state.platform === "macos";
   const kbdText = isMac ? "⌘K" : "Ctrl K";
   const syncInd = getCloudSyncIndicator(state);
-  const remoteCount = (state.remoteHosts ?? []).length;
   const unreadTotal = totalUnreadCount();
-  const winControls = renderWindowsCaptionControls(state.platform);
-
   const extCtx = buildDesktopExtensionContext(state);
   const rawSplitTab = findRawSplitExtensionTab();
   const extTabs = getDesktopExtensionTabs().filter((tab) => tab.id !== rawSplitTab?.id);
+  const extTabsHtml = extTabs
+    .map(
+      (tab) =>
+        `<button class="lg-topbar-chip qp-nav-item ${desktopTab === tab.id ? "active" : ""}" data-desktop-tab="${escapeHtml(tab.id)}" type="button"><span class="qp-nav-label">${escapeHtml(t(tab.label(extCtx)))}</span></button>`
+    )
+    .join("");
+  const acct = state.cloudAccount;
+  const loggedIn = Boolean(acct?.loggedIn);
+  const acctName = acct?.username?.trim() || "";
+  const initial = acctName ? acctName[0].toUpperCase() : "U";
+  const isPro = isEffectiveAccountPro(state);
+  const accountHtml = !loggedIn
+    ? `<button id="open-account-btn" class="glass-account-pill qp-account" title="${tHtml("登录或注册叠号账号")}" type="button"><span class="glass-account-icon">${ICON_ME}</span><span class="qp-nav-label">${tHtml("登录")}</span></button>`
+    : `<button id="open-account-btn" class="glass-account-pill qp-account is-logged-in" title="${tHtml("管理叠号账号：{0}", acctName)}" type="button"><span class="glass-account-avatar">${escapeHtml(initial)}</span><span class="glass-account-name qp-nav-label">${escapeHtml(acctName)}</span>${isPro ? `<span class="account-pro-badge qp-nav-label">PRO</span>` : ""}</button>`;
+  return `
+    <aside class="qp-sidebar" data-wx-drag="1" aria-label="${tHtml("主导航")}">
+      <div class="qp-brand" data-wx-drag="1">
+        <span class="glass-topbar-brand" title="${tHtml("叠号")}">${renderAppLogoSvg("glass-topbar-brand-img")}</span>
+        <span class="qp-brand-text qp-nav-label">
+          <span class="qp-brand-name">${tHtml("叠号")}</span>
+          <span class="qp-brand-sub">${tHtml("多账号工作台")}</span>
+        </span>
+      </div>
+      <button id="glass-cmd-palette-btn" class="glass-cmd-pill qp-command" title="${tHtml("打开快速命令与搜索")}" type="button">
+        <span class="qp-nav-label">${tHtml("命令与搜索")}</span>
+        <span class="glass-cmd-kbd qp-nav-label">${kbdText}</span>
+      </button>
+      <nav class="qp-primary-nav" aria-label="${tHtml("工作区")}">
+        <div class="qp-nav-section qp-nav-label">${tHtml("工作区")}</div>
+        <button class="lg-topbar-chip qp-nav-item ${desktopTab === "chats" ? "active" : ""}" data-desktop-tab="chats" type="button">${ICON_CHAT_BUBBLE}<span class="qp-nav-label">${tHtml("聊天")}</span>${unreadTotal > 0 ? `<span class="wx-chip-unread">${unreadTotal > 99 ? "99+" : unreadTotal}</span>` : ""}</button>
+        <button class="lg-topbar-chip qp-nav-item ${desktopTab === "contacts" ? "active" : ""}" data-desktop-tab="contacts" type="button">${ICON_CONTACTS}<span class="qp-nav-label">${tHtml("通讯录")}</span></button>
+        <button class="lg-topbar-chip qp-nav-item ${desktopTab === "pools" ? "active" : ""}" data-desktop-tab="pools" type="button">${ICON_PROXY_STATUS}<span class="qp-nav-label">${tHtml("代理池")}</span></button>
+        <button class="lg-topbar-chip qp-nav-item ${desktopTab === "notes" ? "active" : ""}" data-desktop-tab="notes" type="button">${ICON_NOTEBOOK_SM}<span class="qp-nav-label">${tHtml("笔记本")}</span></button>
+        ${extTabsHtml}
+      </nav>
+      <div class="qp-nav-section qp-nav-label">${tHtml("平台")}</div>
+      ${renderDesktopLeftRail(state)}
+      <div class="qp-sidebar-footer">
+        <button id="sync-btn" class="topbar-status-pill qp-sync" title="${escapeHtml(syncInd ? syncInd.tooltip : t("多端加密同步"))}" type="button"><span class="topbar-status-dot ${syncInd?.dotClass ?? "idle"}"></span><span class="qp-nav-label">${escapeHtml(syncInd ? syncInd.badgeText : t("同步"))}</span></button>
+        <div class="qp-footer-row">
+          <div class="glass-seg-pill qp-theme-seg" data-lg-lens="theme-seg" role="group" aria-label="${tHtml("主题切换")}">
+            <button class="glass-seg-btn icon-pill ${themeMode === "light" ? "active" : ""}" data-appearance-theme="light" title="${tHtml("白天")}" type="button">${ICON_THEME_LIGHT}</button>
+            <button class="glass-seg-btn icon-pill ${themeMode === "dark" ? "active" : ""}" data-appearance-theme="dark" title="${tHtml("夜晚")}" type="button">${ICON_THEME_DARK}</button>
+            <button class="glass-seg-btn icon-pill ${themeMode === "system" ? "active" : ""}" data-appearance-theme="system" title="${tHtml("跟随系统")}" type="button">${ICON_THEME_SYSTEM}</button>
+          </div>
+          <button id="rail-brain-btn" class="glass-icon-pill ${modal.kind === "brain" ? "active" : ""}" title="${tHtml("内置大脑 · 接入第三方模型与控制电脑")}" type="button">${ICON_BRAIN}${state.settings.computerUse?.enabled ? `<span class="brain-rail-dot" aria-hidden="true"></span>` : ""}</button>
+          ${updateState.result?.hasUpdate ? `<button id="check-update-btn" class="lg-topbar-chip qp-update active" title="${tHtml("发现新版本")}" type="button">${tHtml("更新")}</button>` : ""}
+        </div>
+        <div class="qp-footer-row qp-account-row">
+          ${accountHtml}
+          <button id="settings-btn" class="glass-icon-pill ${state.globalShortcutError || updateState.result?.hasUpdate ? "has-warn" : ""}" title="${state.globalShortcutError ? escapeHtml(state.globalShortcutError) : t("设置与外观")}" type="button">${ICON_SETTINGS}${state.globalShortcutError || updateState.result?.hasUpdate ? `<span class="warn-dot" aria-hidden="true"></span>` : ""}</button>
+          ${renderRailToggleButton("glass-icon-pill qp-collapse-btn")}
+        </div>
+      </div>
+      <div id="wx-rail-resizer" class="wx-col-resizer wx-rail-resizer" title="${tHtml("拖拽缩放左导航宽度（双击恢复默认，拖至最左折叠）")}"></div>
+    </aside>
+  `;
+}
+
+function renderQpWorkspaceBar(state: ManagerSnapshot): string {
+  const remoteCount = (state.remoteHosts ?? []).length;
+  const winControls = renderWindowsCaptionControls(state.platform);
+  const extCtx = buildDesktopExtensionContext(state);
   const splitExtTab = findSplitExtensionTab();
   const activeExtTab = findDesktopExtensionTab(desktopTab);
   const splitSegActive = desktopTab === "chats";
@@ -4677,56 +4748,28 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
           <button class="glass-seg-btn ${splitSegActive && desktopSplitViewMode === "right" ? "active" : ""}" data-split-view-mode="right" title="${tHtml("仅看右侧内容（收起左侧）")}" type="button">${escapeHtml(t(splitExtTab.railLabel?.(extCtx) ?? splitExtTab.label(extCtx)))}</button>
         </div>
       `;
-  const extTabsHtml = extTabs
-    .map(
-      (tab) =>
-        `<button class="lg-topbar-chip ${desktopTab === tab.id ? "active" : ""}" data-desktop-tab="${escapeHtml(tab.id)}" type="button">${escapeHtml(t(tab.label(extCtx)))}</button>`
-    )
-    .join("");
-
+  const title =
+    desktopTab === "chats"
+      ? t("聊天")
+      : desktopTab === "contacts"
+        ? t("通讯录")
+        : desktopTab === "pools"
+          ? t("代理池")
+          : desktopTab === "notes"
+            ? t("笔记本")
+            : activeExtTab
+              ? t(activeExtTab.label(extCtx))
+              : t("工作区");
   return `
-    <header class="glass-topbar" data-wx-drag="1">
+    <header class="glass-topbar qp-workspace-bar" data-wx-drag="1">
       <div class="glass-topbar-left" data-wx-drag="1">
-        <span class="glass-topbar-brand" title="${tHtml("叠号")}">${renderAppLogoSvg("glass-topbar-brand-img")}</span>
-        <span class="topbar-divider" aria-hidden="true"></span>
-        <div class="lg-topbar-nav-chips">
-          <button class="lg-topbar-chip ${desktopTab === "chats" ? "active" : ""}" data-desktop-tab="chats" type="button">${tHtml("聊天")}${unreadTotal > 0 ? `<span class="wx-chip-unread">${unreadTotal > 99 ? "99+" : unreadTotal}</span>` : ""}</button>
-          <button class="lg-topbar-chip ${desktopTab === "contacts" ? "active" : ""}" data-desktop-tab="contacts" type="button">${tHtml("通讯录")}</button>
-          <button class="lg-topbar-chip ${desktopTab === "pools" ? "active" : ""}" data-desktop-tab="pools" type="button">${tHtml("代理池")}</button>
-          <button class="lg-topbar-chip ${desktopTab === "notes" ? "active" : ""}" data-desktop-tab="notes" type="button">${tHtml("笔记本")}</button>
-          ${extTabsHtml}
-          ${splitModeControlHtml}
-        </div>
+        <span class="qp-workspace-title">${escapeHtml(title)}</span>
+        ${splitModeControlHtml}
       </div>
       <div class="glass-topbar-center">
-        <button id="sync-btn" class="topbar-status-pill ${syncInd?.dotClass === "online" ? "online" : ""}" title="${escapeHtml(syncInd ? syncInd.tooltip : t("多端加密同步"))}" type="button"><span class="topbar-status-dot ${syncInd?.dotClass ?? "idle"}"></span><span>${escapeHtml(syncInd ? syncInd.badgeText : t("同步"))}</span></button>
         ${remoteCount > 0 ? `<span class="wx-stage-route-pill" title="${tHtml("远程电脑")}">💻 ${remoteCount}</span>` : ""}
       </div>
       <div class="glass-topbar-right">
-        <button id="glass-cmd-palette-btn" class="glass-cmd-pill" title="${tHtml("打开快速命令与搜索")}" type="button">
-          <span>${tHtml("命令")}</span>
-          <span class="glass-cmd-kbd">${kbdText}</span>
-        </button>
-        <div class="glass-seg-pill" data-lg-lens="theme-seg" role="group" aria-label="${tHtml("主题切换")}">
-          <button class="glass-seg-btn icon-pill ${themeMode === "light" ? "active" : ""}" data-appearance-theme="light" title="${tHtml("白天")}" type="button">${ICON_THEME_LIGHT}</button>
-          <button class="glass-seg-btn icon-pill ${themeMode === "dark" ? "active" : ""}" data-appearance-theme="dark" title="${tHtml("夜晚")}" type="button">${ICON_THEME_DARK}</button>
-          <button class="glass-seg-btn icon-pill ${themeMode === "system" ? "active" : ""}" data-appearance-theme="system" title="${tHtml("跟随系统")}" type="button">${ICON_THEME_SYSTEM}</button>
-        </div>
-        ${(() => {
-          const acct = state.cloudAccount;
-          const loggedIn = Boolean(acct?.loggedIn);
-          const acctName = acct?.username?.trim() || "";
-          const initial = acctName ? acctName[0].toUpperCase() : "U";
-          const isPro = isEffectiveAccountPro(state);
-          if (!loggedIn) {
-            return `<button id="open-account-btn" class="glass-account-pill" title="${tHtml("登录或注册叠号账号")}" type="button"><span class="glass-account-icon">${ICON_ME}</span><span>${tHtml("登录")}</span></button>`;
-          }
-          return `<button id="open-account-btn" class="glass-account-pill is-logged-in" title="${tHtml("管理叠号账号：{0}", acctName)}" type="button"><span class="glass-account-avatar">${escapeHtml(initial)}</span><span class="glass-account-name">${escapeHtml(acctName)}</span>${isPro ? `<span class="account-pro-badge">PRO</span>` : ""}</button>`;
-        })()}
-        <span class="topbar-divider" aria-hidden="true"></span>
-        ${updateState.result?.hasUpdate ? `<button id="check-update-btn" class="lg-topbar-chip active" title="${tHtml("发现新版本")}" type="button">${tHtml("更新")}</button>` : ""}
-        <button id="rail-brain-btn" class="glass-icon-pill ${modal.kind === "brain" ? "active" : ""}" title="${tHtml("内置大脑 · 接入第三方模型与控制电脑")}" type="button">${ICON_BRAIN}${state.settings.computerUse?.enabled ? `<span class="brain-rail-dot" aria-hidden="true"></span>` : ""}</button>
-        <button id="settings-btn" class="glass-icon-pill ${state.globalShortcutError || updateState.result?.hasUpdate ? "has-warn" : ""}" title="${state.globalShortcutError ? escapeHtml(state.globalShortcutError) : t("设置与外观")}" type="button">${ICON_SETTINGS}${state.globalShortcutError || updateState.result?.hasUpdate ? `<span class="warn-dot" aria-hidden="true"></span>` : ""}</button>
         ${winControls}
       </div>
     </header>
@@ -5622,7 +5665,7 @@ function renderDesktopNotesTab(state: ManagerSnapshot, query: string): string {
 // chevron 折叠钮区分；箭头/title 随平台栏显隐变化。
 function renderRailToggleButton(extraClass: string): string {
   const visible = desktopSidebarLayout.railVisible;
-  const label = visible ? "隐藏平台栏" : "显示平台栏";
+  const label = visible ? "折叠左导航" : "展开左导航";
   return `<button class="${extraClass} wx-rail-toggle-btn ${visible ? "active" : ""}" data-toggle-desktop-pane="rail" title="${tHtml(label)}" aria-label="${tHtml(label)}" aria-pressed="${visible}" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="9.5" y1="4" x2="9.5" y2="20"/><polyline points="${visible ? "16.5 9.5 14 12 16.5 14.5" : "14 9.5 16.5 12 14 14.5"}"/></svg></button>`;
 }
 
@@ -5677,7 +5720,7 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
     <section class="middle-column wx-middle-col wx-mini-col">
       <button class="wx-mini-expand" data-toggle-desktop-pane="list" title="${tHtml("展开左侧列表")}" aria-label="${tHtml("展开左侧列表")}" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
       <div class="wx-mini-list account-list">${entriesHtml}${items}</div>
-      ${desktopSidebarLayout.railVisible ? "" : `<div class="wx-list-footer wx-mini-footer">${renderRailToggleButton("wx-mini-expand")}</div>`}
+      
     </section>`;
   }
   const extTab = findDesktopExtensionTab(desktopTab);
@@ -5747,7 +5790,7 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
       <div class="wx-list-scroll account-list">
         ${bodyHtml}
       </div>
-      ${desktopSidebarLayout.railVisible ? "" : `<div class="wx-list-footer">${renderRailToggleButton("wx-plus-btn")}</div>`}
+      
       <div id="wx-list-resizer" class="wx-col-resizer wx-list-resizer" title="${tHtml("拖拽缩放账号列表宽度（双击恢复默认，拖至最左收起）")}"></div>
     </section>
   `;
@@ -16389,16 +16432,17 @@ function renderNow(): void {
       ? buildDesktopExtensionContext(snapshot)
       : null;
     root.innerHTML = `
-      <div class="desktop-shell wx-desktop ${modal.kind !== "none" ? "has-modal" : ""} ${snapshot.platform === "windows" ? "is-windows" : snapshot.platform === "macos" ? "is-macos" : ""}">
+      <div class="desktop-shell wx-desktop qp-shell ${modal.kind !== "none" ? "has-modal" : ""} ${snapshot.platform === "windows" ? "is-windows" : snapshot.platform === "macos" ? "is-macos" : ""}">
         <div class="lg-blobs" aria-hidden="true">
           <div class="lg-blob lg-blob-1"></div>
           <div class="lg-blob lg-blob-2"></div>
           <div class="lg-blob lg-blob-3"></div>
         </div>
         <div class="wx-top-edge-drag" data-wx-drag="1" aria-hidden="true"></div>
-        ${renderDesktopTopCapsuleBar(snapshot)}
-        <div class="wx-workspace-body">
-          ${splitLeftVisible ? renderDesktopLeftRail(snapshot) : ""}
+        ${renderQpSidebar(snapshot)}
+        <div class="qp-workspace">
+        ${renderQpWorkspaceBar(snapshot)}
+        <div class="wx-workspace-body qp-workspace-body">
           ${!fullWidthExtStage && splitLeftVisible ? renderDesktopMiddleColumn(snapshot, provider) : ""}
           ${splitLeftVisible ? renderDesktopStageArea(snapshot, provider, isGroupsView) : ""}
           ${
@@ -16432,6 +16476,7 @@ function renderNow(): void {
                 })()
               : ""
           }
+        </div>
         </div>
         ${renderDesktopControlFloatingBar()}
         ${renderDesktopNoticeToast(snapshot)}
