@@ -1555,9 +1555,31 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
         if (!eligible) return false;
       }
       el.style.setProperty('background-color', COLOR, 'important');
-      el.style.setProperty('background-image', 'none', 'important');
+      // 大面积贴顶容器保留顶部淡出层次：原页面是白色渐变光晕，若只刷
+      // 实色+background-image:none，渐变就被抹平了（用户感觉渐变没了）。
+      // 改为同色系浅一档的色调在顶部柔和淡入实色，渐变可见且和谐；
+      // 嵌套容器顶部对齐时叠出的是同一条渐变，不会互相打架。
+      let image = 'none';
+      try {
+        const r = el.getBoundingClientRect();
+        if (
+          r.top <= 8 &&
+          r.height >= window.innerHeight * 0.5 &&
+          r.width >= window.innerWidth * 0.25
+        ) {
+          image = `linear-gradient(to bottom, ${tint(COLOR, 0.42)} 0, ${COLOR} 190px)`;
+        }
+      } catch (_) {}
+      el.style.setProperty('background-image', image, 'important');
       if (el.dataset) el.dataset.maamWebBg = COLOR;
       return true;
+    };
+    // 把颜色向白色混 tint 比例，得到同色系浅一档色调。
+    const tint = (hex, ratio) => {
+      const n = parseInt((hex || '').replace('#', ''), 16);
+      if (Number.isNaN(n)) return hex;
+      const mix = (c) => Math.round(c + (255 - c) * ratio);
+      return `rgb(${mix((n >> 16) & 255)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)})`;
     };
     const hexToRgba = (hex, alpha) => {
       const n = parseInt((hex || '').replace('#', ''), 16);
@@ -1594,7 +1616,9 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
         el.style.setProperty('background-color', 'transparent', 'important');
         el.style.setProperty(
           'background-image',
-          `linear-gradient(to ${isTop ? 'bottom' : 'top'}, ${COLOR} 0%, ${hexToRgba(COLOR, 0.65)} 55%, transparent 100%)`,
+          // 顶部用同色系浅色调起头再淡出：若直接 COLOR→transparent，
+          // 底下本就是 COLOR，渐变完全看不见，等于把原渐变去掉了。
+          `linear-gradient(to ${isTop ? 'bottom' : 'top'}, ${tint(COLOR, 0.42)} 0%, ${hexToRgba(COLOR, 0.88)} 55%, transparent 100%)`,
           'important'
         );
         if (el.dataset) {
@@ -1641,6 +1665,25 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
             paintFade(el, isTop);
             continue;
           }
+          // 贴底/贴顶的实色浅底宽条（如输入框下方白色容器条、顶栏）：
+          // 高度小、面积够不到候选门槛，采样也漏，专门在这里刷同色；
+          // 输入框本身是圆角卡片且不贴底，不会被误刷。
+          const solidBg = parseRgb((cs.backgroundColor || '').toLowerCase());
+          const stripRadius = parseFloat(cs.borderTopLeftRadius) || 0;
+          if (
+            r.height <= vh * 0.3 &&
+            isLight(solidBg) &&
+            solidBg.a > 0.5 &&
+            !(stripRadius >= 16 && r.width < vw * 0.95)
+          ) {
+            if (!(el.dataset && el.dataset.maamWebBg === COLOR &&
+                  el.style.getPropertyValue('background-color'))) {
+              el.style.setProperty('background-color', COLOR, 'important');
+              el.style.setProperty('background-image', 'none', 'important');
+              if (el.dataset) el.dataset.maamWebBg = COLOR;
+            }
+            continue;
+          }
           const backdrop = (cs.backdropFilter || cs.webkitBackdropFilter || 'none').trim();
           const bg = parseRgb((cs.backgroundColor || '').toLowerCase());
           if (backdrop !== 'none' && isLight(bg) && bg.a < 0.98) {
@@ -1664,6 +1707,21 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
           pseudoChecked += 1;
           checkPseudo(el, r, 'before');
           checkPseudo(el, r, 'after');
+        }
+        // 贴底宽条的伪元素白底（如输入框容器 ::after 白条）同样处理。
+        if (isBottom && r.height <= vh * 0.3 && pseudoChecked < 160) {
+          pseudoChecked += 1;
+          for (const which of ['before', 'after']) {
+            try {
+              const pcs = getComputedStyle(el, '::' + which);
+              if (!pcs || pcs.content === 'none' || pcs.content === 'normal') continue;
+              const pbg = parseRgb((pcs.backgroundColor || '').toLowerCase());
+              const pimg = (pcs.backgroundImage || 'none').toLowerCase();
+              if (isLight(pbg) || isLightGradient(pimg)) {
+                el.setAttribute('data-maam-web-bg-pseudo-' + which, COLOR);
+              }
+            } catch (_) {}
+          }
         }
       }
     };
@@ -1820,10 +1878,12 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
         }
       });
       document
-        .querySelectorAll('[data-maam-web-bg-fade-before], [data-maam-web-bg-fade-after]')
+        .querySelectorAll('[data-maam-web-bg-fade-before], [data-maam-web-bg-fade-after], [data-maam-web-bg-pseudo-before], [data-maam-web-bg-pseudo-after]')
         .forEach((el) => {
           el.removeAttribute('data-maam-web-bg-fade-before');
           el.removeAttribute('data-maam-web-bg-fade-after');
+          el.removeAttribute('data-maam-web-bg-pseudo-before');
+          el.removeAttribute('data-maam-web-bg-pseudo-after');
         });
       if (window.__maamWebBg && window.__maamWebBg.color === COLOR) {
         delete window.__maamWebBg;
@@ -1859,10 +1919,12 @@ const WEB_PAGE_BG_REMOVE_JS: &str = r##"(() => {
       }
     });
     document
-      .querySelectorAll('[data-maam-web-bg-fade-before], [data-maam-web-bg-fade-after]')
+      .querySelectorAll('[data-maam-web-bg-fade-before], [data-maam-web-bg-fade-after], [data-maam-web-bg-pseudo-before], [data-maam-web-bg-pseudo-after]')
       .forEach((el) => {
         el.removeAttribute('data-maam-web-bg-fade-before');
         el.removeAttribute('data-maam-web-bg-fade-after');
+        el.removeAttribute('data-maam-web-bg-pseudo-before');
+        el.removeAttribute('data-maam-web-bg-pseudo-after');
       });
     return marked.length;
   } catch (_) {
@@ -2340,7 +2402,9 @@ impl SessionManager {
        {{ background-color: {color} !important; background-image: none !important; }} \
        [data-maam-web-bg-fade-before]::before, [data-maam-web-bg-fade-after]::after \
        {{ background-color: transparent !important; \
-       background-image: linear-gradient(to bottom, {color} 0%, transparent 100%) !important; }}"
+       background-image: linear-gradient(to bottom, color-mix(in srgb, {color} 58%, white) 0%, {color} 55%, transparent 100%) !important; }} \
+       [data-maam-web-bg-pseudo-before]::before, [data-maam-web-bg-pseudo-after]::after \
+       {{ background-color: {color} !important; background-image: none !important; }}"
     )
   }
 
