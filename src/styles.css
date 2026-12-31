@@ -16560,18 +16560,6 @@ body.wx-split-dragging {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
-/* 网页背景色色板 */
-.web-bg-swatches { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-.web-bg-swatch {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 5px 10px 5px 6px; border-radius: 999px;
-  border: 1px solid var(--border); background: var(--nt-card);
-  color: var(--text-sub); font-size: 12px; cursor: pointer;
-}
-.web-bg-swatch:hover { color: var(--text-main); border-color: var(--border-strong); }
-.web-bg-swatch.active { color: var(--text-main); border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
-.web-bg-chip { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--border); }
-
 /* 平台栏折叠钮：展开时平台栏底部，隐藏时账号栏/窄条底部 */
 .wx-desktop .wx-rail-toggle-btn { flex: 0 0 auto; }
 .wx-desktop .wx-rail-toggle-btn.active { color: var(--text-main); }

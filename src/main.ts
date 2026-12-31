@@ -2372,18 +2372,8 @@ const ACCENT_PRESETS: Array<{ label: string; color: string }> = [
   { label: "极简灰", color: "#64748b" },
 ];
 
-export const WEB_BG_PRESETS: Array<{ label: string; color: string }> = [
-  { label: "关闭", color: "off" },
-  { label: "护眼绿", color: "#c7edcc" },
-  { label: "暖米", color: "#f5ecd7" },
-  { label: "浅灰", color: "#eef0f2" },
-  { label: "雾蓝", color: "#dde8f2" },
-  { label: "雾灰", color: "#d8d8d8" },
-];
-
 const DEFAULT_APPEARANCE: AppearanceConfig = {
   accent: "#2563eb",
-  webBg: "off",
   density: "comfortable",
   glassBlurPx: 28,
   reduceMotion: false,
@@ -2403,14 +2393,8 @@ function loadAppearanceConfig(): AppearanceConfig {
     const glassBlurPx = Number.isFinite(Number(parsed.glassBlurPx))
       ? Math.max(0, Math.min(60, Math.round(Number(parsed.glassBlurPx))))
       : DEFAULT_APPEARANCE.glassBlurPx;
-    const webBg =
-      typeof parsed.webBg === "string" &&
-      WEB_BG_PRESETS.some((p) => p.color === parsed.webBg)
-        ? parsed.webBg
-        : DEFAULT_APPEARANCE.webBg;
     return {
       accent,
-      webBg,
       density,
       glassBlurPx,
       reduceMotion: Boolean(parsed.reduceMotion),
@@ -2487,21 +2471,8 @@ function updateAppearanceConfig(patch: Partial<AppearanceConfig>, rerender = tru
     // ignore storage errors
   }
   applyAppearance();
-  if (patch.webBg !== undefined) {
-    void invoke("set_web_page_background", {
-      color: appearanceConfig.webBg === "off" ? null : appearanceConfig.webBg,
-    }).catch((e) => console.warn("[web-bg] invoke failed", e));
-  }
   if (rerender && snapshot) {
     rerenderPreservingScroll();
-  }
-}
-
-export function applySavedWebPageBackground(): void {
-  if (appearanceConfig.webBg !== "off") {
-    void invoke("set_web_page_background", { color: appearanceConfig.webBg }).catch(
-      () => {}
-    );
   }
 }
 
@@ -9306,18 +9277,6 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
           <label class="appearance-custom-color-label" title="${tHtml("自定义强调色")}">
             <input id="appearance-custom-accent" class="appearance-custom-color-input" type="color" value="${escapeHtml(appearanceConfig.accent)}" />
           </label>
-        </div>
-      </div>
-      <div class="appearance-section">
-        <div>
-          <div class="appearance-title">${tHtml("网页背景色")}</div>
-          <div class="appearance-sub">${tHtml("给账号网页外层背景换上护眼色，内容卡片保持原样；关闭恢复网页原色")}</div>
-        </div>
-        <div class="web-bg-swatches">
-          ${WEB_BG_PRESETS.map(
-            (p) =>
-              `<button class="web-bg-swatch ${appearanceConfig.webBg === p.color ? "active" : ""}" data-appearance-web-bg="${p.color}" title="${escapeHtml(t(p.label))}" type="button"><span class="web-bg-chip" style="background:${p.color === "off" ? "linear-gradient(135deg,#fff 55%,#d84a42 55%,#d84a42 65%,#fff 65%)" : p.color};"></span><span>${escapeHtml(t(p.label))}</span></button>`
-          ).join("")}
         </div>
       </div>
       <div class="appearance-section">
@@ -27184,12 +27143,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       });
     }
   });
-  document.querySelectorAll<HTMLButtonElement>("[data-appearance-web-bg]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const webBg = btn.dataset.appearanceWebBg;
-      if (webBg) updateAppearanceConfig({ webBg });
-    });
-  });
   document.querySelectorAll<HTMLButtonElement>("[data-appearance-density]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const d = btn.dataset.appearanceDensity as AppearanceDensity | undefined;
@@ -28062,7 +28015,6 @@ async function bootstrap(): Promise<void> {
   syncAndroidDocumentZoom(clampUiZoomPercent(snapshot.settings.uiZoomPercent));
   applyTheme();
   applyAppearance();
-  applySavedWebPageBackground();
   await withBootTimeout(syncNativeLanguage(), 2000, "syncNativeLanguage").catch(() => {});
   syncViewModeFromSnapshot(snapshot);
   if (isMobilePlatform(snapshot.platform)) {

@@ -355,7 +355,6 @@ export type AppearanceDensity = "comfortable" | "compact";
 
 export interface AppearanceConfig {
   accent: string;
-  webBg: string;
   density: AppearanceDensity;
   glassBlurPx: number;
   reduceMotion: boolean;

@@ -1704,8 +1704,7 @@ impl SessionManager {
     .initialization_script(BACKGROUND_RAF_INIT_JS)
     .initialization_script(crate::site_adapters::NET_HOOK_INIT_JS)
     .initialization_script(desktop_bridge_js.to_string())
-    .initialization_script(external_links_script)
-    .initialization_script(self.web_page_bg_init_js());
+    .initialization_script(external_links_script);
 
     if key_for_load.provider_id.is_hark() {
       builder = builder
@@ -2069,9 +2068,6 @@ impl SessionManager {
             }
           );
           let _ = wv.eval(&sync_auto_js);
-          if let Some(bg_js) = mgr_for_load.web_page_bg_current_apply_js() {
-            let _ = wv.eval(&bg_js);
-          }
           if !handle_page_load {
             return;
           }
@@ -3402,14 +3398,7 @@ impl SessionManager {
       Some(tz_js) if !tz_js.trim().is_empty() => format!("{tz_js}\n{approve_js}"),
       _ => approve_js,
     };
-    // 网页背景色：移动端此前漏了 init 注入（set_web_page_background 在
-    // 移动端只存状态），导致手机上选了护眼色也不生效，这里补上。
-    let bg_js = self.web_page_bg_init_js();
-    if bg_js.trim().is_empty() {
-      Some(base)
-    } else {
-      Some(format!("{base}\n{bg_js}"))
-    }
+    Some(base)
   }
 
   #[cfg(mobile)]
