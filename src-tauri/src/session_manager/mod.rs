@@ -390,8 +390,9 @@ fn evaluate_account_quota(acc: &AccountRecord) -> AccountQuotaEval {
 }
 
 
-/// 移动端账号页原生顶栏三行标题（以换行分隔，Kotlin 侧拆行渲染）：
-/// 账号 · 平台 · 已使用% / 重置时间 · 额外额度 / 代理池信息。
+/// 移动端账号页原生顶栏两行标题（以换行分隔，Kotlin 侧拆行渲染）：
+/// 账号 · 平台 · 已使用% · 重置时间 / 额外额度 · 代理池信息。
+/// 两行塞进原单行顶栏高度，不拉高顶栏。
 /// 格式与桌面端顶栏一致（formatShortResetText / formatShortExtraText）。
 #[cfg(mobile)]
 pub(crate) fn mobile_account_header_title(
@@ -432,12 +433,6 @@ pub(crate) fn mobile_account_header_title(
         .map(|rem| format!("已使用 {}%", 100u8.saturating_sub(rem.min(100))))
     })
     .unwrap_or_default();
-
-  let mut line1 = format!("{} · {}", clean_line(&acc.alias), clean_line(provider_name));
-  if !used_text.is_empty() {
-    line1.push_str(" · ");
-    line1.push_str(&used_text);
-  }
 
   let reset_text = acc
     .quota_detail
@@ -531,18 +526,7 @@ pub(crate) fn mobile_account_header_title(
     })
     .unwrap_or_default();
 
-  let line2 = [reset_text, extra_text]
-    .into_iter()
-    .filter(|txt| !txt.is_empty())
-    .collect::<Vec<_>>()
-    .join(" · ");
-  let line2 = if line2.is_empty() {
-    "额度信息待同步".to_string()
-  } else {
-    line2
-  };
-
-  let line3 = if let Some(pool) = acc
+  let proxy_text = if let Some(pool) = acc
     .proxy_pool_id
     .as_deref()
     .map(str::trim)
@@ -586,7 +570,29 @@ pub(crate) fn mobile_account_header_title(
     "直连".to_string()
   };
 
-  format!("{line1}\n{line2}\n{line3}")
+  // 第一行：账号 · 平台 · 已使用% · 重置；第二行：额外 · 代理池。
+  let line1 = [
+    clean_line(&acc.alias),
+    clean_line(provider_name),
+    used_text,
+    reset_text.clone(),
+  ]
+  .into_iter()
+  .filter(|txt| !txt.is_empty())
+  .collect::<Vec<_>>()
+  .join(" · ");
+  let extra_or_placeholder = if extra_text.is_empty() && reset_text.is_empty() {
+    "额度信息待同步".to_string()
+  } else {
+    extra_text
+  };
+  let line2 = [extra_or_placeholder, proxy_text]
+    .into_iter()
+    .filter(|txt| !txt.is_empty())
+    .collect::<Vec<_>>()
+    .join(" · ");
+
+  format!("{line1}\n{line2}")
 }
 
 impl InnerState {

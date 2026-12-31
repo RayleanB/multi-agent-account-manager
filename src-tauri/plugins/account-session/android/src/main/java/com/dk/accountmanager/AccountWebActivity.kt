@@ -78,7 +78,6 @@ class AccountWebActivity : AppCompatActivity() {
 
     private lateinit var headerTitleView: TextView
     private lateinit var headerDetailView: TextView
-    private lateinit var headerProxyView: TextView
     private lateinit var backBtn: Button
     private lateinit var refreshBtn: Button
     private lateinit var closePopupBtn: Button
@@ -1354,9 +1353,11 @@ class AccountWebActivity : AppCompatActivity() {
             setBackgroundColor(Color.parseColor("#F1F3F4"))
             setPadding(dp(12), dp(8), dp(12), dp(8))
             minimumHeight = dp(56)
+            // 固定原单行顶栏高度（56dp），两行文字塞进按钮等高区，
+            // 加载中与加载后高度一致，不随标题行数变化。
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                dp(56),
             )
         }
 
@@ -1386,12 +1387,12 @@ class AccountWebActivity : AppCompatActivity() {
             }
         }
 
-        // 三行统一代理池行风格（12.5sp 灰字），在左右按钮之间
-        // 每行居中；整列与按钮等高（同为 MATCH_PARENT）。
+        // 两行统一代理池行风格，在左右按钮之间每行居中；
+        // 整列与按钮等高（同为 MATCH_PARENT），不拉高顶栏。
         val headerTextColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(10), dp(2), dp(10), dp(2))
+            setPadding(dp(8), 0, dp(8), 0)
             layoutParams = LinearLayout.LayoutParams(
                 0,
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1400,15 +1401,16 @@ class AccountWebActivity : AppCompatActivity() {
         }
         headerTitleView = TextView(this).apply {
             setTextColor(Color.parseColor("#3C4043"))
-            textSize = 12.5f
-            setLineSpacing(0f, 1.1f)
+            textSize = 12f
+            setLineSpacing(0f, 1.0f)
+            includeFontPadding = false
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                setAutoSizeTextTypeUniformWithConfiguration(10, 13, 1, TypedValue.COMPLEX_UNIT_SP)
+                setAutoSizeTextTypeUniformWithConfiguration(8, 12, 1, TypedValue.COMPLEX_UNIT_SP)
             }
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1417,41 +1419,24 @@ class AccountWebActivity : AppCompatActivity() {
         }
         headerDetailView = TextView(this).apply {
             setTextColor(Color.parseColor("#5F6368"))
-            textSize = 12.5f
-            setLineSpacing(0f, 1.1f)
+            textSize = 12f
+            setLineSpacing(0f, 1.0f)
+            includeFontPadding = false
             gravity = Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                setAutoSizeTextTypeUniformWithConfiguration(10, 13, 1, TypedValue.COMPLEX_UNIT_SP)
+                setAutoSizeTextTypeUniformWithConfiguration(8, 12, 1, TypedValue.COMPLEX_UNIT_SP)
             }
-            visibility = View.GONE
+            // 始终占位，标题未到时也不改变顶栏高度。
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(1) }
-        }
-        headerProxyView = TextView(this).apply {
-            setTextColor(Color.parseColor("#5F6368"))
-            textSize = 12.5f
-            setLineSpacing(0f, 1.1f)
-            gravity = Gravity.CENTER
-            textAlignment = View.TEXT_ALIGNMENT_CENTER
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                setAutoSizeTextTypeUniformWithConfiguration(10, 13, 1, TypedValue.COMPLEX_UNIT_SP)
-            }
-            visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(1) }
+            ).apply { topMargin = dp(2) }
         }
         headerTextColumn.addView(headerTitleView)
         headerTextColumn.addView(headerDetailView)
-        headerTextColumn.addView(headerProxyView)
 
         refreshBtn = Button(this).apply {
             textSize = 13f
@@ -1659,6 +1644,9 @@ class AccountWebActivity : AppCompatActivity() {
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             val bottomInset = maxOf(sysBars.bottom, ime.bottom)
             topBar.minimumHeight = dp(56) + sysBars.top
+            topBar.layoutParams = (topBar.layoutParams as LinearLayout.LayoutParams).apply {
+                height = dp(56) + sysBars.top
+            }
             topBar.setPadding(
                 dp(12) + sysBars.left,
                 dp(8) + sysBars.top,
@@ -2203,14 +2191,12 @@ class AccountWebActivity : AppCompatActivity() {
     }
 
     private fun setHeaderTitle(rawTitle: String) {
+        // 两行：账号·平台·已使用%·重置 / 额外·代理池。
+        // 旧三行标题兜底把后两行合并到第二行。
         val lines = rawTitle.split("\n")
         headerTitleView.text = lines.getOrNull(0).orEmpty()
-        val detail = lines.getOrNull(1).orEmpty()
+        val detail = lines.drop(1).filter { it.isNotBlank() }.joinToString(" · ")
         headerDetailView.text = detail.replace("个词元", "词元").replace("个口令", "口令")
-        headerDetailView.visibility = if (detail.isBlank()) View.GONE else View.VISIBLE
-        val proxy = lines.getOrNull(2).orEmpty()
-        headerProxyView.text = proxy
-        headerProxyView.visibility = if (proxy.isBlank()) View.GONE else View.VISIBLE
     }
 
     fun revealCommittedSession(switchSeq: Long, viewInstanceId: Long, title: String) {
