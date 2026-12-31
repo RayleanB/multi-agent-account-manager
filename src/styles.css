@@ -16729,3 +16729,121 @@ body.wx-split-dragging {
   .wx-desktop .wx-stage-title-wrap .wx-brand-tag { display: none; }
 }
 
+
+/* =====================================================================
+   QwenPaw 风格大版本 0.9.6.0
+   暖中性面 + 橙色强调（#FF7F16），左导航选中态橙色，
+   布局/功能/网页区 bounds 不变，仅管理器外壳视觉层。
+   ===================================================================== */
+:root {
+  --qp-accent: #ff7f16;
+  --qp-accent-hover: #ff9d4d;
+  --qp-accent-soft: rgba(255, 127, 22, 0.12);
+  --qp-accent-softer: rgba(255, 127, 22, 0.07);
+  --nt-rail: #f0ede6;
+  --nt-bg: #f9f8f4;
+  --nt-panel: #faf9f7;
+  --nt-card: #ffffff;
+  --nt-hover: rgba(20, 20, 19, 0.05);
+  --nt-active: rgba(255, 127, 22, 0.12);
+  --nt-seg-bg: rgba(20, 20, 19, 0.06);
+  --nt-seg-active: #ffffff;
+  --modal-footer-bg: #faf9f7;
+  --border: #eae8e7;
+  --border-strong: #d8d3cc;
+  --text-main: #23211e;
+  --text-sub: #6f6a63;
+  --text-muted: #9a948c;
+  --rail-bg: #f0ede6;
+  --list-bg: #f9f8f4;
+  --stage-bg: #faf9f7;
+  --glass-surface: #f9f8f4;
+  --glass-surface-strong: #ffffff;
+  --glass-border: #eae8e7;
+  --primary: #ff7f16;
+  --primary-hover: #f06f08;
+  --primary-soft: rgba(255, 127, 22, 0.12);
+  --accent: #ff7f16;
+}
+:root[data-theme="dark"] {
+  --qp-accent: #ff9d4d;
+  --qp-accent-hover: #ffb26e;
+  --qp-accent-soft: rgba(255, 157, 77, 0.16);
+  --qp-accent-softer: rgba(255, 157, 77, 0.09);
+  --nt-rail: #1a1a1a;
+  --nt-bg: #141414;
+  --nt-panel: #1f1f1f;
+  --nt-card: #262626;
+  --nt-hover: rgba(255, 255, 255, 0.06);
+  --nt-active: rgba(255, 157, 77, 0.16);
+  --nt-seg-bg: rgba(255, 255, 255, 0.08);
+  --nt-seg-active: #333333;
+  --modal-footer-bg: #1f1f1f;
+  --border: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --text-main: #f2efe9;
+  --text-sub: #c9c2b8;
+  --text-muted: #9a948c;
+  --rail-bg: #1a1a1a;
+  --list-bg: #141414;
+  --stage-bg: #1f1f1f;
+  --glass-surface: #1f1f1f;
+  --glass-surface-strong: #262626;
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --primary: #ff9d4d;
+  --primary-hover: #ffb26e;
+  --primary-soft: rgba(255, 157, 77, 0.18);
+  --accent: #ff9d4d;
+}
+/* 左导航（平台栏）：暖面 + 橙色选中 */
+.wx-desktop .wx-rail { background: var(--nt-rail); }
+.wx-desktop .wx-rail-btn.active,
+.wx-desktop .wx-rail-util-btn.active {
+  color: var(--qp-accent);
+  background: var(--qp-accent-soft);
+}
+.wx-desktop .wx-rail-btn,
+.wx-desktop .wx-rail-util-btn { border-radius: 10px; }
+/* 选中账号：橙色左边条 + 暖橙底 */
+.wx-desktop .wx-contact-row.account-row.active {
+  background: var(--qp-accent-softer);
+  box-shadow: inset 3px 0 0 var(--qp-accent);
+}
+.wx-desktop .wx-contact-row.account-row.active:hover { background: var(--qp-accent-soft); }
+.wx-desktop .wx-contact-row.account-row.active .wx-contact-name { color: var(--text-main); }
+.wx-desktop .wx-mini-acc.active { background: var(--qp-accent-softer); }
+.wx-desktop .wx-mini-acc.active .wx-mini-avatar {
+  box-shadow: 0 0 0 2px var(--qp-accent), 0 0 0 4px var(--qp-accent-soft);
+}
+.wx-desktop .wx-mini-acc.active .wx-mini-pct { color: var(--qp-accent); }
+:root[data-theme="dark"] .wx-desktop .wx-contact-row.account-row.active {
+  background: var(--qp-accent-softer);
+  box-shadow: inset 3px 0 0 var(--qp-accent);
+}
+:root[data-theme="dark"] .wx-desktop .wx-contact-row.account-row.active:hover { background: var(--qp-accent-soft); }
+:root[data-theme="dark"] .wx-desktop .wx-contact-row.account-row.active .wx-contact-name { color: var(--text-main); }
+:root[data-theme="dark"] .wx-desktop .wx-mini-acc.active { background: var(--qp-accent-softer); }
+:root[data-theme="dark"] .wx-desktop .wx-mini-acc.active .wx-mini-avatar {
+  box-shadow: 0 0 0 2px var(--qp-accent), 0 0 0 4px var(--qp-accent-soft);
+}
+:root[data-theme="dark"] .wx-desktop .wx-mini-acc.active .wx-mini-pct { color: var(--qp-accent); }
+/* 顶栏页签/药丸选中橙色 */
+.wx-desktop .glass-seg-btn.active { color: var(--qp-accent); }
+.wx-desktop .wx-stage-title-wrap .wx-qtd-extra { color: var(--qp-accent); }
+:root[data-theme="dark"] .wx-desktop .wx-stage-title-wrap .wx-qtd-extra { color: var(--qp-accent); }
+.wx-qtd-extra { color: var(--qp-accent); }
+:root[data-theme="dark"] .wx-qtd-extra { color: var(--qp-accent); }
+/* 卡片/弹窗/设置：暖白面 + 柔和圆角 */
+.wx-desktop .settings-tab-body .appearance-section,
+.wx-desktop .settings-tab-body .notify-sound-panel,
+.wx-desktop .settings-tab-body .setting-row,
+.wx-desktop .settings-tab-body .setting-field,
+.wx-desktop .wx-pools-head-card,
+.wx-desktop .wx-pool-card,
+.wx-desktop .wx-acc-overview { border-radius: 12px; }
+.wx-desktop .group-input-row { border-radius: 14px; }
+.wx-desktop .group-input-row:focus-within { border-color: var(--qp-accent); }
+.wx-desktop .group-bubble.user { background: var(--qp-accent); }
+/* 主按钮/焦点环橙色（管理器 UI，不影响账号网页） */
+.wx-desktop button:focus-visible,
+.wx-mobile button:focus-visible { outline-color: var(--qp-accent); }
