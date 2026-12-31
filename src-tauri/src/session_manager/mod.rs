@@ -1450,73 +1450,149 @@ impl Drop for MuseInFlightGuard<'_> {
 /// JSON 编码后的颜色与辅助 CSS，避免字符串拼接注入问题。
 const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
   try {
-    if (window !== window.top) return;
+    if (window !== window.top) return -1;
     const COLOR = __MAAM_COLOR_JSON__;
     const CSS = __MAAM_CSS_JSON__;
+    const markedCount = () => {
+      try {
+        return document.querySelectorAll('[data-maam-web-bg]').length;
+      } catch (_) {
+        return 0;
+      }
+    };
     const prev = window.__maamWebBg;
     if (prev && prev.color === COLOR && typeof prev.apply === 'function') {
-      prev.apply();
-      return;
+      const count = prev.apply();
+      return typeof count === 'number' ? count : markedCount();
     }
     if (prev && typeof prev.cleanup === 'function') prev.cleanup();
     let applying = false;
     let scheduled = false;
+    let lastFallbackAt = 0;
+    const skipTags = new Set([
+      'SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'SVG', 'CANVAS',
+      'VIDEO', 'IMG', 'IFRAME', 'INPUT', 'TEXTAREA', 'SELECT', 'BUTTON',
+    ]);
     const parseRgb = (value) => {
       const m = /rgba?\(([^)]+)\)/.exec(value || '');
       if (!m) return null;
-      const parts = m[1].split(',').map((x) => parseFloat(x));
-      if (parts.length < 3 || parts.some((x) => Number.isNaN(x))) return null;
-      return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
+      const tokens = m[1].replace('/', ' , ').split(/[\s,]+/).filter(Boolean);
+      if (tokens.length < 3) return null;
+      const channel = (token) => {
+        const n = parseFloat(token);
+        return token.endsWith('%') ? n * 2.55 : n;
+      };
+      const alpha = (token) => {
+        if (token === undefined) return 1;
+        const n = parseFloat(token);
+        return token.endsWith('%') ? n / 100 : n;
+      };
+      const parsed = {
+        r: channel(tokens[0]),
+        g: channel(tokens[1]),
+        b: channel(tokens[2]),
+        a: alpha(tokens[3]),
+      };
+      return Object.values(parsed).some((x) => Number.isNaN(x)) ? null : parsed;
     };
-    // 只改浅色底（白/浅灰/米白等外层背景）；深色底与彩色元素不动，
-    // 避免深色模式下把容器刷成浅绿导致浅色文字看不清。
-    const isLight = (c) => !!c && c.a > 0.05 && Math.min(c.r, c.g, c.b) >= 205;
-    const paint = (el, force) => {
-      if (!el || el.nodeType !== 1 || !el.style) return;
-      if (el.dataset && el.dataset.maamWebBg === COLOR) {
-        if (el.style.getPropertyValue('background-color')) return;
+    const parseRgbList = (value) => {
+      const colors = [];
+      const re = /rgba?\(([^)]+)\)/g;
+      let m;
+      while ((m = re.exec(value || '')) !== null) {
+        const color = parseRgb(m[0]);
+        if (color) colors.push(color);
       }
-      const cs = getComputedStyle(el);
-      if (!force) {
-        if (!isLight(parseRgb(cs.backgroundColor))) return;
+      return colors;
+    };
+    // 只改浅色底（白/浅灰/米白等外层背景）；几何合格的大面积贴边容器
+    // 若是透明底或浅色渐变底也改，因为真正的白底常在它下/上层中间容器。
+    // 深色底、彩色实底与图片底不动，避免深色模式或内容卡片被误刷。
+    const isLight = (c) => !!c && c.a > 0.05 && Math.min(c.r, c.g, c.b) >= 205;
+    const paint = (el, force, allowTransparent = false) => {
+      if (!el || el.nodeType !== 1 || !el.style) return false;
+      const already = !!(el.dataset && el.dataset.maamWebBg === COLOR);
+      if (already && el.style.getPropertyValue('background-color')) return true;
+      if (!force && !already) {
+        const cs = getComputedStyle(el);
         // 圆角且不贴满视口的是内容卡片/输入框，保持原样。
         const radius = parseFloat(cs.borderTopLeftRadius) || 0;
         if (radius >= 10) {
           const r = el.getBoundingClientRect();
-          if (r.width < window.innerWidth * 0.95 && r.height < window.innerHeight * 0.95) return;
+          if (r.width < window.innerWidth * 0.95 && r.height < window.innerHeight * 0.95) {
+            return false;
+          }
         }
+        const bgText = (cs.backgroundColor || '').trim().toLowerCase();
+        const bg = parseRgb(bgText);
+        const imageText = (cs.backgroundImage || 'none').trim().toLowerCase();
+        if (imageText.includes('url(')) return false;
+        const hasGradient = imageText.includes('gradient(');
+        const transparent = bgText === 'transparent' || (!!bg && bg.a <= 0.05);
+        let eligible = isLight(bg);
+        if (!eligible && allowTransparent) {
+          const fg = parseRgb(cs.color);
+          const lightText = !!fg && fg.a > 0.05 && Math.min(fg.r, fg.g, fg.b) >= 205;
+          const gradientColors = parseRgbList(imageText);
+          const gradientLight =
+            gradientColors.length > 0 &&
+            gradientColors.every((c) => c.a <= 0.05 || isLight(c));
+          eligible =
+            !lightText &&
+            ((transparent &&
+              (!hasGradient || gradientColors.length === 0 || gradientLight)) ||
+              (hasGradient && gradientLight));
+        }
+        if (!eligible) return false;
       }
       el.style.setProperty('background-color', COLOR, 'important');
       el.style.setProperty('background-image', 'none', 'important');
       if (el.dataset) el.dataset.maamWebBg = COLOR;
+      return true;
     };
     const apply = () => {
-      if (applying) return;
+      if (applying) return markedCount();
       applying = true;
       try {
-        let st = document.getElementById('maam-web-bg');
-        if (!st) {
-          st = document.createElement('style');
-          st.id = 'maam-web-bg';
-          (document.head || document.documentElement).appendChild(st);
-        }
-        if (st.textContent !== CSS) st.textContent = CSS;
+        try {
+          let st = document.getElementById('maam-web-bg');
+          if (!st) {
+            st = document.createElement('style');
+            st.id = 'maam-web-bg';
+            (document.head || document.documentElement).appendChild(st);
+          }
+          if (st.textContent !== CSS) st.textContent = CSS;
+        } catch (_) {}
         paint(document.documentElement, true);
         if (document.body) paint(document.body, true);
         const vw = window.innerWidth;
         const vh = window.innerHeight;
-        if (!vw || !vh) return;
-        const seen = new Set();
+        if (!vw || !vh) return markedCount();
+        const geometryQualified = (r, allowCentered = false) => {
+          if (!r || r.width <= 0 || r.height <= 0) return false;
+          const flush = r.left <= 2 || r.top <= 2 || r.right >= vw - 2 || r.bottom >= vh - 2;
+          const big = r.width >= vw * 0.3 || r.height >= vh * 0.6;
+          const area = r.width * r.height >= vw * vh * 0.08;
+          const centeredLarge =
+            allowCentered &&
+            r.width >= vw * 0.55 &&
+            r.height >= vh * 0.55 &&
+            r.width * r.height >= vw * vh * 0.3;
+          return (flush && big && area) || centeredLarge;
+        };
+        const candidates = [];
+        const candidateSet = new Set();
+        const addCandidate = (el) => {
+          if (el && el.nodeType === 1 && !candidateSet.has(el)) {
+            candidateSet.add(el);
+            candidates.push(el);
+          }
+        };
         const consider = (el) => {
           let node = el;
           while (node && node.nodeType === 1) {
-            if (!seen.has(node)) {
-              seen.add(node);
-              const r = node.getBoundingClientRect();
-              const flush = r.left <= 2 || r.top <= 2 || r.right >= vw - 2 || r.bottom >= vh - 2;
-              const big = r.width >= vw * 0.3 || r.height >= vh * 0.6;
-              const area = r.width * r.height >= vw * vh * 0.08;
-              if (flush && big && area) paint(node, false);
+            if (geometryQualified(node.getBoundingClientRect(), false)) {
+              addCandidate(node);
             }
             node = node.parentElement;
           }
@@ -1534,8 +1610,59 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
         // 采样点被浮层盖住时的兜底：根容器链直接判定。
         document
           .querySelectorAll('#root, #__next, #app, body > div, body > div > div, body > div > div > div, body > div > div > div > div, main, [role="main"]')
-          .forEach((el) => paint(el, false));
+          .forEach((el) => {
+            const r = el.getBoundingClientRect();
+            if (geometryQualified(r, true) || r.width >= vw * 0.8 || r.height >= vh * 0.8) {
+              addCandidate(el);
+            }
+          });
+        // 最后兜底：限量 BFS 遍历 body 子树，找采样漏掉的大面积容器。
+        // 节流避免流式页面 MutationObserver 高频触发时反复扫 DOM；
+        // 先收集候选再统一 paint，减少布局失效后的重复测量。
+        const now = Date.now();
+        const fallbackInterval = markedCount() <= 2 ? 750 : 1800;
+        if (document.body && now - lastFallbackAt >= fallbackInterval) {
+          lastFallbackAt = now;
+          const queue = [];
+          for (const child of document.body.children) {
+            queue.push({ el: child, depth: 1 });
+          }
+          let head = 0;
+          let visited = 0;
+          while (head < queue.length && visited < 1800 && candidates.length < 220) {
+            const { el, depth } = queue[head++];
+            visited += 1;
+            if (!el || el.nodeType !== 1 || el.id === 'maam-web-bg') continue;
+            const tag = (el.tagName || '').toUpperCase();
+            if (skipTags.has(tag)) continue;
+            const role = el.getAttribute ? el.getAttribute('role') : null;
+            if (
+              role === 'dialog' ||
+              role === 'alertdialog' ||
+              (el.getAttribute && el.getAttribute('aria-modal') === 'true')
+            ) {
+              continue;
+            }
+            const r = el.getBoundingClientRect();
+            if (geometryQualified(r, true)) addCandidate(el);
+            if (depth >= 14) continue;
+            if (
+              depth >= 4 &&
+              r.width > 0 &&
+              r.height > 0 &&
+              r.width * r.height < vw * vh * 0.01
+            ) {
+              continue;
+            }
+            for (const child of el.children) {
+              queue.push({ el: child, depth: depth + 1 });
+            }
+          }
+        }
+        candidates.forEach((el) => paint(el, false, true));
+        return markedCount();
       } catch (_) {
+        return -1;
       } finally {
         applying = false;
       }
@@ -1563,7 +1690,8 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
       document.removeEventListener('visibilitychange', onVisibility);
       const st = document.getElementById('maam-web-bg');
       if (st) st.remove();
-      document.querySelectorAll('[data-maam-web-bg]').forEach((el) => {
+      const marked = Array.from(document.querySelectorAll('[data-maam-web-bg]'));
+      marked.forEach((el) => {
         el.style.removeProperty('background-color');
         el.style.removeProperty('background-image');
         if (el.dataset) delete el.dataset.maamWebBg;
@@ -1571,29 +1699,37 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
       if (window.__maamWebBg && window.__maamWebBg.color === COLOR) {
         delete window.__maamWebBg;
       }
+      return marked.length;
     };
     window.__maamWebBg = { color: COLOR, apply, cleanup };
-    apply();
+    const initialCount = apply();
     [300, 1000, 2500].forEach((ms) => setTimeout(apply, ms));
-  } catch (_) {}
+    return initialCount;
+  } catch (_) {
+    return -1;
+  }
 })();"##;
 
 const WEB_PAGE_BG_REMOVE_JS: &str = r##"(() => {
   try {
-    if (window !== window.top) return;
+    if (window !== window.top) return -1;
     const prev = window.__maamWebBg;
     if (prev && typeof prev.cleanup === 'function') {
-      prev.cleanup();
-      return;
+      const count = prev.cleanup();
+      return typeof count === 'number' ? count : 0;
     }
     const st = document.getElementById('maam-web-bg');
     if (st) st.remove();
-    document.querySelectorAll('[data-maam-web-bg]').forEach((el) => {
+    const marked = Array.from(document.querySelectorAll('[data-maam-web-bg]'));
+    marked.forEach((el) => {
       el.style.removeProperty('background-color');
       el.style.removeProperty('background-image');
       if (el.dataset) delete el.dataset.maamWebBg;
     });
-  } catch (_) {}
+    return marked.length;
+  } catch (_) {
+    return -1;
+  }
 })();"##;
 
 impl SessionManager {
@@ -2046,9 +2182,11 @@ impl SessionManager {
   ///    且类名不一定含 bg-white，猜选择器猜不全。
   /// 新实现以 CSSOM 内联样式为主（element.style.setProperty 带 !important，
   /// 不受 CSP style-src 拦截、优先级高于站点样式表）：在视口多点采样
-  /// elementFromPoint，沿祖先链找出贴边的大面积浅色容器逐个改色，
+  /// elementFromPoint，沿祖先链找出贴边的大面积容器逐个改色；透明底与
+  /// 浅色渐变底的大容器也纳入，并限量 BFS 遍历 body 子树兜底采样漏层。
   /// 不依赖站点类名/结构深度；圆角卡片与小面积元素跳过，内容卡片保持原样。
-  /// <style> 元素保留为辅助（CSP 宽松的站点可提前生效）。
+  /// <style> 元素保留为辅助（CSP 宽松的站点可提前生效，也覆盖已标记
+  /// 容器的 ::before/::after 白底）。脚本返回已标记元素数供桌面端回调日志。
   /// MutationObserver + 2 秒定时重扫应对 SPA 重渲染把内联样式刷掉；
   /// 已改色元素打 data 标记，重扫时无变化不重复写，不会自触发死循环。
   pub(crate) fn web_page_bg_css(color: &str) -> String {
@@ -2056,7 +2194,8 @@ impl SessionManager {
       "html, body, #root, #__next, #app, #root > div, #__next > div, #app > div, \
        body > div, body > div > div, body > div > div > div, \
        body > div > div > div > div, body > div > div > div > div > div, \
-       main, [role='main'], main > div, main > div > div \
+       main, [role='main'], main > div, main > div > div, \
+       [data-maam-web-bg], [data-maam-web-bg]::before, [data-maam-web-bg]::after \
        {{ background-color: {color} !important; background-image: none !important; }}"
     )
   }
@@ -2099,31 +2238,119 @@ impl SessionManager {
 
   pub fn set_web_page_background(&self, app: &AppHandle, color: Option<String>) {
     // 白名单校验：只接受 #rrggbb，避免任意 CSS 注入。
+    let requested = color.is_some();
     let valid = color.filter(|c| {
       c.len() == 7
         && c.starts_with('#')
         && c[1..].chars().all(|ch| ch.is_ascii_hexdigit())
     });
+    if requested && valid.is_none() {
+      crate::observability::log_event(
+        "WARN",
+        "web-bg",
+        "rejected invalid color; background disabled",
+      );
+    }
     if let Ok(mut guard) = self.web_page_bg.lock() {
       *guard = valid.clone();
     }
     let js = Self::web_page_bg_apply_js(valid.as_deref());
-    let mut injected = 0usize;
+    let color_label = valid.as_deref().unwrap_or("off");
     // app.webviews() 是桌面专属 API，移动端不存在；移动端账号页是
     // 原生 Activity，背景色靠新建 WebView 的 init script 与
     // on_page_load 重注入生效，这里只存状态不即时注入。
     #[cfg(desktop)]
-    for (label, wv) in app.webviews() {
-      if label == "manager" {
-        continue;
+    {
+      let mut targets = 0usize;
+      let mut dispatched = 0usize;
+      let mut errors = 0usize;
+      for (label, wv) in app.webviews() {
+        if label == "manager" {
+          continue;
+        }
+        targets += 1;
+        let label_for_log = label.clone();
+        let color_for_log = valid.clone();
+        let dispatch_result = wv.eval_with_callback(&js, move |raw| {
+          let raw_trimmed = raw.trim();
+          let reported = serde_json::from_str::<serde_json::Value>(raw_trimmed)
+            .ok()
+            .and_then(|value| {
+              value
+                .as_i64()
+                .or_else(|| value.as_str().and_then(|text| text.trim().parse::<i64>().ok()))
+            })
+            .unwrap_or(-1);
+          let count_field = if color_for_log.is_some() {
+            "painted_elements"
+          } else {
+            "removed_elements"
+          };
+          let level = if reported < 0 || (color_for_log.is_some() && reported <= 2) {
+            "WARN"
+          } else {
+            "INFO"
+          };
+          let raw_preview: String = raw_trimmed.chars().take(80).collect();
+          crate::observability::log_event(
+            level,
+            "web-bg",
+            &format!(
+              "callback label={} color={} {}={} raw={}",
+              label_for_log,
+              color_for_log.as_deref().unwrap_or("off"),
+              count_field,
+              reported,
+              raw_preview
+            ),
+          );
+        });
+        match dispatch_result {
+          Ok(()) => dispatched += 1,
+          Err(err) => {
+            errors += 1;
+            crate::observability::log_event(
+              "WARN",
+              "web-bg",
+              &format!(
+                "dispatch_failed label={} color={} error={}",
+                label, color_label, err
+              ),
+            );
+          }
+        }
       }
-      if wv.eval(&js).is_ok() {
-        injected += 1;
-      }
+      crate::observability::log_event(
+        if errors > 0 || targets == 0 {
+          "WARN"
+        } else {
+          "INFO"
+        },
+        "web-bg",
+        &format!(
+          "dispatch color={} targets={} dispatched={} errors={}",
+          color_label, targets, dispatched, errors
+        ),
+      );
+      eprintln!(
+        "[web-bg] color={} targets={} dispatched={} errors={}",
+        color_label, targets, dispatched, errors
+      );
     }
     #[cfg(not(desktop))]
-    let _ = &js;
-    eprintln!("[web-bg] color={valid:?} injected_webviews={injected}");
+    {
+      let _ = app;
+      let _ = &js;
+      crate::observability::log_event(
+        "INFO",
+        "web-bg",
+        &format!(
+          "stored color={} immediate_injection=skipped_mobile",
+          color_label
+        ),
+      );
+      eprintln!("[web-bg] color={} stored_mobile_only=true", color_label);
+    }
   }
 
   fn start_webview_auto_approve_watcher(self: &Arc<Self>, app: AppHandle) {
