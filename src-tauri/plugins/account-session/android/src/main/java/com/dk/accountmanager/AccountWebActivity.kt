@@ -1352,8 +1352,8 @@ class AccountWebActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(Color.parseColor("#F1F3F4"))
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            minimumHeight = dp(64)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            minimumHeight = dp(56)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1365,12 +1365,18 @@ class AccountWebActivity : AppCompatActivity() {
             isAllCaps = false
             setTextColor(Color.parseColor("#202124"))
             background = GradientDrawable().apply {
-                cornerRadius = dp(18).toFloat()
+                cornerRadius = dp(24).toFloat()
                 setColor(Color.parseColor("#E8EAED"))
             }
-            setPadding(dp(14), dp(8), dp(14), dp(8))
+            setPadding(dp(14), 0, dp(14), 0)
             minWidth = 0
             minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
             setOnClickListener {
                 if (popupWebView != null) {
                     destroyPopupWebView()
@@ -1380,55 +1386,68 @@ class AccountWebActivity : AppCompatActivity() {
             }
         }
 
+        // 三行统一代理池行风格（12.5sp 灰字），在左右按钮之间
+        // 每行居中；整列与按钮等高（同为 MATCH_PARENT）。
         val headerTextColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(2), dp(14), dp(2))
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(2), dp(10), dp(2))
             layoutParams = LinearLayout.LayoutParams(
                 0,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
                 1f,
             )
         }
         headerTitleView = TextView(this).apply {
-            setTextColor(Color.parseColor("#191919"))
-            textSize = 16f
-            setLineSpacing(0f, 1.15f)
+            setTextColor(Color.parseColor("#3C4043"))
+            textSize = 12.5f
+            setLineSpacing(0f, 1.1f)
             setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                setAutoSizeTextTypeUniformWithConfiguration(10, 13, 1, TypedValue.COMPLEX_UNIT_SP)
+            }
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             )
         }
         headerDetailView = TextView(this).apply {
-            setTextColor(Color.parseColor("#1A73E8"))
-            textSize = 13.5f
-            setTypeface(typeface, Typeface.BOLD)
-            setLineSpacing(0f, 1.2f)
+            setTextColor(Color.parseColor("#5F6368"))
+            textSize = 12.5f
+            setLineSpacing(0f, 1.1f)
+            gravity = Gravity.CENTER
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, TypedValue.COMPLEX_UNIT_SP)
+                setAutoSizeTextTypeUniformWithConfiguration(10, 13, 1, TypedValue.COMPLEX_UNIT_SP)
             }
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(3) }
+            ).apply { topMargin = dp(1) }
         }
         headerProxyView = TextView(this).apply {
             setTextColor(Color.parseColor("#5F6368"))
             textSize = 12.5f
-            setLineSpacing(0f, 1.2f)
+            setLineSpacing(0f, 1.1f)
+            gravity = Gravity.CENTER
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                setAutoSizeTextTypeUniformWithConfiguration(10, 13, 1, TypedValue.COMPLEX_UNIT_SP)
+            }
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(3) }
+            ).apply { topMargin = dp(1) }
         }
         headerTextColumn.addView(headerTitleView)
         headerTextColumn.addView(headerDetailView)
@@ -1439,12 +1458,18 @@ class AccountWebActivity : AppCompatActivity() {
             isAllCaps = false
             setTextColor(Color.parseColor("#202124"))
             background = GradientDrawable().apply {
-                cornerRadius = dp(18).toFloat()
+                cornerRadius = dp(24).toFloat()
                 setColor(Color.parseColor("#E8EAED"))
             }
-            setPadding(dp(14), dp(8), dp(14), dp(8))
+            setPadding(dp(14), 0, dp(14), 0)
             minWidth = 0
             minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
             setOnClickListener {
                 val target = popupWebView ?: mainWebView
                 if (target != null) {
@@ -1633,12 +1658,12 @@ class AccountWebActivity : AppCompatActivity() {
             )
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             val bottomInset = maxOf(sysBars.bottom, ime.bottom)
-            topBar.minimumHeight = dp(64) + sysBars.top
+            topBar.minimumHeight = dp(56) + sysBars.top
             topBar.setPadding(
                 dp(12) + sysBars.left,
-                dp(10) + sysBars.top,
+                dp(8) + sysBars.top,
                 dp(12) + sysBars.right,
-                dp(10),
+                dp(8),
             )
             popupHeader.minimumHeight = dp(48) + sysBars.top
             popupHeader.setPadding(

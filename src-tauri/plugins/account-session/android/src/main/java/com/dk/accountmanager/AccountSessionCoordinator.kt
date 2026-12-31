@@ -130,8 +130,9 @@ object AccountSessionCoordinator {
         }
     }
 
-    // 桌面图标启动时 MainActivity(singleTask) 收到 onNewIntent；账号页在
-    // 独立任务里存活时把它拉回前台，避免落到首页且聊天页被清掉重载。
+    // 单任务方案：桌面图标启动若新建了重复 MainActivity 压在账号页上，
+    // 或 MainActivity 收到启动意图时，据此判断账号页是否存活，
+    // 存活则让位/拉回账号页，网页不重载。
     fun hasLiveActivity(): Boolean {
         synchronized(lock) {
             val activity = activityRef?.get() ?: return false
