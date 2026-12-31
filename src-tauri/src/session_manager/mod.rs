@@ -1544,28 +1544,62 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
       if (el.dataset) el.dataset.maamWebBg = COLOR;
       return true;
     };
-    // 外层容器判定：几乎铺满视口、浅色/透明/浅色渐变底、无圆角卡片特征。
-    const isOuterShell = (el, vw, vh) => {
+    // 背景层判定（两全版）：只刷“承载页面底色”的大容器——
+    // 侧栏/主区/聊天滚动区等贴边大面积、浅色实底或浅色渐变、
+    // 无圆角卡片特征、无直接文字。只改 background，永不改 color，
+    // 所以文字/代码不会与背景同色消失；气泡/输入框/卡片（圆角或
+    // 小面积）、按钮/链接、dialog/预览/code 子树、fixed/absolute
+    // 浮层一律不刷。透明容器不刷（已透出已刷的祖先，刷了反而
+    // 可能盖住重叠布局下层内容）。
+    const SKIP_TAGS = ['SCRIPT','STYLE','LINK','META','NOSCRIPT','SVG','CANVAS','VIDEO','IMG','IFRAME','INPUT','TEXTAREA','SELECT','BUTTON','A','PRE','CODE'];
+    const hasDirectText = (el) => {
+      for (const n of el.childNodes || []) {
+        if (n.nodeType === 3 && (n.textContent || '').trim()) return true;
+      }
+      return false;
+    };
+    const isBackgroundLayer = (el, vw, vh) => {
       if (!el || el.nodeType !== 1 || isExcluded(el)) return false;
       const tag = (el.tagName || '').toUpperCase();
-      if (['SCRIPT','STYLE','LINK','META','NOSCRIPT','SVG','CANVAS','VIDEO','IMG','IFRAME','INPUT','TEXTAREA','SELECT','BUTTON','PRE','CODE'].includes(tag)) return false;
-      const r = el.getBoundingClientRect();
-      if (r.width < vw * 0.92 || r.height < vh * 0.92) return false;
-      if (r.left > 4 || r.top > 4) return false;
+      if (SKIP_TAGS.includes(tag)) return false;
+      if (hasDirectText(el)) return false;
       const cs = getComputedStyle(el);
-      if ((parseFloat(cs.borderTopLeftRadius) || 0) >= 10) return false;
-      const bgText = (cs.backgroundColor || '').trim().toLowerCase();
-      const bg = parseRgb(bgText);
+      if (cs.position === 'fixed' || cs.position === 'absolute') return false;
+      if ((parseFloat(cs.borderTopLeftRadius) || 0) >= 12) return false;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return false;
+      const area = r.width * r.height, view = vw * vh;
+      const largePanel = area >= view * 0.06 && r.width >= vw * 0.2 && r.height >= vh * 0.2;
+      const tallRail = r.height >= vh * 0.6 && r.width >= 40;
+      const wideColumn = r.width >= vw * 0.5 && r.height >= vh * 0.12;
+      const edgeStrip = r.width >= vw * 0.4 && r.height >= 32 && r.height <= vh * 0.2 &&
+        (r.top <= 8 || r.bottom >= vh - 8);
+      if (!largePanel && !tallRail && !wideColumn && !edgeStrip) return false;
+      const bg = parseRgb((cs.backgroundColor || '').trim().toLowerCase());
       const image = (cs.backgroundImage || 'none').trim().toLowerCase();
       if (image.includes('url(')) return false;
       if (isLight(bg)) return true;
-      const transparent = bgText === 'transparent' || (!!bg && bg.a <= 0.05);
-      if (!transparent && !image.includes('gradient(')) return false;
-      const fg = parseRgb(cs.color);
-      if (fg && fg.a > 0.05 && Math.min(fg.r, fg.g, fg.b) >= 205) return false;
+      // 浅色渐变底（顶部白光层等）刷纯色；透明底不刷。
+      if (!image.includes('gradient(')) return false;
       const g = parseRgbList(image);
-      return !image.includes('gradient(') || g.length === 0 ||
+      return g.length > 0 && g.some((c) => isLight(c)) &&
         g.every((c) => c.a <= 0.05 || isLight(c));
+    };
+    // 空渐变遮罩（无文字无子元素、pointer-events:none、贴顶/底宽条）
+    // 是唯一允许刷的 absolute 元素：它本身不承载任何内容。
+    const isEmptyFadeOverlay = (el, vw, vh) => {
+      if (!el || el.nodeType !== 1 || isExcluded(el)) return false;
+      if (el.children.length > 0 || (el.textContent || '').trim()) return false;
+      const cs = getComputedStyle(el);
+      if (cs.pointerEvents !== 'none') return false;
+      const image = (cs.backgroundImage || 'none').trim().toLowerCase();
+      if (!image.includes('gradient(') || image.includes('url(')) return false;
+      const g = parseRgbList(image);
+      if (!(g.length > 0 && g.some((c) => isLight(c)) &&
+            g.every((c) => c.a <= 0.05 || isLight(c)))) return false;
+      const r = el.getBoundingClientRect();
+      return r.width >= vw * 0.5 && r.height >= 8 && r.height <= vh * 0.45 &&
+        (r.top <= 8 || r.bottom >= vh - 8);
     };
     let applying = false;
     let observer = null;
@@ -1593,43 +1627,31 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
         paint(document.body);
         const vw = window.innerWidth, vh = window.innerHeight;
         if (!vw || !vh) return markedCount();
-        // 根治：只沿单子元素包裹链向下刷最外层 shell。一旦出现
-        // 分叉（侧栏/聊天/预览等并列内容区），立即停止，绝不进入
-        // 内容、预览、代码或聊天容器逐个刷色。
-        let node = document.body;
-        for (let depth = 0; depth < 8; depth++) {
-          const children = Array.from(node.children || []).filter((el) => {
-            const tag = (el.tagName || '').toUpperCase();
-            return !['SCRIPT','STYLE','LINK','META','NOSCRIPT'].includes(tag) && isVisible(el);
-          });
-          const shells = children.filter((el) => isOuterShell(el, vw, vh));
-          if (shells.length !== 1) break;
-          const shell = shells[0];
-          // 已分叉成多个大内容区时不继续深入；shell 本身仍是最外层。
-          paint(shell);
-          const inner = Array.from(shell.children || []).filter((el) => isVisible(el));
-          const innerShells = inner.filter((el) => isOuterShell(el, vw, vh));
-          if (innerShells.length !== 1 || inner.length > 3) break;
-          node = shell;
-        }
-        // 顶部/底部纯渐变遮罩：仅处理 body/根 shell 的直接子元素中
-        // 无文字、无子元素、pointer-events:none 的空遮罩，刷纯色去白光；
-        // 不扫全 DOM、不碰任何有内容的容器。
-        const stripParents = [document.body, ...document.querySelectorAll('[data-maam-web-bg]')];
-        for (const parent of stripParents) {
-          for (const el of Array.from(parent.children || [])) {
-            if (!el || el.nodeType !== 1 || !el.style || isExcluded(el)) continue;
-            if (el.children.length > 0 || (el.textContent || '').trim()) continue;
-            const cs = getComputedStyle(el);
-            if (cs.pointerEvents !== 'none') continue;
-            const image = (cs.backgroundImage || 'none').trim().toLowerCase();
-            if (!image.includes('gradient(') || image.includes('url(')) continue;
-            const g = parseRgbList(image);
-            if (!(g.length === 0 || g.every((c) => c.a <= 0.05 || isLight(c)))) continue;
-            const r = el.getBoundingClientRect();
-            if (r.width < vw * 0.5 || r.height < 8 || r.height > vh * 0.45) continue;
-            if (!(r.top <= 8 || r.bottom >= vh - 8)) continue;
-            paint(el);
+        // 两全遍历：从 body 向下逐层找背景层容器刷色，分叉也继续
+        // （侧栏与主区是并列大面板，都要刷才生效）；但只刷
+        // isBackgroundLayer 命中的容器，内容/气泡/代码/预览不进入
+        // 刷色集合。深度/访问量封顶，避免长聊天 DOM 全扫卡顿。
+        let visited = 0;
+        const stack = Array.from(document.body.children || [])
+          .map((el) => ({ el, depth: 0 }));
+        while (stack.length > 0 && visited < 1200) {
+          const { el, depth } = stack.pop();
+          visited++;
+          if (!el || el.nodeType !== 1) continue;
+          const tag = (el.tagName || '').toUpperCase();
+          if (SKIP_TAGS.includes(tag) || isExcluded(el)) continue;
+          if (!isVisible(el)) continue;
+          if (isEmptyFadeOverlay(el, vw, vh)) { paint(el); continue; }
+          const cs = getComputedStyle(el);
+          // fixed/absolute 是浮层（预览/下拉/弹窗），整棵子树不碰。
+          if (cs.position === 'fixed' || cs.position === 'absolute') continue;
+          if (isBackgroundLayer(el, vw, vh)) paint(el);
+          if (depth >= 14) continue;
+          const r = el.getBoundingClientRect();
+          // 只深入足够大的容器找下一层背景；小元素子树不遍历。
+          if (r.width < vw * 0.15 && r.height < vh * 0.4) continue;
+          for (const child of Array.from(el.children || [])) {
+            stack.push({ el: child, depth: depth + 1 });
           }
         }
         return markedCount();
@@ -2179,10 +2201,10 @@ impl SessionManager {
 
   /// 网页背景色（护眼色）：只改外层背景，内容卡片保持原样。
   ///
-  /// 根治版：CSSOM 内联样式只刷 html/body 与单子元素包裹链上的
-  /// 最外层 shell，出现分叉（侧栏/聊天/预览并列内容区）立即停止；
-  /// 不采样、不 BFS、不扫全 DOM。dialog/预览/code 排除，预览打开时
-  /// 暂停扫描。辅助 <style> 只覆盖 html/body/已标记 shell。
+  /// 两全版：CSSOM 内联样式刷 html/body 与逐层识别出的背景层
+  /// 大容器（侧栏/主区/聊天区等浅色实底面板），只改 background
+  /// 不改 color；气泡/卡片/输入框/dialog/预览/code/fixed 浮层
+  /// 不刷，预览打开时暂停扫描。辅助 <style> 只覆盖已标记元素。
   /// 脚本返回已标记元素数供桌面端回调日志。
   pub(crate) fn web_page_bg_css(color: &str) -> String {
     // 辅助 CSS 只覆盖 html/body 与脚本已标记的最外层 shell；
