@@ -12,7 +12,7 @@
 # Android signing secrets required (see android job).
 # No DIEHAO_SERVER_URL / MAAM_RELAY_URL injection.
 
-name: Diehao Unified
+name: android & windows-portable.yml
 
 on:
   workflow_dispatch:
