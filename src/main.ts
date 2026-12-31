@@ -9472,7 +9472,9 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
             ${tabBodyHtml}
           </div>
           ${modal.error ? `<div id="modal-error-box" class="update-error-box" role="alert">${escapeHtml(tBackend(modal.error))}</div>` : ""}
-          <div class="modal-footer">
+          <div class="modal-footer settings-mobile-footer">
+            <button id="settings-update-btn" class="btn" type="button" ${saving ? "disabled" : ""}>${tHtml("检查更新")}${updateState.result?.hasUpdate ? ` <span class="settings-nav-badge">v${escapeHtml(updateState.result.latestVersion)}</span>` : ""}</button>
+            <span style="flex:1"></span>
             <button id="modal-cancel-btn" class="btn" type="button" ${saving ? "disabled" : ""}>${tHtml("取消")}</button>
             <button id="modal-confirm-btn" class="btn primary" type="button" ${saving ? "disabled" : ""}>${saving ? t("保存中...") : t("保存")}</button>
           </div>

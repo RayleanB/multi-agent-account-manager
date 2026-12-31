@@ -8,12 +8,14 @@ use url::Url;
 
 /// 便携版自有版本号（四段）。Cargo/tauri.conf 仍用 semver 0.9.5，
 /// 更新比较以此为准，与 package.json 版本保持一致。
-pub const APP_VERSION: &str = "0.9.5.21";
+pub const APP_VERSION: &str = "0.9.5.22";
 
 const LATEST_MANIFEST_URL: &str =
   "https://github.com/RayleanB/multi-agent-account-manager/releases/latest/download/latest.json";
 const GITHUB_LATEST_API_URL: &str =
   "https://api.github.com/repos/RayleanB/multi-agent-account-manager/releases/latest";
+const GITHUB_RELEASES_API_URL: &str =
+  "https://api.github.com/repos/RayleanB/multi-agent-account-manager/releases?per_page=100";
 const RELEASES_PAGE_URL: &str =
   "https://github.com/RayleanB/multi-agent-account-manager/releases";
 
@@ -108,6 +110,10 @@ struct LatestPlatformAsset {
 struct GithubRelease {
   tag_name: String,
   #[serde(default)]
+  draft: bool,
+  #[serde(default)]
+  prerelease: bool,
+  #[serde(default)]
   body: Option<String>,
   #[serde(default)]
   published_at: Option<String>,
@@ -128,7 +134,10 @@ struct GithubAsset {
 
 fn clean_version(raw: &str) -> &str {
   let t = raw.trim();
-  let t = t.strip_prefix("portable-").unwrap_or(t);
+  let t = t
+    .strip_prefix("portable-")
+    .or_else(|| t.strip_prefix("android-"))
+    .unwrap_or(t);
   t.trim_start_matches(['v', 'V'])
 }
 
@@ -395,6 +404,77 @@ fn manifest_to_update_result(
   })
 }
 
+
+fn platform_release_tag_prefix(platform: &str) -> Option<&'static str> {
+  match platform {
+    "android" => Some("android-v"),
+    "windows" => Some("portable-v"),
+    _ => None,
+  }
+}
+
+fn github_release_to_update_result(
+  current_version: &str,
+  platform_key: &str,
+  release: &GithubRelease,
+) -> UpdateCheckResult {
+  let latest_version = clean_version(&release.tag_name).to_string();
+  let has_update = is_newer_version(current_version, &latest_version);
+  let asset = select_github_asset(&release.assets, platform_key);
+  UpdateCheckResult {
+    current_version: current_version.to_string(),
+    latest_version: if latest_version.is_empty() {
+      current_version.to_string()
+    } else {
+      latest_version
+    },
+    has_update,
+    release_notes: release.body.clone().unwrap_or_default(),
+    pub_date: release.published_at.clone(),
+    download_url: asset.map(|a| a.browser_download_url.clone()),
+    sha256: asset.and_then(|a| extract_sha256_digest(a.digest.as_deref())),
+    filename: asset.map(|a| a.name.clone()),
+    size: asset.map(|a| a.size),
+    release_page_url: release
+      .html_url
+      .clone()
+      .unwrap_or_else(|| RELEASES_PAGE_URL.to_string()),
+  }
+}
+
+fn select_platform_release<'a>(
+  releases: &'a [GithubRelease],
+  platform_key: &str,
+) -> Option<&'a GithubRelease> {
+  let prefix = platform_release_tag_prefix(platform_key)?;
+  releases
+    .iter()
+    .filter(|release| {
+      !release.draft
+        && !release.prerelease
+        && release.tag_name.starts_with(prefix)
+        && select_github_asset(&release.assets, platform_key).is_some()
+    })
+    .max_by(|a, b| {
+      let av = parse_version(&a.tag_name);
+      let bv = parse_version(&b.tag_name);
+      let max_len = av.nums.len().max(bv.nums.len());
+      for i in 0..max_len {
+        let ord = av
+          .nums
+          .get(i)
+          .copied()
+          .unwrap_or(0)
+          .cmp(&bv.nums.get(i).copied().unwrap_or(0));
+        if ord != std::cmp::Ordering::Equal {
+          return ord;
+        }
+      }
+      // A stable tag outranks a prerelease tag with the same core version.
+      bv.is_prerelease.cmp(&av.is_prerelease)
+    })
+}
+
 pub async fn check_for_updates(app: &AppHandle) -> Result<UpdateCheckResult, String> {
   let current_version = APP_VERSION.to_string();
   let platform_key = crate::platform::current_platform_name();
@@ -405,6 +485,47 @@ pub async fn check_for_updates(app: &AppHandle) -> Result<UpdateCheckResult, Str
     .duration_since(std::time::UNIX_EPOCH)
     .map(|d| d.as_secs())
     .unwrap_or(0);
+
+  // Windows portable and Android publish separate tags
+  // (portable-v<version> / android-v<version>) into the same repo, so
+  // GitHub's single "latest release" is whichever platform published
+  // last and must not drive the other platform's update check. Query
+  // the release list and pick the newest tag for this platform that
+  // actually carries this platform's installable asset.
+  if platform_release_tag_prefix(platform_key).is_some() {
+    let sep = if GITHUB_RELEASES_API_URL.contains('?') { '&' } else { '?' };
+    let api_url = format!("{GITHUB_RELEASES_API_URL}{sep}t={cache_bust}");
+    let (status, body) = fetch_text_with_status(
+      app,
+      &api_url,
+      &user_agent,
+      Some("application/vnd.github+json"),
+    )
+    .await?;
+    if !(200..=299).contains(&status) {
+      return Err(format!("检查更新失败（GitHub API HTTP {status}）"));
+    }
+    let releases: Vec<GithubRelease> =
+      serde_json::from_str(&body).map_err(|e| format!("解析更新信息失败: {e}"))?;
+    return Ok(match select_platform_release(&releases, platform_key) {
+      Some(release) => {
+        github_release_to_update_result(&current_version, platform_key, release)
+      }
+      None => UpdateCheckResult {
+        current_version: current_version.clone(),
+        latest_version: current_version,
+        has_update: false,
+        release_notes: "当前仓库尚未发布本平台的 GitHub Release 版本。".to_string(),
+        pub_date: None,
+        download_url: None,
+        sha256: None,
+        filename: None,
+        size: None,
+        release_page_url: RELEASES_PAGE_URL.to_string(),
+      },
+    });
+  }
+
   let manifest_url = format!("{LATEST_MANIFEST_URL}?t={cache_bust}");
   if let Ok((200..=299, body)) =
     fetch_text_with_status(app, &manifest_url, &user_agent, Some("application/json")).await
@@ -446,28 +567,11 @@ pub async fn check_for_updates(app: &AppHandle) -> Result<UpdateCheckResult, Str
 
   let release: GithubRelease =
     serde_json::from_str(&body).map_err(|e| format!("解析更新信息失败: {e}"))?;
-  let latest_version = clean_version(&release.tag_name).to_string();
-  let has_update = is_newer_version(&current_version, &latest_version);
-  let asset = select_github_asset(&release.assets, platform_key);
-
-  Ok(UpdateCheckResult {
-    current_version: current_version.clone(),
-    latest_version: if latest_version.is_empty() {
-      current_version
-    } else {
-      latest_version
-    },
-    has_update,
-    release_notes: release.body.unwrap_or_default(),
-    pub_date: release.published_at,
-    download_url: asset.map(|a| a.browser_download_url.clone()),
-    sha256: asset.and_then(|a| extract_sha256_digest(a.digest.as_deref())),
-    filename: asset.map(|a| a.name.clone()),
-    size: asset.map(|a| a.size),
-    release_page_url: release
-      .html_url
-      .unwrap_or_else(|| RELEASES_PAGE_URL.to_string()),
-  })
+  Ok(github_release_to_update_result(
+    &current_version,
+    platform_key,
+    &release,
+  ))
 }
 
 #[cfg(desktop)]
@@ -1234,5 +1338,51 @@ pub async fn open_external_url(app: &AppHandle, raw_url: &str) -> Result<(), Str
   #[cfg(mobile)]
   {
     crate::platform::mobile::open_external_url(app, parsed.as_str()).await
+  }
+}
+
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  fn release(tag: &str, asset: &str) -> GithubRelease {
+    GithubRelease {
+      tag_name: tag.to_string(),
+      draft: false,
+      prerelease: false,
+      body: None,
+      published_at: None,
+      html_url: None,
+      assets: vec![GithubAsset {
+        name: asset.to_string(),
+        browser_download_url: format!(
+          "https://github.com/RayleanB/multi-agent-account-manager/releases/download/{tag}/{asset}"
+        ),
+        size: 1,
+        digest: None,
+      }],
+    }
+  }
+
+  #[test]
+  fn platform_tags_clean_to_version() {
+    assert_eq!(clean_version("android-v0.9.5.22"), "0.9.5.22");
+    assert_eq!(clean_version("portable-v0.9.5.22"), "0.9.5.22");
+    assert!(is_newer_version("0.9.5.21", "android-v0.9.5.22"));
+  }
+
+  #[test]
+  fn android_ignores_newer_portable_release() {
+    let releases = vec![
+      release("portable-v0.9.5.99", "Diehao-Portable-v0.9.5.99-windows-x64.zip"),
+      release("android-v0.9.5.21", "Diehao-v0.9.5.21-android-arm64.apk"),
+      release("android-v0.9.5.22", "Diehao-v0.9.5.22-android-arm64.apk"),
+    ];
+    let selected = select_platform_release(&releases, "android").unwrap();
+    assert_eq!(selected.tag_name, "android-v0.9.5.22");
+    let result = github_release_to_update_result("0.9.5.21", "android", selected);
+    assert!(result.has_update);
+    assert!(result.download_url.unwrap().ends_with(".apk"));
   }
 }

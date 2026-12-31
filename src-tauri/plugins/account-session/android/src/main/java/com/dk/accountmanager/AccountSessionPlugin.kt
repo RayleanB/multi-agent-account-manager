@@ -969,7 +969,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
 
                         val apkUri = FileProvider.getUriForFile(
                             activity,
-                            "${activity.packageName}.fileprovider",
+                            "${activity.packageName}.downloadprovider",
                             targetFile,
                         )
                         val installIntent = Intent(Intent.ACTION_VIEW).apply {
