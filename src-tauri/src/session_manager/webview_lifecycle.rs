@@ -936,6 +936,8 @@ impl SessionManager {
           locked.prewarm_failed.remove(&key);
           self.hide_foreground_slot(app, next_seq, &mut locked).await;
           if Self::uses_native_direct_stage(&acc) {
+            // 原生直聊不走网页提交路径，这里直接记录当前界面供冷启动恢复。
+            locked.record_last_view(Some(LastViewState::Account { key: key.clone() }));
             if let Some(entry) = locked.warm_pool.remove(&key) {
               Self::close_warm_entry(app, entry);
             }
@@ -1046,6 +1048,7 @@ impl SessionManager {
                 locked.notice = Some(format!("提交账号记录写盘失败: {err}"));
                 DesktopSwitchPlan::Abort(Self::snapshot_from_locked(&locked))
               } else {
+                locked.record_last_view(Some(LastViewState::Account { key: key.clone() }));
                 locked
                   .last_active_per_provider
                   .insert(key.provider_id.clone(), key.clone());
@@ -1219,6 +1222,7 @@ impl SessionManager {
           }
           locked.active_group_id = None;
           locked.notice = None;
+          locked.record_last_view(Some(LastViewState::Account { key: key.clone() }));
           self.hide_foreground_slot(app, next_seq, &mut locked).await;
           locked.active_slot = Some(ActiveSessionSlot {
             account_key: key,
@@ -1256,6 +1260,8 @@ impl SessionManager {
         locked.notice = None;
         self.hide_foreground_slot(app, next_seq, &mut locked).await;
         if Self::uses_native_direct_stage(&acc) {
+          // 原生直聊此前不写 last_committed，冷启动无法恢复；记录当前界面。
+          locked.record_last_view(Some(LastViewState::Account { key: key.clone() }));
           locked.active_slot = Some(ActiveSessionSlot {
             account_key: key.clone(),
             view_instance_id,
@@ -2962,6 +2968,7 @@ impl SessionManager {
           Self::apply_desktop_layout_locked(app, &locked);
           (Some(Self::snapshot_from_locked(&locked)), false, None)
         } else {
+          locked.record_last_view(Some(LastViewState::Account { key: key.clone() }));
           if let Some(slot) = &mut locked.active_slot {
             slot.committed = true;
           }
@@ -3781,6 +3788,8 @@ impl SessionManager {
             return;
           }
           locked.active_slot = None;
+          // 打开失败已回管理页，清恢复记录避免冷启动反复重开失败页。
+          locked.record_last_view(None);
           locked.notice = Some(reason);
           Self::snapshot_from_locked(&locked)
         };
@@ -3801,6 +3810,9 @@ impl SessionManager {
             return;
           };
           locked.active_slot = None;
+          // 用户主动返回管理页：冷启动停在管理页，不再自动重开该账号。
+          // 进程被杀时不会收到此事件，恢复记录保留。
+          locked.record_last_view(None);
           let xd_key = if active_key.provider_id.is_xiaodou() {
             Some(active_key)
           } else {
@@ -4192,10 +4204,11 @@ impl SessionManager {
         locked.notice = Some(format!("提交账号记录写盘失败，已回退管理页: {err}"));
         Some(Self::snapshot_from_locked(&locked))
       } else {
+        locked.record_last_view(Some(LastViewState::Account { key: key.clone() }));
         if let Some(slot) = &mut locked.active_slot {
           slot.committed = true;
         }
-        let title = format!("{} · {}", spec.info.short_name, acc.alias);
+        let title = super::mobile_account_header_title(&locked.store, &acc, &spec.info.short_name);
         let _ = crate::platform::mobile::update_account_title(app, expected_seq, &title).await;
         Some(Self::snapshot_from_locked(&locked))
       }
@@ -5257,21 +5270,32 @@ impl SessionManager {
     };
 
     let fg_title = if snap_opt.is_some() {
-      alias_updated.and_then(|new_alias| {
-        let is_fg = locked
-          .active_slot
-          .as_ref()
-          .map(|s| s.committed && &s.account_key == key)
-          .unwrap_or(false);
-        if is_fg {
-          let short_name = resolve_provider(&key.provider_id)
-            .map(|s| s.info.short_name)
-            .unwrap_or_else(|| key.provider_id.as_str().to_string());
-          Some(format!("{short_name} · {new_alias}"))
-        } else {
-          None
-        }
-      })
+      let is_fg = locked
+        .active_slot
+        .as_ref()
+        .map(|s| s.committed && &s.account_key == key)
+        .unwrap_or(false);
+      if is_fg {
+        let short_name = resolve_provider(&key.provider_id)
+          .map(|s| s.info.short_name)
+          .unwrap_or_else(|| key.provider_id.as_str().to_string());
+        #[cfg(desktop)]
+        let title = alias_updated.map(|new_alias| format!("{short_name} · {new_alias}"));
+        #[cfg(mobile)]
+        let title = {
+          // 额度/别名等元数据变化时同步刷新原生顶栏三行标题。
+          let _ = &alias_updated;
+          locked
+            .store
+            .accounts
+            .iter()
+            .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
+            .map(|acc| super::mobile_account_header_title(&locked.store, acc, &short_name))
+        };
+        title
+      } else {
+        None
+      }
     } else {
       None
     };

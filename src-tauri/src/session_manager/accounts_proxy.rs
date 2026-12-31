@@ -51,6 +51,8 @@ impl SessionManager {
         .ok_or_else(|| "未找到对应的服务配置".to_string())?;
       locked.active_group_id = None;
       locked.selected_provider_id = provider_id;
+      // 移动端切回平台/账号列表即离开当前界面，冷启动停在列表。
+      locked.record_last_view(None);
       self.hide_foreground_slot(app, next_seq, &mut locked).await;
       return Ok(Self::snapshot_from_locked(&locked));
     }
@@ -725,13 +727,20 @@ impl SessionManager {
 
     if let Some(slot) = &locked.active_slot {
       if slot.committed && slot.account_key.provider_id == provider_id && slot.account_key.uuid == uuid {
-        let title = format!("{} · {}", spec.info.short_name, locked.store.accounts[index].alias);
         #[cfg(desktop)]
-        if let Some(main_win) = app.get_window("main") {
-          let _ = main_win.set_title(&title);
+        {
+          let title = format!("{} · {}", spec.info.short_name, locked.store.accounts[index].alias);
+          if let Some(main_win) = app.get_window("main") {
+            let _ = main_win.set_title(&title);
+          }
         }
         #[cfg(mobile)]
         {
+          let title = super::mobile_account_header_title(
+            &locked.store,
+            &locked.store.accounts[index],
+            &spec.info.short_name,
+          );
           let _ = crate::platform::mobile::update_account_title(app, slot.switch_seq, &title).await;
         }
       }
@@ -2374,6 +2383,7 @@ impl SessionManager {
       if locked.store.last_committed.as_ref() == Some(&key) {
         locked.store.last_committed = None;
       }
+      locked.clear_last_view_if_account(&key);
       if !locked.store.pending_cleanup.contains(&key) {
         locked.store.pending_cleanup.push(key.clone());
       }

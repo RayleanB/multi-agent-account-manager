@@ -9,6 +9,7 @@ import android.content.MutableContextWrapper
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
@@ -75,6 +76,8 @@ import java.util.concurrent.atomic.AtomicLong
 class AccountWebActivity : AppCompatActivity() {
 
     private lateinit var headerTitleView: TextView
+    private lateinit var headerDetailView: TextView
+    private lateinit var headerProxyView: TextView
     private lateinit var backBtn: Button
     private lateinit var refreshBtn: Button
     private lateinit var closePopupBtn: Button
@@ -1337,11 +1340,9 @@ class AccountWebActivity : AppCompatActivity() {
             }
         }
 
-        headerTitleView = TextView(this).apply {
-            setTextColor(Color.parseColor("#191919"))
-            textSize = 15f
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
+        val headerTextColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(10), 0, dp(10), 0)
             layoutParams = LinearLayout.LayoutParams(
                 0,
@@ -1349,6 +1350,43 @@ class AccountWebActivity : AppCompatActivity() {
                 1f,
             )
         }
+        headerTitleView = TextView(this).apply {
+            setTextColor(Color.parseColor("#191919"))
+            textSize = 15f
+            setTypeface(typeface, Typeface.BOLD)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        headerDetailView = TextView(this).apply {
+            setTextColor(Color.parseColor("#1A73E8"))
+            textSize = 13f
+            setTypeface(typeface, Typeface.BOLD)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        headerProxyView = TextView(this).apply {
+            setTextColor(Color.parseColor("#5F6368"))
+            textSize = 12f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        headerTextColumn.addView(headerTitleView)
+        headerTextColumn.addView(headerDetailView)
+        headerTextColumn.addView(headerProxyView)
 
         refreshBtn = Button(this).apply {
             textSize = 13f
@@ -1366,7 +1404,7 @@ class AccountWebActivity : AppCompatActivity() {
         }
 
         topBar.addView(backBtn)
-        topBar.addView(headerTitleView)
+        topBar.addView(headerTextColumn)
         topBar.addView(refreshBtn)
 
         val contentFrame = FrameLayout(this).apply {
@@ -1602,7 +1640,7 @@ class AccountWebActivity : AppCompatActivity() {
         closePopupBtn.text = AccountSessionLanguage.text("关闭认证", "Close")
         downloadOpenBtn.text = AccountSessionLanguage.text("打开", "Open")
         downloadDirBtn.text = AccountSessionLanguage.text("下载目录", "Downloads")
-        headerTitleView.text = AccountSessionLanguage.text("正在核验会话…", "Verifying session…")
+        setHeaderTitle(AccountSessionLanguage.text("正在核验会话…", "Verifying session…"))
         loadingView.visibility = View.VISIBLE
 
         val cached = if (hasMultiProfile) RecentAccountPages.take(this, spec) else null
@@ -2083,13 +2121,24 @@ class AccountWebActivity : AppCompatActivity() {
         return true
     }
 
+    private fun setHeaderTitle(rawTitle: String) {
+        val lines = rawTitle.split("\n")
+        headerTitleView.text = lines.getOrNull(0).orEmpty()
+        val detail = lines.getOrNull(1).orEmpty()
+        headerDetailView.text = detail
+        headerDetailView.visibility = if (detail.isBlank()) View.GONE else View.VISIBLE
+        val proxy = lines.getOrNull(2).orEmpty()
+        headerProxyView.text = proxy
+        headerProxyView.visibility = if (proxy.isBlank()) View.GONE else View.VISIBLE
+    }
+
     fun revealCommittedSession(switchSeq: Long, viewInstanceId: Long, title: String) {
         val spec = currentSpec ?: return
         if (spec.switchSeq != switchSeq || spec.viewInstanceId != viewInstanceId) {
             return
         }
         val wv = mainWebView ?: return
-        headerTitleView.text = AccountSessionLanguage.localizeTitle(title)
+        setHeaderTitle(AccountSessionLanguage.localizeTitle(title))
         loadingView.visibility = View.GONE
         wv.visibility = View.VISIBLE
         wv.isFocusable = true

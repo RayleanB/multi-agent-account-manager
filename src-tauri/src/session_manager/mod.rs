@@ -389,6 +389,206 @@ fn evaluate_account_quota(acc: &AccountRecord) -> AccountQuotaEval {
   }
 }
 
+
+/// 移动端账号页原生顶栏三行标题（以换行分隔，Kotlin 侧拆行渲染）：
+/// 账号 · 平台 · 已使用% / 重置时间 · 额外额度 / 代理池信息。
+/// 格式与桌面端顶栏一致（formatShortResetText / formatShortExtraText）。
+#[cfg(mobile)]
+pub(crate) fn mobile_account_header_title(
+  store: &AccountsStoreFile,
+  acc: &AccountRecord,
+  provider_name: &str,
+) -> String {
+  fn clean_line(raw: &str) -> String {
+    raw.replace(['\n', '\r'], " ").trim().to_string()
+  }
+
+  let used_text = acc
+    .quota_detail
+    .as_ref()
+    .and_then(|d| d.plan_used_percent)
+    .map(|pct| format!("已使用 {}%", pct.min(100)))
+    .or_else(|| {
+      acc
+        .quota_text
+        .as_deref()
+        .map(str::trim)
+        .filter(|txt| {
+          !txt.is_empty() && *txt != "额度充足" && *txt != "正在同步额度…"
+        })
+        .map(clean_line)
+    })
+    .or_else(|| {
+      acc
+        .quota_detail
+        .as_ref()
+        .map(|d| d.plan_value.trim())
+        .filter(|txt| !txt.is_empty())
+        .map(clean_line)
+    })
+    .or_else(|| {
+      acc
+        .quota_percent
+        .map(|rem| format!("已使用 {}%", 100u8.saturating_sub(rem.min(100))))
+    })
+    .unwrap_or_default();
+
+  let mut line1 = format!("{} · {}", clean_line(&acc.alias), clean_line(provider_name));
+  if !used_text.is_empty() {
+    line1.push_str(" · ");
+    line1.push_str(&used_text);
+  }
+
+  let reset_text = acc
+    .quota_detail
+    .as_ref()
+    .and_then(|d| d.plan_subtext.as_deref())
+    .map(str::trim)
+    .filter(|txt| !txt.is_empty())
+    .map(|raw| {
+      let inner = raw
+        .strip_prefix("每周限额将在")
+        .or_else(|| raw.strip_prefix("周限额重置时间："))
+        .or_else(|| raw.strip_prefix("周限额重置时间:"))
+        .or_else(|| raw.strip_prefix("周限额重置时间"))
+        .or_else(|| raw.strip_prefix("将在"))
+        .map(str::trim);
+      match inner {
+        Some(inner) if !inner.is_empty() => {
+          if inner.ends_with("重置") {
+            inner.to_string()
+          } else {
+            format!("{inner}重置")
+          }
+        }
+        _ => raw.to_string(),
+      }
+    })
+    .map(|txt| clean_line(&txt))
+    .unwrap_or_default();
+
+  let extra_text = acc
+    .quota_detail
+    .as_ref()
+    .and_then(|d| {
+      if d.extra_label.is_none() && d.extra_value.is_none() && d.extra_used_percent.is_none() {
+        return None;
+      }
+      let prefix = match d.extra_label.as_deref() {
+        Some(label) if label.contains('月') || label.to_ascii_lowercase().contains("monthly") => {
+          "月"
+        }
+        Some(label) if label.contains('周') || label.to_ascii_lowercase().contains("weekly") => {
+          "周"
+        }
+        _ => "额外",
+      };
+      let extra_depleted = d.extra_used_percent.is_some_and(|pct| pct >= 100)
+        || d.extra_value.as_deref().is_some_and(is_quota_value_depleted);
+      if extra_depleted {
+        return Some(format!("{prefix} 100% · 已耗尽"));
+      }
+      let raw_value = d.extra_value.as_deref().unwrap_or_default().trim();
+      let (main, note) = match raw_value.rfind(|c| c == '（' || c == '(') {
+        Some(start) if raw_value.ends_with(|c| c == '）' || c == ')') => {
+          let note = raw_value[start..]
+            .trim_matches(|c| c == '（' || c == '(' || c == '）' || c == ')')
+            .trim()
+            .to_string();
+          (raw_value[..start].trim().to_string(), note)
+        }
+        _ => (raw_value.to_string(), String::new()),
+      };
+      let pct_part = d
+        .extra_used_percent
+        .map(|pct| format!("{}%", pct.min(100)))
+        .unwrap_or_else(|| main.trim_start_matches("已使用").trim().to_string());
+      let raw_note = note
+        .trim_end_matches("个口令")
+        .trim_end_matches("口令")
+        .trim()
+        .trim_end_matches("tokens")
+        .trim_end_matches("token")
+        .trim()
+        .to_string();
+      let note_part = match raw_note.strip_prefix("剩余") {
+        Some(rest) if !rest.trim().is_empty() => format!("余 {}", rest.trim()),
+        _ => raw_note,
+      };
+      let text = match (pct_part.is_empty(), note_part.is_empty()) {
+        (false, false) => format!("{prefix} {pct_part} · {note_part}"),
+        (true, false) => format!("{prefix} · {note_part}"),
+        (false, true) => format!("{prefix} {pct_part}"),
+        (true, true) => d
+          .extra_label
+          .as_deref()
+          .map(str::trim)
+          .filter(|txt| !txt.is_empty())
+          .map(str::to_string)
+          .unwrap_or_else(|| "额外额度".to_string()),
+      };
+      Some(clean_line(&text))
+    })
+    .unwrap_or_default();
+
+  let line2 = [reset_text, extra_text]
+    .into_iter()
+    .filter(|txt| !txt.is_empty())
+    .collect::<Vec<_>>()
+    .join(" · ");
+  let line2 = if line2.is_empty() {
+    "额度信息待同步".to_string()
+  } else {
+    line2
+  };
+
+  let line3 = if let Some(pool) = acc
+    .proxy_pool_id
+    .as_deref()
+    .map(str::trim)
+    .filter(|id| !id.is_empty())
+    .and_then(|pool_id| store.proxy_pools.iter().find(|pool| pool.id == pool_id))
+  {
+    let node_name = acc
+      .proxy_pool_node_id
+      .as_deref()
+      .map(str::trim)
+      .filter(|id| !id.is_empty())
+      .and_then(|node_id| {
+        if node_id.starts_with("manual:") {
+          // 手动节点 id 内含代理地址，避免把凭据显示到顶栏。
+          Some("手动节点".to_string())
+        } else {
+          pool
+            .subscription_nodes
+            .iter()
+            .find(|node| node.enabled && node.id == node_id)
+            .map(|node| clean_line(&node.name))
+        }
+      });
+    match node_name {
+      Some(node) if !node.is_empty() => {
+        format!("代理池: {} · {}", clean_line(&pool.name), node)
+      }
+      _ => format!("代理池: {}", clean_line(&pool.name)),
+    }
+  } else if acc
+    .proxy_url
+    .as_deref()
+    .is_some_and(|url| !url.trim().is_empty())
+  {
+    if acc.proxy_via_relay && store.settings.relay_proxy.enabled {
+      "独立代理 · 经前置线路".to_string()
+    } else {
+      "独立代理".to_string()
+    }
+  } else {
+    "直连".to_string()
+  };
+
+  format!("{line1}\n{line2}\n{line3}")
+}
+
 impl InnerState {
   #[cfg(desktop)]
   fn should_apply_webview_bounds(&self, label: &str, rect: (i32, i32, u32, u32)) -> bool {
