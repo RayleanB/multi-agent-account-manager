@@ -25,12 +25,16 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/maam_download_paths" />
         </provider>
+        <!-- 独立任务：MainActivity 是 singleTask，桌面图标启动会清掉其
+             任务栈上方的 Activity；账号页放独立 taskAffinity 任务后不被
+             清除，MainActivity.onNewIntent 再把该任务拉回前台。 -->
         <activity
             android:name="com.dk.accountmanager.AccountWebActivity"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode"
             android:windowSoftInputMode="adjustResize"
             android:exported="false"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.dk.accountmanager.account"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar" />
         <activity
             android:name="com.dk.accountmanager.QrScannerActivity"

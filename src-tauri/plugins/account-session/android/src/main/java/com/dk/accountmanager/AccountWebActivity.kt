@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.content.MutableContextWrapper
 import android.content.pm.PackageManager
@@ -1269,6 +1270,7 @@ class AccountWebActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        currentSpec?.let { saveLastPageUrl(it, mainWebView?.url) }
         snapshotLegacyVaultIfNeeded(currentSpec, mainWebView?.url)
         stopIdentityProbeLoop()
         mainWebView?.onPause()
@@ -1299,6 +1301,36 @@ class AccountWebActivity : AppCompatActivity() {
         ).toInt()
     }
 
+    // 每账号最后停留页面 URL：进程被杀/冷启动恢复时回到具体聊天页，
+    // 而不是平台入口（主聊天列表）。只存 https 且域名在允许名单内的。
+    private fun saveLastPageUrl(spec: AndroidAccountSessionSpec, url: String?) {
+        val clean = url?.trim().orEmpty()
+        if (clean.isEmpty()) return
+        val uri = runCatching { Uri.parse(clean) }.getOrNull() ?: return
+        if (uri.scheme?.lowercase() != "https") return
+        if (!AccountSessionCoordinator.hostMatchesAllowed(uri, spec.allowedHosts)) return
+        runCatching {
+            applicationContext
+                .getSharedPreferences("maam_last_page", Context.MODE_PRIVATE)
+                .edit()
+                .putString(spec.uuid, clean)
+                .apply()
+        }
+    }
+
+    private fun loadLastPageUrl(spec: AndroidAccountSessionSpec): String? {
+        val saved = runCatching {
+            applicationContext
+                .getSharedPreferences("maam_last_page", Context.MODE_PRIVATE)
+                .getString(spec.uuid, null)
+        }.getOrNull()?.trim().orEmpty()
+        if (saved.isEmpty()) return null
+        val uri = runCatching { Uri.parse(saved) }.getOrNull() ?: return null
+        if (uri.scheme?.lowercase() != "https") return null
+        if (!AccountSessionCoordinator.hostMatchesAllowed(uri, spec.allowedHosts)) return null
+        return saved
+    }
+
     private fun buildNativeHierarchy() {
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.parseColor("#F7F7F7"))
@@ -1319,9 +1351,9 @@ class AccountWebActivity : AppCompatActivity() {
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(Color.parseColor("#EDEDED"))
-            setPadding(dp(10), dp(6), dp(12), dp(6))
-            minimumHeight = dp(52)
+            setBackgroundColor(Color.parseColor("#F1F3F4"))
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            minimumHeight = dp(64)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1331,6 +1363,14 @@ class AccountWebActivity : AppCompatActivity() {
         backBtn = Button(this).apply {
             textSize = 13f
             isAllCaps = false
+            setTextColor(Color.parseColor("#202124"))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor(Color.parseColor("#E8EAED"))
+            }
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            minWidth = 0
+            minimumWidth = 0
             setOnClickListener {
                 if (popupWebView != null) {
                     destroyPopupWebView()
@@ -1343,7 +1383,7 @@ class AccountWebActivity : AppCompatActivity() {
         val headerTextColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), 0, dp(10), 0)
+            setPadding(dp(14), dp(2), dp(14), dp(2))
             layoutParams = LinearLayout.LayoutParams(
                 0,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1352,7 +1392,8 @@ class AccountWebActivity : AppCompatActivity() {
         }
         headerTitleView = TextView(this).apply {
             setTextColor(Color.parseColor("#191919"))
-            textSize = 15f
+            textSize = 16f
+            setLineSpacing(0f, 1.15f)
             setTypeface(typeface, Typeface.BOLD)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -1363,26 +1404,31 @@ class AccountWebActivity : AppCompatActivity() {
         }
         headerDetailView = TextView(this).apply {
             setTextColor(Color.parseColor("#1A73E8"))
-            textSize = 13f
+            textSize = 13.5f
             setTypeface(typeface, Typeface.BOLD)
+            setLineSpacing(0f, 1.2f)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, TypedValue.COMPLEX_UNIT_SP)
+            }
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
+            ).apply { topMargin = dp(3) }
         }
         headerProxyView = TextView(this).apply {
             setTextColor(Color.parseColor("#5F6368"))
-            textSize = 12f
+            textSize = 12.5f
+            setLineSpacing(0f, 1.2f)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
+            ).apply { topMargin = dp(3) }
         }
         headerTextColumn.addView(headerTitleView)
         headerTextColumn.addView(headerDetailView)
@@ -1391,6 +1437,14 @@ class AccountWebActivity : AppCompatActivity() {
         refreshBtn = Button(this).apply {
             textSize = 13f
             isAllCaps = false
+            setTextColor(Color.parseColor("#202124"))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor(Color.parseColor("#E8EAED"))
+            }
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            minWidth = 0
+            minimumWidth = 0
             setOnClickListener {
                 val target = popupWebView ?: mainWebView
                 if (target != null) {
@@ -1579,12 +1633,12 @@ class AccountWebActivity : AppCompatActivity() {
             )
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             val bottomInset = maxOf(sysBars.bottom, ime.bottom)
-            topBar.minimumHeight = dp(52) + sysBars.top
+            topBar.minimumHeight = dp(64) + sysBars.top
             topBar.setPadding(
-                dp(10) + sysBars.left,
-                dp(6) + sysBars.top,
+                dp(12) + sysBars.left,
+                dp(10) + sysBars.top,
                 dp(12) + sysBars.right,
-                dp(6),
+                dp(10),
             )
             popupHeader.minimumHeight = dp(48) + sysBars.top
             popupHeader.setPadding(
@@ -1878,7 +1932,9 @@ class AccountWebActivity : AppCompatActivity() {
                 applyAndroidProxyIfNeeded(spec) {
                     if (isDestroyed || isFinishing || !ownsMainView(created, spec)) return@applyAndroidProxyIfNeeded
                     if (restoredUrl == null) {
-                        created.loadUrl(spec.entryUrl)
+                        // 冷启动/重开账号时回到上次停留的页面（如具体聊天），
+                        // 而不是平台入口页；无记录或域名不合规时用入口页。
+                        created.loadUrl(loadLastPageUrl(spec) ?: spec.entryUrl)
                     } else {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                             created.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
@@ -2125,7 +2181,7 @@ class AccountWebActivity : AppCompatActivity() {
         val lines = rawTitle.split("\n")
         headerTitleView.text = lines.getOrNull(0).orEmpty()
         val detail = lines.getOrNull(1).orEmpty()
-        headerDetailView.text = detail
+        headerDetailView.text = detail.replace("个词元", "词元").replace("个口令", "口令")
         headerDetailView.visibility = if (detail.isBlank()) View.GONE else View.VISIBLE
         val proxy = lines.getOrNull(2).orEmpty()
         headerProxyView.text = proxy

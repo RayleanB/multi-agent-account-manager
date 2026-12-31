@@ -130,6 +130,15 @@ object AccountSessionCoordinator {
         }
     }
 
+    // 桌面图标启动时 MainActivity(singleTask) 收到 onNewIntent；账号页在
+    // 独立任务里存活时把它拉回前台，避免落到首页且聊天页被清掉重载。
+    fun hasLiveActivity(): Boolean {
+        synchronized(lock) {
+            val activity = activityRef?.get() ?: return false
+            return !activity.isFinishing && !activity.isDestroyed
+        }
+    }
+
     fun beginSession(spec: AndroidAccountSessionSpec): AccountWebActivity? {
         synchronized(lock) {
             if (spec.switchSeq < latestSwitchSeq) return null
