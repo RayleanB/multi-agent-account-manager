@@ -1500,6 +1500,27 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
       return out;
     };
     const isLight = (c) => !!c && c.a > 0.05 && Math.min(c.r, c.g, c.b) >= 205;
+    // 现代站点 computed color 常为 oklch/lab/hsl，旧版只认 rgb 会整页漏检。
+    const isLightColorValue = (value) => {
+      const v = (value || '').trim().toLowerCase();
+      if (!v || v === 'transparent') return false;
+      if (isLight(parseRgb(v))) return true;
+      let m = /oklch\(\s*([0-9.]+)(%?)/.exec(v);
+      if (m) { const l = parseFloat(m[1]); return (m[2] ? l : l * 100) >= 82; }
+      m = /(?:lab|lch)\(\s*([0-9.]+)(%?)/.exec(v);
+      if (m) { const l = parseFloat(m[1]); return (m[2] ? l : l) >= 82; }
+      m = /hsla?\([^)]*?([0-9.]+)%\s*(?:\/|\))/ .exec(v.replace(/,/g,' '));
+      if (m) return parseFloat(m[1]) >= 82;
+      m = /color\(srgb\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)/.exec(v);
+      if (m) return Math.min(+m[1], +m[2], +m[3]) >= 0.8;
+      return false;
+    };
+    const isLightGradient = (image) => {
+      if (!image.includes('gradient(') || image.includes('url(')) return false;
+      const tokens = image.match(/(?:rgba?|oklch|lab|lch|hsla?|color)\([^)]+\)/g) || [];
+      return tokens.length > 0 && tokens.some((t) => isLightColorValue(t)) &&
+        tokens.every((t) => /\/\s*0(?:\.0+)?\s*\)/.test(t) || isLightColorValue(t));
+    };
     const EXCLUDED = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], pre, code';
     const isExcluded = (el) => {
       try { return !!(el && el.closest && el.closest(EXCLUDED)); }
@@ -1508,7 +1529,7 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
     const isVisible = (el) => {
       try {
         const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
-        return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden';
+        return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0.05;
       } catch (_) { return false; }
     };
     // 文件预览/弹窗打开时暂停扫描：不新增刷色、不遍历 DOM，避免
@@ -1525,7 +1546,7 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
           let node = el;
           for (let depth = 0; node && depth < 8; depth++, node = node.parentElement) {
             const cs = getComputedStyle(node);
-            if (cs.position !== 'fixed' && cs.position !== 'absolute') continue;
+            if (cs.position !== 'fixed') continue; // absolute 主容器含代码块不是预览，旧判定会永久误暂停
             const r = node.getBoundingClientRect();
             if (r.width >= vw * 0.35 && r.height >= vh * 0.4 && isVisible(node)) return true;
           }
@@ -1562,11 +1583,12 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
       if (!el || el.nodeType !== 1 || isExcluded(el)) return false;
       const tag = (el.tagName || '').toUpperCase();
       if (SKIP_TAGS.includes(tag)) return false;
-      if (hasDirectText(el)) return false;
       const cs = getComputedStyle(el);
-      if (cs.position === 'fixed' || cs.position === 'absolute') return false;
-      if ((parseFloat(cs.borderTopLeftRadius) || 0) >= 12) return false;
+      if (cs.position === 'fixed') return false;
       const r = el.getBoundingClientRect();
+      const huge = r.width * r.height >= vw * vh * 0.25;
+      if (hasDirectText(el) && !huge) return false;
+      if ((parseFloat(cs.borderTopLeftRadius) || 0) >= 12 && !huge) return false;
       if (r.width <= 0 || r.height <= 0) return false;
       const area = r.width * r.height, view = vw * vh;
       const largePanel = area >= view * 0.06 && r.width >= vw * 0.2 && r.height >= vh * 0.2;
@@ -1578,12 +1600,8 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
       const bg = parseRgb((cs.backgroundColor || '').trim().toLowerCase());
       const image = (cs.backgroundImage || 'none').trim().toLowerCase();
       if (image.includes('url(')) return false;
-      if (isLight(bg)) return true;
-      // 浅色渐变底（顶部白光层等）刷纯色；透明底不刷。
-      if (!image.includes('gradient(')) return false;
-      const g = parseRgbList(image);
-      return g.length > 0 && g.some((c) => isLight(c)) &&
-        g.every((c) => c.a <= 0.05 || isLight(c));
+      if (isLightColorValue(cs.backgroundColor)) return true;
+      return isLightGradient(image);
     };
     // 空渐变遮罩（无文字无子元素、pointer-events:none、贴顶/底宽条）
     // 是唯一允许刷的 absolute 元素：它本身不承载任何内容。
@@ -1594,9 +1612,7 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
       if (cs.pointerEvents !== 'none') return false;
       const image = (cs.backgroundImage || 'none').trim().toLowerCase();
       if (!image.includes('gradient(') || image.includes('url(')) return false;
-      const g = parseRgbList(image);
-      if (!(g.length > 0 && g.some((c) => isLight(c)) &&
-            g.every((c) => c.a <= 0.05 || isLight(c)))) return false;
+      if (!isLightGradient(image)) return false;
       const r = el.getBoundingClientRect();
       return r.width >= vw * 0.5 && r.height >= 8 && r.height <= vh * 0.45 &&
         (r.top <= 8 || r.bottom >= vh - 8);
@@ -1609,7 +1625,7 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
     };
     const apply = () => {
       if (gen !== window.__maamWebBgGen || applying) return markedCount();
-      if (previewOpen()) return markedCount();
+      if (previewOpen()) return -2; // -2=预览暂停，供日志区分
       applying = true;
       try { if (observer) { observer.disconnect(); observer.takeRecords(); } } catch (_) {}
       try {
@@ -1634,7 +1650,7 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
         let visited = 0;
         const stack = Array.from(document.body.children || [])
           .map((el) => ({ el, depth: 0 }));
-        while (stack.length > 0 && visited < 1200) {
+        while (stack.length > 0 && visited < 2500) {
           const { el, depth } = stack.pop();
           visited++;
           if (!el || el.nodeType !== 1) continue;
@@ -1643,10 +1659,11 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
           if (!isVisible(el)) continue;
           if (isEmptyFadeOverlay(el, vw, vh)) { paint(el); continue; }
           const cs = getComputedStyle(el);
-          // fixed/absolute 是浮层（预览/下拉/弹窗），整棵子树不碰。
-          if (cs.position === 'fixed' || cs.position === 'absolute') continue;
+          // fixed 是浮层整棵不碰；absolute 常是站点主布局容器，必须进入，
+          // 否则整页漏刷（预览由 previewOpen 暂停 + dialog/pre/code 排除保护）。
+          if (cs.position === 'fixed') continue;
           if (isBackgroundLayer(el, vw, vh)) paint(el);
-          if (depth >= 14) continue;
+          if (depth >= 18) continue;
           const r = el.getBoundingClientRect();
           // 只深入足够大的容器找下一层背景；小元素子树不遍历。
           if (r.width < vw * 0.15 && r.height < vh * 0.4) continue;
