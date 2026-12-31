@@ -1742,6 +1742,10 @@ impl SessionManager {
     }
     let js = Self::web_page_bg_apply_js(valid.as_deref());
     let mut injected = 0usize;
+    // app.webviews() 是桌面专属 API，移动端不存在；移动端账号页是
+    // 原生 Activity，背景色靠新建 WebView 的 init script 与
+    // on_page_load 重注入生效，这里只存状态不即时注入。
+    #[cfg(desktop)]
     for (label, wv) in app.webviews() {
       if label == "manager" {
         continue;
@@ -1750,6 +1754,8 @@ impl SessionManager {
         injected += 1;
       }
     }
+    #[cfg(not(desktop))]
+    let _ = &js;
     eprintln!("[web-bg] color={valid:?} injected_webviews={injected}");
   }
 
