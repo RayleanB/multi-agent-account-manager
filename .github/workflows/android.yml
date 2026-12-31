@@ -88,13 +88,6 @@ on:
         type: boolean
         default: false
         required: false
-  push:
-    branches: [main]
-    # Only a version bump should start an Android build; the gate
-    # job below verifies the version really changed.
-    paths:
-      - "package.json"
-
 permissions:
   contents: write
 
