@@ -1351,13 +1351,13 @@ class AccountWebActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(Color.parseColor("#F1F3F4"))
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            minimumHeight = dp(56)
-            // 固定原单行顶栏高度（56dp），两行文字塞进按钮等高区，
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            minimumHeight = dp(50)
+            // 固定顶栏高度（50dp，略小于原56dp），两行文字塞进按钮等高区，
             // 加载中与加载后高度一致，不随标题行数变化。
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(56),
+                dp(50),
             )
         }
 
@@ -1365,9 +1365,13 @@ class AccountWebActivity : AppCompatActivity() {
             textSize = 13f
             isAllCaps = false
             setTextColor(Color.parseColor("#202124"))
+            elevation = 0f
+            stateListAnimator = null
             background = GradientDrawable().apply {
-                cornerRadius = dp(24).toFloat()
+                // 圆角=按钮高(38dp)一半，真药丸形；此前24dp超过半高导致边缘变形不平滑
+                cornerRadius = dp(19).toFloat()
                 setColor(Color.parseColor("#E8EAED"))
+                setStroke(dp(1), Color.parseColor("#DADCE0"))
             }
             setPadding(dp(14), 0, dp(14), 0)
             minWidth = 0
@@ -1442,9 +1446,13 @@ class AccountWebActivity : AppCompatActivity() {
             textSize = 13f
             isAllCaps = false
             setTextColor(Color.parseColor("#202124"))
+            elevation = 0f
+            stateListAnimator = null
             background = GradientDrawable().apply {
-                cornerRadius = dp(24).toFloat()
+                // 圆角=按钮高(38dp)一半，真药丸形；此前24dp超过半高导致边缘变形不平滑
+                cornerRadius = dp(19).toFloat()
                 setColor(Color.parseColor("#E8EAED"))
+                setStroke(dp(1), Color.parseColor("#DADCE0"))
             }
             setPadding(dp(14), 0, dp(14), 0)
             minWidth = 0
@@ -1643,15 +1651,15 @@ class AccountWebActivity : AppCompatActivity() {
             )
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             val bottomInset = maxOf(sysBars.bottom, ime.bottom)
-            topBar.minimumHeight = dp(56) + sysBars.top
+            topBar.minimumHeight = dp(50) + sysBars.top
             topBar.layoutParams = (topBar.layoutParams as LinearLayout.LayoutParams).apply {
-                height = dp(56) + sysBars.top
+                height = dp(50) + sysBars.top
             }
             topBar.setPadding(
                 dp(12) + sysBars.left,
-                dp(8) + sysBars.top,
+                dp(6) + sysBars.top,
                 dp(12) + sysBars.right,
-                dp(8),
+                dp(6),
             )
             popupHeader.minimumHeight = dp(48) + sysBars.top
             popupHeader.setPadding(
