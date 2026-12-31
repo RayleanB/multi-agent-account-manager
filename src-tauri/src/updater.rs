@@ -8,7 +8,7 @@ use url::Url;
 
 /// 便携版自有版本号（四段）。Cargo/tauri.conf 仍用 semver 0.9.5，
 /// 更新比较以此为准，与 package.json 版本保持一致。
-pub const APP_VERSION: &str = "0.9.5.23";
+pub const APP_VERSION: &str = "0.9.5.24";
 
 const LATEST_MANIFEST_URL: &str =
   "https://github.com/RayleanB/multi-agent-account-manager/releases/latest/download/latest.json";

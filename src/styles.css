@@ -7638,8 +7638,8 @@ body,
 }
 
 .wx-middle-col {
-  width: var(--wx-list-w, 268px);
-  flex: 0 0 var(--wx-list-w, 268px);
+  width: var(--wx-list-w, 324px);
+  flex: 0 0 var(--wx-list-w, 324px);
   min-width: 0;
   max-width: none;
   background: var(--wx-list-bg);
@@ -16740,3 +16740,4 @@ body.wx-split-dragging {
 @media (max-width: 920px) {
   .wx-desktop .wx-stage-title-wrap .wx-brand-tag { display: none; }
 }
+

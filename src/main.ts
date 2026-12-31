@@ -2659,7 +2659,7 @@ const DESKTOP_RAIL_MIN_W = 40;
 const DESKTOP_RAIL_MAX_W = 64;
 const DESKTOP_LIST_MINI_W = 64;
 const DESKTOP_RAIL_COLLAPSE_THRESHOLD = 36;
-const DESKTOP_LIST_DEFAULT_W = 268;
+const DESKTOP_LIST_DEFAULT_W = 324;
 const DESKTOP_LIST_MIN_W = 180;
 const DESKTOP_LIST_MAX_W = 400;
 const DESKTOP_LIST_COLLAPSE_THRESHOLD = 130;
@@ -2830,6 +2830,9 @@ type DesktopSidebarLayout = {
   listVisible: boolean;
   railWidth: number;
   listWidth: number;
+  // 0.9.5.24：账号栏加宽迁移标记，旧窄宽度一次性升到默认 324，
+  // 之后用户拖拽的宽度照常保存、不再被覆盖。
+  listWidthV2?: boolean;
 };
 
 function loadDesktopSidebarLayout(): DesktopSidebarLayout {
@@ -2850,10 +2853,16 @@ function loadDesktopSidebarLayout(): DesktopSidebarLayout {
         typeof p.railWidth === "number" && Number.isFinite(p.railWidth)
           ? Math.max(DESKTOP_RAIL_MIN_W, Math.min(DESKTOP_RAIL_MAX_W, Math.round(p.railWidth)))
           : DESKTOP_RAIL_DEFAULT_W,
-      listWidth:
-        typeof p.listWidth === "number" && Number.isFinite(p.listWidth)
-          ? Math.max(DESKTOP_LIST_MIN_W, Math.min(DESKTOP_LIST_MAX_W, Math.round(p.listWidth)))
-          : DESKTOP_LIST_DEFAULT_W,
+      listWidth: (() => {
+        const stored =
+          typeof p.listWidth === "number" && Number.isFinite(p.listWidth)
+            ? Math.max(DESKTOP_LIST_MIN_W, Math.min(DESKTOP_LIST_MAX_W, Math.round(p.listWidth)))
+            : DESKTOP_LIST_DEFAULT_W;
+        // 旧默认 268 下额度行「已用%·+额外 / 重置」被截断；未迁移过的
+        // 窄宽度一次性升到 324（详情完整显示），已拖宽的保持不变。
+        return p.listWidthV2 ? stored : Math.max(stored, DESKTOP_LIST_DEFAULT_W);
+      })(),
+      listWidthV2: true,
     };
   } catch {
     return def;
