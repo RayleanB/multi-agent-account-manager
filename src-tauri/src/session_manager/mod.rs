@@ -1658,31 +1658,58 @@ const WEB_PAGE_BG_APPLY_JS: &str = r##"(() => {
         // （侧栏与主区是并列大面板，都要刷才生效）；但只刷
         // isBackgroundLayer 命中的容器，内容/气泡/代码/预览不进入
         // 刷色集合。深度/访问量封顶，避免长聊天 DOM 全扫卡顿。
-        let visited = 0;
+        // 29版 visited=28 根因：不可见/display:contents/0尺寸的根包裹层
+        // 旧版直接 continue 整棵剪枝，面板在它下面永远进不去。
+        // 修复：不可见只不刷色、照常下钻；shadow DOM 与同源 iframe 一并遍历。
+        let visited = 0, shadowRoots = 0, iframes = 0;
         const stack = Array.from(document.body.children || [])
           .map((el) => ({ el, depth: 0 }));
         let head = 0;
+        const enqueueChildren = (el, depth) => {
+          if (depth >= 28) return;
+          for (const child of Array.from(el.children || [])) {
+            stack.push({ el: child, depth: depth + 1 });
+          }
+          try {
+            if (el.shadowRoot) {
+              shadowRoots++;
+              for (const child of Array.from(el.shadowRoot.children || [])) {
+                stack.push({ el: child, depth: depth + 1 });
+              }
+            }
+          } catch (_) {}
+        };
         while (head < stack.length && visited < 8000) {
           const { el, depth } = stack[head++];
           visited++;
           if (!el || el.nodeType !== 1) continue;
           const tag = (el.tagName || '').toUpperCase();
+          if (tag === 'IFRAME') {
+            try {
+              const doc = el.contentDocument;
+              if (doc && doc.body) {
+                iframes++;
+                paint(doc.documentElement); paint(doc.body);
+                for (const child of Array.from(doc.body.children || [])) {
+                  stack.push({ el: child, depth: depth + 1 });
+                }
+              }
+            } catch (_) {}
+            continue;
+          }
           if (SKIP_TAGS.includes(tag) || isExcluded(el)) continue;
-          if (!isVisible(el)) continue;
+          if (!isVisible(el)) { enqueueChildren(el, depth); continue; }
           if (isEmptyFadeOverlay(el, vw, vh)) { paint(el); continue; }
           const cs = getComputedStyle(el);
-          // 高 z-index fixed 浮层（预览/弹窗）整棵排除；大 fixed 面板进入刷色。
           if (cs.position === 'fixed') {
             const z = parseInt(cs.zIndex, 10);
             if (!Number.isNaN(z) && z >= 100) continue;
           }
           if (isBackgroundLayer(el, vw, vh)) paint(el);
-          if (depth >= 28) continue;
-          for (const child of Array.from(el.children || [])) {
-            stack.push({ el: child, depth: depth + 1 });
-          }
+          enqueueChildren(el, depth);
         }
-        window.__maamWebBgDiag = 'visited=' + visited + ';painted=' + markedCount();
+        window.__maamWebBgDiag = 'visited=' + visited + ';painted=' + markedCount() +
+          ';shadow=' + shadowRoots + ';iframes=' + iframes;
         return markedCount();
       } catch (_) {
         return -1;
