@@ -485,12 +485,11 @@ impl SessionManager {
       self.hide_foreground_slot(app, next_seq, &mut locked).await;
       locked.notice = None;
       locked.active_group_id = resolved.as_ref().map(|g| g.id.clone());
-      locked.record_last_view(
-        locked
-          .active_group_id
-          .clone()
-          .map(|group_id| LastViewState::Group { group_id }),
-      );
+      let last_view = locked
+        .active_group_id
+        .clone()
+        .map(|group_id| LastViewState::Group { group_id });
+      locked.record_last_view(last_view);
       #[cfg(desktop)]
       Self::apply_desktop_layout_locked(app, &locked);
       (Self::snapshot_from_locked(&locked), resolved.map(|g| g.name))
@@ -867,12 +866,11 @@ impl SessionManager {
       let was_active = locked.active_group_id.as_deref() == Some(group_id.as_str());
       if was_active {
         locked.active_group_id = locked.store.group_chats.first().map(|g| g.id.clone());
-        locked.record_last_view(
-          locked
-            .active_group_id
-            .clone()
-            .map(|group_id| LastViewState::Group { group_id }),
-        );
+        let last_view = locked
+          .active_group_id
+          .clone()
+          .map(|group_id| LastViewState::Group { group_id });
+        locked.record_last_view(last_view);
       } else if matches!(
         &locked.last_view,
         Some(LastViewState::Group { group_id: gid }) if gid == &group_id
