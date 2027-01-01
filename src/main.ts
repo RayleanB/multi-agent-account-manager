@@ -2086,6 +2086,11 @@ const ICON_NAV_CHAT = `<svg width="21" height="21" viewBox="0 0 24 24" fill="cur
 const ICON_NAV_CONTACTS = `<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g fill-opacity="0.45"><circle cx="16.6" cy="8.6" r="3"/><path d="M15.2 13.4c2.8.2 4.8 1.9 5.3 4.7.1.7-.4 1.3-1.1 1.3h-2.2c-.4-2.6-1-4.6-2-6Z"/></g><circle cx="9.6" cy="8.2" r="3.6"/><path d="M3.6 19.6c.7-3.4 3-5.1 6-5.1s5.3 1.7 6 5.1c.1.8-.5 1.4-1.3 1.4H4.9c-.8 0-1.4-.6-1.3-1.4Z"/></svg>`;
 const ICON_NAV_POOL = `<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><mask id="qp-nav-pool-mask"><rect width="24" height="24" fill="#fff"/><g fill="none" stroke="#000" stroke-width="1.6"><path d="M12 3.4c2.5 2.4 3.8 5.3 3.8 8.6s-1.3 6.2-3.8 8.6c-2.5-2.4-3.8-5.3-3.8-8.6s1.3-6.2 3.8-8.6Z"/><path d="M3.4 9.2h17.2M3.4 14.8h17.2"/></g></mask><circle mask="url(#qp-nav-pool-mask)" cx="12" cy="12" r="8.6"/></svg>`;
 const ICON_NAV_NOTES = `<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><mask id="qp-nav-notes-mask"><rect width="24" height="24" fill="#fff"/><path d="M7.6 3.6v16.8" fill="none" stroke="#000" stroke-width="1.6"/><path d="M14.6 3.6v5.2l-1.9-1.5-1.9 1.5V3.6Z" fill="#000"/><path d="M10.6 13.2h5.4M10.6 16.4h3.8" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round"/></mask><path mask="url(#qp-nav-notes-mask)" d="M6.2 3.6h11.1a2.5 2.5 0 0 1 2.5 2.5v11.8a2.5 2.5 0 0 1-2.5 2.5H6.2a2.5 2.5 0 0 1-2.5-2.5V6.1a2.5 2.5 0 0 1 2.5-2.5Z"/></svg>`;
+// 左栏设置：经典八齿齿轮，与左导航 B 档实心填充同参数——21px、
+// 外径 17.4（地球 17.2/气泡 16.9 同量级）、mask 镂空线宽 1.6
+// （与地球经纬线/笔记本装订线同宽）、齿根圆弧+齿尖圆角；
+// 中心孔与轮毂环镂空透出按钮底色，明暗/选中态不露异色。
+const ICON_SETTINGS_GEAR = `<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><mask id="qp-settings-gear-mask"><rect width="24" height="24" fill="#fff"/><circle cx="12" cy="12" r="2.9" fill="#000"/><circle cx="12" cy="12" r="4.75" fill="none" stroke="#000" stroke-width="1.6"/></mask><path mask="url(#qp-settings-gear-mask)" d="M9.96 5.16 Q10.38 4.98 10.47 4.54 L10.60 3.93 Q10.71 3.40 11.26 3.40 L12.74 3.40 Q13.29 3.40 13.40 3.93 L13.53 4.54 Q13.62 4.98 14.04 5.16 A7.2 7.2 0 0 1 15.40 5.72 L15.40 5.72 Q15.82 5.89 16.19 5.65 L16.71 5.31 Q17.17 5.01 17.56 5.40 L18.60 6.44 Q18.99 6.83 18.69 7.29 L18.35 7.81 Q18.11 8.18 18.28 8.60 A7.2 7.2 0 0 1 18.84 9.96 L18.84 9.96 Q19.02 10.38 19.46 10.47 L20.07 10.60 Q20.60 10.71 20.60 11.26 L20.60 12.74 Q20.60 13.29 20.07 13.40 L19.46 13.53 Q19.02 13.62 18.84 14.04 A7.2 7.2 0 0 1 18.28 15.40 L18.28 15.40 Q18.11 15.82 18.35 16.19 L18.69 16.71 Q18.99 17.17 18.60 17.56 L17.56 18.60 Q17.17 18.99 16.71 18.69 L16.19 18.35 Q15.82 18.11 15.40 18.28 A7.2 7.2 0 0 1 14.04 18.84 L14.04 18.84 Q13.62 19.02 13.53 19.46 L13.40 20.07 Q13.29 20.60 12.74 20.60 L11.26 20.60 Q10.71 20.60 10.60 20.07 L10.47 19.46 Q10.38 19.02 9.96 18.84 A7.2 7.2 0 0 1 8.60 18.28 L8.60 18.28 Q8.18 18.11 7.81 18.35 L7.29 18.69 Q6.83 18.99 6.44 18.60 L5.40 17.56 Q5.01 17.17 5.31 16.71 L5.65 16.19 Q5.89 15.82 5.72 15.40 A7.2 7.2 0 0 1 5.16 14.04 L5.16 14.04 Q4.98 13.62 4.54 13.53 L3.93 13.40 Q3.40 13.29 3.40 12.74 L3.40 11.26 Q3.40 10.71 3.93 10.60 L4.54 10.47 Q4.98 10.38 5.16 9.96 A7.2 7.2 0 0 1 5.72 8.60 L5.72 8.60 Q5.89 8.18 5.65 7.81 L5.31 7.29 Q5.01 6.83 5.40 6.44 L6.44 5.40 Q6.83 5.01 7.29 5.31 L7.81 5.65 Q8.18 5.88 8.60 5.72 A7.2 7.2 0 0 1 9.96 5.16 Z"/></svg>`;
 // 设置左导航图标（Notion 式：15px 线性图标，统一 1.8 线宽）
 const SETTINGS_TAB_ICONS: Record<string, string> = {
   general: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2.2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="7" cy="18" r="2.2"/></svg>`,
@@ -2396,6 +2401,7 @@ const ACCENT_PRESETS: Array<{ label: string; color: string; tone: string }> = [
 
 const DEFAULT_APPEARANCE: AppearanceConfig = {
   accent: "#2563eb",
+  chromeColor: null,
   density: "comfortable",
   glassBlurPx: 28,
   reduceMotion: false,
@@ -2415,8 +2421,13 @@ function loadAppearanceConfig(): AppearanceConfig {
     const glassBlurPx = Number.isFinite(Number(parsed.glassBlurPx))
       ? Math.max(0, Math.min(60, Math.round(Number(parsed.glassBlurPx))))
       : DEFAULT_APPEARANCE.glassBlurPx;
+    const chromeColor =
+      typeof parsed.chromeColor === "string" && /^#[0-9a-fA-F]{6}$/.test(parsed.chromeColor.trim())
+        ? parsed.chromeColor.trim().toLowerCase()
+        : null;
     return {
       accent,
+      chromeColor,
       density,
       glassBlurPx,
       reduceMotion: Boolean(parsed.reduceMotion),
@@ -2492,6 +2503,42 @@ function mutedToneHex(hex: string): string {
   return `#${rgb
     .map((n) => Math.round(n * 0.45 + gray * 0.55).toString(16).padStart(2, "0"))
     .join("")}`;
+}
+
+
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace("#", "");
+  return [0, 2, 4].map((i) => parseInt(clean.slice(i, i + 2), 16)) as [number, number, number];
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
+  return `#${[r, g, b].map((n) => clamp(n).toString(16).padStart(2, "0")).join("")}`;
+}
+
+// WCAG 相对亮度与对比度：自定义顶栏/左栏颜色时自动选黑/白文字，
+// 保证任意 RGB/hex 输入下账号信息与图标都可读。
+function relLuminance(hex: string): number {
+  const [r, g, b] = hexToRgb(hex).map((n) => {
+    const v = n / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [relLuminance(a), relLuminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+// 跟随主题色时顶栏/左栏的实际底色（与 applyAppearance 中 pal.rail 同公式），
+// 供设置页取色器/Hex/RGB 显示当前值。
+function chromeFollowHex(): string {
+  const accent = appearanceConfig.accent;
+  const dark = effectiveTheme() === "dark";
+  const preset = ACCENT_PRESETS.find((p) => p.color.toLowerCase() === accent.toLowerCase());
+  const tone = preset ? preset.tone : mutedToneHex(accent);
+  return dark ? mixHex(tone, "#16181a", 0.3) : mixHex(tone, "#e8eaed", 0.34);
 }
 
 function applyAppearance(): void {
@@ -2572,11 +2619,41 @@ function applyAppearance(): void {
   rootEl.style.setProperty("--text-main", pal.textMain);
   rootEl.style.setProperty("--text-sub", pal.textSub);
   rootEl.style.setProperty("--text-muted", pal.textMuted);
-  // 全宽顶栏主题色彩：比左导航 rail 再深一档的同色系渐变 + 主题色
-  // 细底线，应用名用主题色与主文字混合，12 预设与自定义色自动跟随。
-  rootEl.style.setProperty("--qp-topbar-bg-a", dark ? mixHex(tone, "#141619", 0.42) : mixHex(tone, "#e9edf2", 0.46));
-  rootEl.style.setProperty("--qp-topbar-bg-b", dark ? mixHex(accent, "#141619", 0.16) : mixHex(accent, "#f4f6f9", 0.1));
-  rootEl.style.setProperty("--qp-topbar-border", hexToRgba(main, dark ? 0.34 : 0.28));
+  // 顶栏与左栏颜色（Nora 2027-01-02）：默认跟随主题色派生（顶栏比
+  // rail 深一档同色系渐变 + 主题色细底线）；设置里自定义后独立于
+  // 其他地方的强调色，底色用所选色，文字/图标按亮度自动黑白对比，
+  // 数字与节点仍优先主题色、对比不足时退回主文字色保可读。
+  const chrome = appearanceConfig.chromeColor;
+  if (chrome) {
+    const onDark = contrastRatio(chrome, "#ffffff") >= contrastRatio(chrome, "#16181a");
+    const textMain = onDark ? "#f5f6f7" : "#1c1e20";
+    const textSub = onDark ? "rgba(245,246,247,0.78)" : "rgba(28,30,32,0.72)";
+    const overlay = onDark ? "255,255,255" : "20,22,24";
+    rootEl.style.setProperty("--qp-chrome-rail", chrome);
+    rootEl.style.setProperty("--qp-topbar-bg-a", darkenHex(chrome, 0.06));
+    rootEl.style.setProperty("--qp-topbar-bg-b", lightenHex(chrome, 0.05));
+    rootEl.style.setProperty("--qp-topbar-border", `rgba(${overlay},0.22)`);
+    rootEl.style.setProperty("--qp-chrome-text-main", textMain);
+    rootEl.style.setProperty("--qp-chrome-text-sub", textSub);
+    rootEl.style.setProperty("--qp-chrome-hover", `rgba(${overlay},0.12)`);
+    rootEl.style.setProperty("--qp-chrome-card", `rgba(${overlay},0.16)`);
+    rootEl.style.setProperty("--qp-chrome-border-soft", `rgba(${overlay},0.2)`);
+    rootEl.style.setProperty(
+      "--qp-chrome-accent",
+      contrastRatio(main, chrome) >= 3 ? main : textMain
+    );
+  } else {
+    rootEl.style.setProperty("--qp-chrome-rail", pal.rail);
+    rootEl.style.setProperty("--qp-topbar-bg-a", dark ? mixHex(tone, "#141619", 0.42) : mixHex(tone, "#e9edf2", 0.46));
+    rootEl.style.setProperty("--qp-topbar-bg-b", dark ? mixHex(accent, "#141619", 0.16) : mixHex(accent, "#f4f6f9", 0.1));
+    rootEl.style.setProperty("--qp-topbar-border", hexToRgba(main, dark ? 0.34 : 0.28));
+    rootEl.style.setProperty("--qp-chrome-text-main", pal.textMain);
+    rootEl.style.setProperty("--qp-chrome-text-sub", pal.textSub);
+    rootEl.style.setProperty("--qp-chrome-hover", pal.hover);
+    rootEl.style.setProperty("--qp-chrome-card", pal.card);
+    rootEl.style.setProperty("--qp-chrome-border-soft", pal.border);
+    rootEl.style.setProperty("--qp-chrome-accent", main);
+  }
   rootEl.style.setProperty("--qp-topbar-title", dark ? mixHex(main, "#f2f3f4", 0.55) : mixHex(accent, "#1f2124", 0.62));
   rootEl.style.setProperty("--qp-selected-bg", pal.selectedBg);
   rootEl.style.setProperty("--qp-selected-border", pal.selectedBorder);
@@ -2753,12 +2830,12 @@ const DESKTOP_SOCIAL_SWITCH_MODE_KEY = "maam_desktop_social_switch_mode_v1";
 const DESKTOP_SOCIAL_ENABLED_KEY = "maam_desktop_social_enabled_v1";
 const SYNC_INCLUDE_PROXY_KEY = "maam_sync_include_proxy";
 const SYNC_INCLUDE_FULL_CONFIG_KEY = "maam_sync_include_full_config_v1";
-// 左导航固定 52px 图标窄条（Nora 2027-01-02 定：logo 已移入
+// 左导航固定 48px 图标窄条（Nora 2027-01-02 定：logo 已移入
 // 全宽顶栏，左导航不再预留 logo 宽度；不再展开、删折叠钮；
 // 账号栏 324 仍可折叠为 64 窄条）。
 // railVisible 保留字段兼容存档，恒为 false（图标态）。
-const DESKTOP_RAIL_DEFAULT_W = 52;
-const DESKTOP_SIDEBAR_COLLAPSED_W = 52;
+const DESKTOP_RAIL_DEFAULT_W = 48;
+const DESKTOP_SIDEBAR_COLLAPSED_W = 48;
 const DESKTOP_LIST_MINI_W = 64;
 const DESKTOP_LIST_DEFAULT_W = 324;
 
@@ -4799,7 +4876,7 @@ function renderDesktopSplitRightRail(
         ${
           !leftVisible
             ? `<button id="settings-btn" class="wx-rail-util-btn ${_state.globalShortcutError || updateState.result?.hasUpdate ? "has-warn" : ""}" title="${_state.globalShortcutError ? escapeHtml(_state.globalShortcutError) : t("设置与外观")}" type="button">
-                 ${ICON_SETTINGS}
+                 ${ICON_SETTINGS_GEAR}
                  ${_state.globalShortcutError || updateState.result?.hasUpdate ? `<span class="warn-dot" aria-hidden="true"></span>` : ""}
                </button>`
             : rightVisible
@@ -4891,7 +4968,7 @@ function renderQpSidebar(state: ManagerSnapshot): string {
         </div>
         <div class="qp-footer-row qp-util-row">
           <button id="rail-brain-btn" class="glass-icon-pill qp-util-btn ${modal.kind === "brain" ? "active" : ""}" title="${tHtml("内置大脑 · 接入第三方模型与控制电脑")}" type="button">${ICON_BRAIN}<span class="qp-nav-label">${tHtml("大脑")}</span>${state.settings.computerUse?.enabled ? `<span class="brain-rail-dot" aria-hidden="true"></span>` : ""}</button>
-          <button id="settings-btn" class="glass-icon-pill qp-util-btn ${state.globalShortcutError || updateState.result?.hasUpdate ? "has-warn" : ""}" title="${state.globalShortcutError ? escapeHtml(state.globalShortcutError) : t("设置与外观")}" type="button">${ICON_SETTINGS}<span class="qp-nav-label">${tHtml("设置")}</span>${state.globalShortcutError || updateState.result?.hasUpdate ? `<span class="warn-dot" aria-hidden="true"></span>` : ""}</button>
+          <button id="settings-btn" class="glass-icon-pill qp-util-btn ${state.globalShortcutError || updateState.result?.hasUpdate ? "has-warn" : ""}" title="${state.globalShortcutError ? escapeHtml(state.globalShortcutError) : t("设置与外观")}" type="button">${ICON_SETTINGS_GEAR}<span class="qp-nav-label">${tHtml("设置")}</span>${state.globalShortcutError || updateState.result?.hasUpdate ? `<span class="warn-dot" aria-hidden="true"></span>` : ""}</button>
         </div>
       </div>
     </aside>
@@ -5852,12 +5929,12 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
     }`;
     // 平台菜单向左浮出覆盖左导航（管理器 DOM 区），不伸到右侧原生
     // 账号 WebView 上方被盖住；菜单宽度按左导航+窄条可用宽自适应，
-    // 双折叠（左导航 52 + 窄条 64）时收窄为紧凑版（隐藏账号数）。
-    // 菜单只为选平台，不必铺满左导航+窄条：上限 104px。
-    // 双折叠（52+64=116）时右缘距网页 2px、左缘距窗边 10px，
-    // 完整显示且不伸到原生网页上方；短名比旧 96px 多 8px 可用宽。
+    // 双折叠（左导航 48 + 窄条 64）时收窄为紧凑版（隐藏账号数）。
+    // 菜单只为选平台，不必铺满左导航+窄条：上限 100px。
+    // 双折叠（48+64=112）时右缘距网页 2px、左缘距窗边 10px，
+    // 完整显示且不伸到原生网页上方。
     const miniMenuWidth = Math.min(
-      104,
+      100,
       getEffectiveRailWidth() + DESKTOP_LIST_MINI_W - 12
     );
     const miniChevronSvg = `<svg class="qp-mini-platform-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`;
@@ -6434,7 +6511,6 @@ function renderQpTopbar(
     <header class="qp-topbar" data-wx-drag="1">
       <div class="qp-topbar-brand" data-wx-drag="1">
         <span class="glass-topbar-brand" title="${tHtml("叠号")}">${renderAppLogoSvg("glass-topbar-brand-img")}</span>
-        <span class="qp-topbar-appname">${tHtml("叠号")}</span>
       </div>
       <div class="qp-topbar-center" data-wx-drag="1">${centerHtml}</div>
       <div class="qp-topbar-actions">
@@ -9567,13 +9643,34 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         <div class="appearance-swatches">
           ${ACCENT_PRESETS.map(
             (p) =>
-              `<button class="appearance-swatch-chip ${appearanceConfig.accent.toLowerCase() === p.color.toLowerCase() ? "active" : ""}" title="${escapeHtml(t(p.label))}" data-appearance-accent="${p.color}" type="button"><span class="appearance-swatch-dot" style="background:${p.color};">${appearanceConfig.accent.toLowerCase() === p.color.toLowerCase() ? "✓" : ""}</span><span>${escapeHtml(t(p.label))}</span></button>`
+              `<button class="appearance-swatch-chip ${appearanceConfig.accent.toLowerCase() === p.color.toLowerCase() ? "active" : ""}" title="${escapeHtml(t(p.label))}" data-appearance-accent="${p.color}" type="button"><span class="appearance-swatch-dot" style="background-color:${p.color} !important;">${appearanceConfig.accent.toLowerCase() === p.color.toLowerCase() ? "✓" : ""}</span><span>${escapeHtml(t(p.label))}</span></button>`
           ).join("")}
           <label class="appearance-custom-color-label" title="${tHtml("自定义主题色")}">
             <input id="appearance-custom-accent" class="appearance-custom-color-input" type="color" value="${escapeHtml(appearanceConfig.accent)}" />
           </label>
         </div>
       </div>
+      ${!isMobile ? `
+      <div class="appearance-section">
+        <div>
+          <div class="appearance-title">${tHtml("顶栏与左栏颜色")}</div>
+          <div class="appearance-sub">${tHtml("与主题色分开设置：默认跟随主题色，自定义后顶栏和左导航底色独立，文字自动适配明暗；账号栏与按钮仍用主题色")}</div>
+        </div>
+        ${(() => {
+          const chromeHex = appearanceConfig.chromeColor ?? chromeFollowHex();
+          const [cr, cg, cb] = hexToRgb(chromeHex);
+          return `
+        <div class="chrome-color-row">
+          <input id="appearance-chrome-color" class="chrome-color-picker" type="color" value="${escapeHtml(chromeHex)}" title="${tHtml("选择顶栏与左栏颜色")}" />
+          <input id="appearance-chrome-hex" class="chrome-color-hex" type="text" value="${escapeHtml(chromeHex.toUpperCase())}" maxlength="7" spellcheck="false" title="Hex" aria-label="Hex" />
+          <span class="chrome-color-rgb">R<input id="appearance-chrome-r" type="number" min="0" max="255" step="1" value="${cr}" aria-label="R" /></span>
+          <span class="chrome-color-rgb">G<input id="appearance-chrome-g" type="number" min="0" max="255" step="1" value="${cg}" aria-label="G" /></span>
+          <span class="chrome-color-rgb">B<input id="appearance-chrome-b" type="number" min="0" max="255" step="1" value="${cb}" aria-label="B" /></span>
+          <button id="appearance-chrome-follow" class="btn mini-test-btn" type="button" ${appearanceConfig.chromeColor ? "" : "disabled"}>${tHtml("恢复跟随主题色")}</button>
+          <span id="appearance-chrome-status" class="chrome-color-status">${appearanceConfig.chromeColor ? tHtml("自定义中") : tHtml("跟随主题色中")}</span>
+        </div>`;
+        })()}
+      </div>` : ""}
       <div class="appearance-section">
         <div class="appearance-row-head">
           <div class="appearance-title">${tHtml("界面密度")}</div>
@@ -9907,7 +10004,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                   ${accountModal.batchResult.results
                     .filter((r) => !r.ok)
                     .slice(0, 6)
-                    .map((r) => `<div style="font-size:12px;">#${r.index + 1} ${escapeHtml(r.alias)}：${escapeHtml(tBackend(r.error || "导入失败"))}</div>`)
+                    .map((r) => `<div style="font-size:11px;">#${r.index + 1} ${escapeHtml(r.alias)}：${escapeHtml(tBackend(r.error || "导入失败"))}</div>`)
                     .join("")}
                 </div>
               ` : ""}
@@ -27483,6 +27580,63 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       });
     }
   });
+  // 顶栏与左栏独立颜色：取色器 / Hex / RGB 三方同步，输入即生效不重渲染
+  // （保住输入焦点），恢复按钮回到跟随主题色。
+  {
+    const picker = document.querySelector<HTMLInputElement>("#appearance-chrome-color");
+    const hexInput = document.querySelector<HTMLInputElement>("#appearance-chrome-hex");
+    const rgbInputs = ["r", "g", "b"].map((c) =>
+      document.querySelector<HTMLInputElement>(`#appearance-chrome-${c}`)
+    );
+    const followBtn = document.querySelector<HTMLButtonElement>("#appearance-chrome-follow");
+    const statusEl = document.querySelector<HTMLElement>("#appearance-chrome-status");
+    const syncChromeInputs = (hex: string) => {
+      const [r, g, b] = hexToRgb(hex);
+      if (picker) picker.value = hex;
+      if (hexInput && document.activeElement !== hexInput) hexInput.value = hex.toUpperCase();
+      [r, g, b].forEach((v, i) => {
+        const el = rgbInputs[i];
+        if (el && document.activeElement !== el) el.value = String(v);
+      });
+    };
+    const setChrome = (hex: string) => {
+      updateAppearanceConfig({ chromeColor: hex.toLowerCase() }, false);
+      syncChromeInputs(hex);
+      if (followBtn) followBtn.disabled = false;
+      if (statusEl) statusEl.textContent = t("自定义中");
+    };
+    picker?.addEventListener("input", () => {
+      if (/^#[0-9a-fA-F]{6}$/.test(picker.value)) setChrome(picker.value);
+    });
+    const commitHex = () => {
+      if (!hexInput) return;
+      let val = hexInput.value.trim();
+      if (val && !val.startsWith("#")) val = `#${val}`;
+      if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+        setChrome(val);
+        hexInput.value = val.toUpperCase();
+      } else {
+        // 无效输入回退到当前生效值，不改颜色
+        hexInput.value = (appearanceConfig.chromeColor ?? chromeFollowHex()).toUpperCase();
+      }
+    };
+    hexInput?.addEventListener("change", commitHex);
+    hexInput?.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") commitHex();
+    });
+    rgbInputs.forEach((el) =>
+      el?.addEventListener("input", () => {
+        const vals = rgbInputs.map((x) => Number(x?.value));
+        if (vals.every((v) => Number.isFinite(v))) setChrome(rgbToHex(vals[0], vals[1], vals[2]));
+      })
+    );
+    followBtn?.addEventListener("click", () => {
+      updateAppearanceConfig({ chromeColor: null }, false);
+      syncChromeInputs(chromeFollowHex());
+      followBtn.disabled = true;
+      if (statusEl) statusEl.textContent = t("跟随主题色中");
+    });
+  }
   document.querySelectorAll<HTMLButtonElement>("[data-appearance-density]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const d = btn.dataset.appearanceDensity as AppearanceDensity | undefined;
@@ -27624,11 +27778,11 @@ function renderFatalBootstrapError(error: unknown): void {
   root.innerHTML = `
     <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;">
       <div style="max-width:520px;width:100%;background:var(--wx-panel-bg,#fff);border:1px solid var(--wx-border,rgba(0,0,0,0.12));border-radius:14px;padding:22px 24px;box-shadow:0 12px 32px rgba(0,0,0,0.08);">
-        <div style="font-size:16px;font-weight:600;margin-bottom:8px;">${tHtml("本地账号数据加载失败")}</div>
-        <div style="font-size:13px;color:var(--wx-text-sub,#666);line-height:1.55;margin-bottom:12px;">
+        <div style="font-size:15px;font-weight:600;margin-bottom:8px;">${tHtml("本地账号数据加载失败")}</div>
+        <div style="font-size:12px;color:var(--wx-text-sub,#666);line-height:1.55;margin-bottom:12px;">
           ${tHtml("为防止数据被覆盖，应用已停止写入并保留原有 accounts.db / accounts.json.bak 文件。请确认没有其他进程占用或检查磁盘权限后重试。")}
         </div>
-        <pre style="margin:0 0 14px;padding:10px 12px;border-radius:8px;background:rgba(220,38,38,0.08);color:#b91c1c;font-size:12px;white-space:pre-wrap;word-break:break-word;">${escapeHtml(errText)}</pre>
+        <pre style="margin:0 0 14px;padding:10px 12px;border-radius:8px;background:rgba(220,38,38,0.08);color:#b91c1c;font-size:11px;white-space:pre-wrap;word-break:break-word;">${escapeHtml(errText)}</pre>
         <div style="display:flex;gap:8px;justify-content:flex-end;">
           <button id="boot-copy-err-btn" class="btn" type="button">${tHtml("复制错误信息")}</button>
           <button id="boot-retry-btn" class="btn primary" type="button">${tHtml("重试加载")}</button>

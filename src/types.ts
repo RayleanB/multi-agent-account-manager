@@ -355,6 +355,8 @@ export type AppearanceDensity = "comfortable" | "compact";
 
 export interface AppearanceConfig {
   accent: string;
+  // 顶栏与左栏独立颜色（#rrggbb）；null = 跟随主题色派生。
+  chromeColor: string | null;
   density: AppearanceDensity;
   glassBlurPx: number;
   reduceMotion: boolean;
