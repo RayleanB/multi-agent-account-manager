@@ -17058,7 +17058,7 @@ body.wx-split-dragging {
 .wx-desktop .wx-chat-row.active {
   background: color-mix(in srgb, var(--qp-accent) 7%, var(--nt-card));
   border-color: var(--qp-accent);
-  box-shadow: 0 0 0 1px var(--qp-accent), 0 2px 8px rgba(255, 127, 22, 0.14);
+  box-shadow: 0 0 0 1px var(--qp-accent), 0 2px 8px color-mix(in srgb, var(--qp-accent) 18%, transparent);
 }
 .wx-desktop .wx-contact-row.account-row.active:hover {
   background: color-mix(in srgb, var(--qp-accent) 10%, var(--nt-card));
@@ -17499,3 +17499,361 @@ body.wx-split-dragging {
 @media (max-width: 920px) {
   .wx-desktop.qp-shell .wx-stage-secondary-meta { display: none; }
 }
+
+/* 0.9.6.4 修复：平台横条不得撑满账号栏高度（旧 wx-rail flex 规则在
+   纵向列内把横条拉高，搜索栏/账号列表/折叠钮被挤出可视区）。
+   横条固定高度置顶，搜索栏与列表依次排列，折叠钮常显。 */
+.wx-desktop.qp-shell .wx-middle-col { justify-content: flex-start !important; }
+.wx-desktop.qp-shell .qp-platform-strip.wx-rail.lg-dock-rail {
+  height: 50px !important; min-height: 50px !important; max-height: 50px !important;
+  flex: 0 0 50px !important; align-self: stretch !important;
+  overflow: hidden !important;
+}
+.wx-desktop.qp-shell .qp-platform-strip .wx-rail-nav {
+  height: 36px !important; flex: 1 1 auto !important; min-height: 0 !important;
+}
+.wx-desktop.qp-shell .wx-middle-col .wx-search-bar {
+  flex: 0 0 44px !important; order: 2;
+}
+.wx-desktop.qp-shell .wx-middle-col .wx-list-scroll {
+  flex: 1 1 auto !important; min-height: 0 !important; order: 3;
+}
+.wx-desktop.qp-shell .qp-platform-strip { order: 1; }
+.wx-desktop.qp-shell .wx-list-collapse-btn {
+  display: inline-flex !important; visibility: visible !important;
+  opacity: 1 !important; flex: 0 0 34px !important;
+}
+
+/* =====================================================================
+   舞台头美化：统一 28px 药丸、统一字号基线、间距对齐。
+   分组：账号名（白卡）→ 已使用/额外（橙色浅底突出）→ 协议/网页
+   →（靠右）重置·代理池（弱化药丸）→ 刷新/更多/窗口钮同高对齐。
+   仅桌面 .qp-shell 纯样式层；DOM/id/data-* 与网页 bounds 不变。
+   ===================================================================== */
+.wx-desktop.qp-shell .wx-stage-header {
+  height: 42px; flex-basis: 42px;
+  padding: 0 8px 0 12px; gap: 8px;
+}
+.wx-desktop.qp-shell .wx-stage-title-wrap { gap: 6px; align-items: center; }
+.wx-desktop.qp-shell .wx-stage-title-wrap > * { align-self: center; }
+/* 账号名：白卡药丸，15px 加粗突出 */
+.wx-desktop.qp-shell .wx-stage-title {
+  display: inline-flex; align-items: center;
+  height: 28px; padding: 0 12px; border-radius: 999px;
+  background: var(--nt-card); border: 1px solid var(--border);
+  box-shadow: 0 1px 3px rgba(74, 64, 52, 0.08);
+  font-size: 14px; font-weight: 750; line-height: 1;
+  max-width: 220px;
+}
+.wx-desktop.qp-shell .wx-hdr-presence {
+  width: 8px; height: 8px; flex: 0 0 8px; margin-right: -2px;
+}
+/* 已使用 / 额外：橙色浅底药丸，13px 加粗，与账号名同高 */
+.wx-desktop.qp-shell .wx-stage-primary-info,
+.wx-desktop.qp-shell .wx-stage-title-wrap .wx-quota-topbar-detail.wx-stage-primary-info {
+  display: inline-flex; align-items: center;
+  height: 28px; padding: 0 11px; border-radius: 999px;
+  background: var(--qp-accent-soft);
+  border: 1px solid color-mix(in srgb, var(--qp-accent) 28%, transparent);
+  font-size: 13px; font-weight: 750; line-height: 1;
+  color: var(--qp-accent);
+}
+.wx-desktop.qp-shell .wx-stage-primary-info.is-extra:empty { display: none; }
+.wx-desktop.qp-shell .wx-stage-primary-info.is-extra .wx-qtd-extra {
+  font-size: 13px; font-weight: 750; line-height: 1;
+}
+.wx-desktop.qp-shell .wx-limit-switch-btn {
+  height: 28px; padding: 0 11px; border-radius: 999px;
+  font-size: 13px; font-weight: 700; line-height: 1;
+}
+/* 协议/网页切换：同高药丸组，内选项等高 */
+.wx-desktop.qp-shell .wx-stage-title-wrap .wx-mode-seg {
+  height: 28px; padding: 3px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 2px;
+  background: var(--nt-hover); border: 1px solid var(--border);
+}
+.wx-desktop.qp-shell .wx-stage-title-wrap .wx-mode-opt {
+  height: 20px; padding: 0 10px; border-radius: 999px;
+  display: inline-flex; align-items: center;
+  font-size: 12.5px; font-weight: 600; line-height: 1;
+}
+.wx-desktop.qp-shell .wx-stage-title-wrap .wx-stage-mode-pill {
+  height: 28px; padding: 0 11px; border-radius: 999px;
+  display: inline-flex; align-items: center;
+  font-size: 12.5px; font-weight: 600; line-height: 1;
+}
+/* 次要信息：弱化药丸靠右，12px 常规 */
+.wx-desktop.qp-shell .wx-stage-secondary-meta {
+  display: inline-flex; align-items: center;
+  height: 28px; padding: 0 11px; border-radius: 999px;
+  background: var(--nt-hover); border: 1px solid transparent;
+  font-size: 12px; font-weight: 500; line-height: 1; opacity: 0.85;
+}
+/* 右侧按钮与窗口钮同高对齐 */
+.wx-desktop.qp-shell .wx-stage-actions { gap: 4px; align-items: center; }
+.wx-desktop.qp-shell .wx-stage-actions .wx-hdr-btn {
+  width: 30px; height: 30px; border-radius: 9px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.wx-desktop.qp-shell .wx-stage-actions .wx-hdr-btn svg { width: 17px; height: 17px; }
+.wx-desktop.qp-shell .wx-stage-actions .wx-win-controls {
+  margin-left: 6px; padding-left: 8px;
+  border-left: 1px solid var(--border);
+  display: inline-flex; align-items: center;
+}
+
+/* 0.9.6.4 左导航 Lucide 图标 + 角标不遮图标：
+   展开态角标靠右独立成丸；折叠态角标浮到按钮右上角外侧，
+   带侧栏底色描边环，图标保持居中完整露出。 */
+.wx-desktop.qp-shell .qp-nav-item { position: relative; }
+.wx-desktop.qp-shell .qp-nav-item .wx-chip-unread {
+  min-width: 18px; height: 18px; padding: 0 5px;
+  font-size: 10px; font-weight: 700; flex: 0 0 auto;
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-nav-item {
+  justify-content: center; padding: 0; overflow: visible;
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-nav-item .wx-chip-unread {
+  position: absolute; top: -5px; right: -5px; margin: 0; z-index: 2;
+  min-width: 17px; height: 17px; padding: 0 4px; font-size: 9.5px;
+  box-shadow: 0 0 0 2px var(--nt-bg);
+  pointer-events: none;
+}
+/* 折叠态工具钮的警告/大脑状态点同样浮角，不压图标 */
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-util-btn { position: relative; overflow: visible; }
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-util-btn .warn-dot,
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-util-btn .brain-rail-dot {
+  position: absolute; top: 5px; right: 5px; margin: 0;
+  box-shadow: 0 0 0 2px var(--nt-bg);
+}
+
+/* 0.9.6.4 多主题色：设置里带名称的主题色选项（颜色由 applyAppearance 写入 --qp-accent 等变量） */
+.appearance-swatch-chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 11px 5px 6px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--nt-card, #fff);
+  color: var(--text-main); font-size: 12.5px; cursor: pointer;
+}
+.appearance-swatch-chip:hover { border-color: var(--qp-accent); }
+.appearance-swatch-chip.active {
+  border-color: var(--qp-accent); color: var(--qp-accent);
+  background: var(--qp-accent-softer); font-weight: 700;
+  box-shadow: 0 0 0 1px var(--qp-accent);
+}
+.appearance-swatch-dot {
+  width: 20px; height: 20px; border-radius: 999px; flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 11px; font-weight: 800;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08);
+}
+
+/* 0.9.6.4 账号信息完整显示：额度/重置/代理池不再单行省略截断，
+   平台横条改为换行全显（不再横向滚动藏住其余平台）。 */
+.wx-desktop.qp-shell .wx-quota-strip { flex-wrap: wrap; row-gap: 2px; }
+.wx-desktop.qp-shell .wx-quota-text {
+  white-space: normal; overflow: visible; text-overflow: clip;
+  flex: 1 1 auto; line-height: 1.45;
+}
+.wx-desktop.qp-shell .wx-quota-reset {
+  margin-left: 0; flex: 0 0 auto; max-width: none;
+  white-space: nowrap; overflow: visible; text-overflow: clip;
+  font-size: 11px;
+}
+.wx-desktop.qp-shell .wx-chat-meta {
+  white-space: normal; overflow: visible; text-overflow: clip;
+  font-size: 11px; line-height: 1.45; word-break: break-all;
+}
+.wx-desktop.qp-shell .qp-platform-strip.wx-rail.lg-dock-rail {
+  height: auto !important; min-height: 50px !important; max-height: none !important;
+  flex: 0 0 auto !important; overflow: visible !important;
+  padding: 8px 10px 2px !important;
+}
+.wx-desktop.qp-shell .qp-platform-strip .wx-rail-nav {
+  height: auto !important; flex-wrap: wrap; overflow: visible;
+  row-gap: 6px;
+}
+.wx-desktop.qp-shell .qp-platform-strip .wx-rail-btn {
+  height: 32px; padding: 0 9px; gap: 5px; font-size: 12.5px;
+}
+.wx-desktop.qp-shell .qp-platform-strip .wx-rail-label { font-size: 12.5px; }
+.wx-desktop.qp-shell .qp-platform-strip .lg-dock-app-tile { width: 20px; height: 20px; }
+
+/* 0.9.6.4 主题切换单图标：明亮→黑暗→跟随系统点击循环，
+   图标随当前模式变化（太阳/月亮/显示器）；并入账户行，省掉整行三段控件。 */
+.wx-desktop.qp-shell .qp-account-row { gap: 6px; }
+.wx-desktop.qp-shell .qp-theme-cycle {
+  width: 38px; height: 38px; flex: 0 0 38px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); border-radius: 11px;
+  background: var(--nt-card); color: var(--text-sub);
+  cursor: pointer; box-shadow: none;
+}
+.wx-desktop.qp-shell .qp-theme-cycle:hover { color: var(--qp-accent); border-color: var(--qp-accent); background: var(--qp-accent-softer); }
+.wx-desktop.qp-shell .qp-theme-cycle:active { transform: scale(0.96); }
+.wx-desktop.qp-shell .qp-theme-cycle svg { width: 20px; height: 20px; stroke-width: 1.9; }
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-theme-cycle {
+  width: 44px; height: 44px; flex-basis: 44px; border-radius: 12px;
+  background: transparent; border-color: transparent;
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-theme-cycle:hover { background: var(--nt-hover); }
+
+
+/* 0.9.6.4 左导航图标 B 实心填充：21px 饱满呈现，折叠态同样大小不挤。 */
+.wx-desktop.qp-shell .qp-nav-item svg { width: 21px; height: 21px; flex: 0 0 auto; }
+
+/* 0.9.6.4 顶栏节点高亮：次要信息药丸内仅最后的代理节点名突出，
+   重置时间与代理池名保持弱化；节点名用主题色加粗 + 浅底描边小药丸。 */
+.wx-desktop.qp-shell .wx-stage-secondary-meta { opacity: 1; color: var(--text-sub); }
+.wx-desktop.qp-shell .wx-stage-node-name {
+  display: inline-flex; align-items: center; flex: 0 0 auto;
+  height: 20px; padding: 0 8px; margin-left: 2px; border-radius: 999px;
+  background: var(--qp-accent-soft);
+  border: 1px solid color-mix(in srgb, var(--qp-accent) 32%, transparent);
+  color: var(--qp-accent); font-size: 12px; font-weight: 800; line-height: 1;
+  white-space: nowrap;
+}
+
+/* 0.9.6.4 平台下拉选择：账号栏顶不再挤一堆 chip，
+   触发钮显示当前平台 logo+名称，点开菜单逐项选择。
+   菜单只在账号栏宽度内展开（不伸到原生网页 WebView 上方被盖住）。 */
+.wx-desktop.qp-shell .qp-platform-strip.wx-rail.lg-dock-rail {
+  height: 50px !important; min-height: 50px !important; max-height: 50px !important;
+  flex: 0 0 50px !important; overflow: visible !important;
+  padding: 7px 10px !important;
+}
+.wx-desktop.qp-shell .qp-platform-dropdown {
+  position: relative; flex: 1 1 auto; min-width: 0;
+}
+.wx-desktop.qp-shell .qp-platform-trigger {
+  width: 100%; height: 36px; padding: 0 10px 0 12px;
+  display: flex; align-items: center; gap: 8px;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: var(--nt-card); color: var(--text-main);
+  font-size: 13.5px; cursor: pointer; text-align: left;
+  box-shadow: 0 1px 4px rgba(74, 64, 52, 0.08);
+}
+.wx-desktop.qp-shell .qp-platform-trigger:hover { border-color: var(--qp-accent); }
+.wx-desktop.qp-shell .qp-platform-dropdown.is-open .qp-platform-trigger {
+  border-color: var(--qp-accent);
+  box-shadow: 0 0 0 1px var(--qp-accent);
+}
+.wx-desktop.qp-shell .qp-platform-trigger-prefix {
+  flex: 0 0 auto; font-size: 12px; font-weight: 500; color: var(--text-sub);
+}
+.wx-desktop.qp-shell .qp-platform-trigger .wx-rail-icon {
+  position: relative; display: inline-flex; flex: 0 0 auto; color: var(--qp-accent);
+}
+.wx-desktop.qp-shell .qp-platform-trigger-label {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; font-weight: 700;
+}
+.wx-desktop.qp-shell .qp-platform-count {
+  flex: 0 0 auto; min-width: 20px; height: 18px; padding: 0 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 999px; background: var(--nt-hover); color: var(--text-sub);
+  font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.wx-desktop.qp-shell .qp-platform-chevron {
+  flex: 0 0 auto; margin-left: auto; color: var(--text-sub);
+  transition: transform 0.15s ease;
+}
+.wx-desktop.qp-shell .qp-platform-dropdown.is-open .qp-platform-chevron { transform: rotate(180deg); }
+.wx-desktop.qp-shell .qp-platform-backdrop {
+  position: fixed; inset: 0; z-index: 60; background: transparent;
+}
+.wx-desktop.qp-shell .qp-platform-menu {
+  position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 71;
+  display: flex; flex-direction: column; gap: 2px;
+  max-height: min(340px, 60vh); overflow-y: auto; padding: 6px;
+  background: var(--nt-card); border: 1px solid var(--border);
+  border-radius: 14px; box-shadow: 0 14px 34px rgba(20, 20, 19, 0.18);
+}
+:root[data-platform="windows"] .wx-desktop.qp-shell .qp-platform-menu {
+  background: var(--nt-card) !important;
+}
+.wx-desktop.qp-shell .qp-platform-item.wx-rail-btn {
+  width: 100%; height: 40px; flex: 0 0 40px;
+  justify-content: flex-start; gap: 9px; padding: 0 10px;
+  border-radius: 10px; font-size: 13.5px; color: var(--text-main);
+}
+.wx-desktop.qp-shell .qp-platform-item .wx-rail-label {
+  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; font-size: 13.5px; font-weight: 550;
+}
+.wx-desktop.qp-shell .qp-platform-item:hover { background: var(--nt-hover); }
+.wx-desktop.qp-shell .qp-platform-item.active {
+  background: var(--qp-accent-softer, var(--qp-accent-soft));
+  color: var(--qp-accent); box-shadow: none;
+}
+.wx-desktop.qp-shell .qp-platform-item.active .wx-rail-label { font-weight: 700; }
+.wx-desktop.qp-shell .qp-platform-check { flex: 0 0 auto; color: var(--qp-accent); }
+.wx-desktop.qp-shell .qp-platform-item.is-unsupported { opacity: 0.45; cursor: not-allowed; }
+
+/* 0.9.6.4 折叠窄条平台选择：窄条顶部当前平台 logo 钮（logo+名称+
+   小箭头，与头像项同宽同节奏），点开菜单向左浮出覆盖左导航
+   （管理器 DOM 区），不伸到右侧原生账号 WebView 上方被盖住。
+   菜单宽度由 JS 按左导航+窄条可用宽写入 --qp-mini-menu-w，
+   双折叠时自动收窄；选全部/具体平台保持折叠、窄条按平台过滤。 */
+.wx-desktop.qp-shell .wx-mini-col {
+  overflow: visible !important; position: relative; z-index: 65;
+}
+.wx-desktop.qp-shell .qp-mini-platform {
+  position: relative; flex: 0 0 auto;
+  display: flex; justify-content: center; width: 100%;
+}
+.wx-desktop.qp-shell .qp-mini-platform-btn {
+  position: relative; width: 54px; height: 56px; padding: 5px 2px 3px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: 1px solid var(--border); border-radius: 14px;
+  background: var(--nt-card); color: var(--text-main); cursor: pointer;
+  box-shadow: 0 1px 4px rgba(74, 64, 52, 0.08);
+}
+.wx-desktop.qp-shell .qp-mini-platform-btn:hover { border-color: var(--qp-accent); }
+.wx-desktop.qp-shell .qp-mini-platform.is-open .qp-mini-platform-btn {
+  border-color: var(--qp-accent); box-shadow: 0 0 0 1px var(--qp-accent);
+}
+.wx-desktop.qp-shell .qp-mini-platform-logo {
+  position: relative; display: inline-flex; flex: 0 0 auto; color: var(--qp-accent);
+}
+.wx-desktop.qp-shell .qp-mini-platform-logo .lg-dock-app-tile {
+  width: 28px; height: 28px; border-radius: 8px;
+}
+.wx-desktop.qp-shell .qp-mini-platform-logo .lg-dock-provider-logo { width: 20px; height: 20px; }
+.wx-desktop.qp-shell .qp-mini-platform-logo > svg { width: 24px; height: 24px; }
+.wx-desktop.qp-shell .qp-mini-platform-label {
+  max-width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 10.5px; font-weight: 650; line-height: 1.15; color: var(--text-sub);
+}
+.wx-desktop.qp-shell .qp-mini-platform-chevron-wrap {
+  position: absolute; right: -4px; bottom: -4px;
+  width: 16px; height: 16px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--nt-card); border: 1px solid var(--border); color: var(--text-sub);
+}
+.wx-desktop.qp-shell .qp-mini-platform.is-open .qp-mini-platform-chevron {
+  transform: rotate(180deg);
+}
+.wx-desktop.qp-shell .qp-mini-platform-chevron { transition: transform 0.15s ease; }
+.wx-desktop.qp-shell .qp-mini-platform-divider {
+  flex: 0 0 auto; width: 34px; height: 1px; background: var(--border);
+}
+.wx-desktop.qp-shell .qp-mini-platform-menu {
+  top: calc(100% + 6px); left: auto; right: 5px;
+  width: var(--qp-mini-menu-w, 228px);
+}
+.wx-desktop.qp-shell .qp-mini-platform-menu .wx-rail-icon {
+  position: relative; display: inline-flex; flex: 0 0 auto; color: var(--qp-accent);
+}
+.wx-desktop.qp-shell .qp-mini-platform-menu .lg-dock-app-tile {
+  width: 26px; height: 26px; border-radius: 8px;
+}
+.wx-desktop.qp-shell .qp-mini-platform-menu .lg-dock-provider-logo { width: 18px; height: 18px; }
+/* 双折叠紧凑菜单：账号数隐藏，名称截断，logo+对勾保留 */
+.wx-desktop.qp-shell .qp-mini-platform-menu.is-compact .qp-platform-count { display: none; }
+.wx-desktop.qp-shell .qp-mini-platform-menu.is-compact .qp-platform-item.wx-rail-btn {
+  gap: 7px; padding: 0 8px;
+}
+/* 平台菜单打开时抬升工作区层级：折叠窄条菜单向左覆盖左导航
+   （左导航 z-index 5、工作区默认 2），不抬升会被左导航盖住；
+   展开态下拉同理保证菜单与 backdrop 在最上层。 */
+.wx-desktop.qp-shell.qp-platform-menu-open .qp-workspace-body { z-index: 70; }
