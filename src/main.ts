@@ -5942,7 +5942,7 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
     <section class="middle-column wx-middle-col wx-mini-col">
       <button class="wx-mini-expand" data-toggle-desktop-pane="list" title="${tHtml("展开左侧列表")}" aria-label="${tHtml("展开左侧列表")}" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
       ${miniPlatformHtml}
-      <div class="wx-mini-list account-list">${entriesHtml}${items}</div>
+      <div class="wx-mini-list account-list">${entriesHtml}${items}<button class="wx-mini-acc wx-mini-add" data-mini-add-account="1" title="${tHtml("添加新账号")}" aria-label="${tHtml("添加新账号")}" type="button">${ICON_USER_PLUS}</button></div>
       
     </section>`;
   }
@@ -18134,6 +18134,26 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     }
     desktopQuickMenuOpen = !desktopQuickMenuOpen;
     rerenderPreservingScroll();
+  });
+
+  // 折叠窄条末尾添加账号：选了具体平台直接新增该平台账号；
+  // 全部/群聊/外部则展开账号栏并打开快速新建菜单选平台，
+  // 不必先手动展开再找加号。
+  document.querySelector("[data-mini-add-account]")?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    const effective = resolveEffectiveChatFilter(buildChatPlatformFilterPills(state));
+    if (effective !== "all" && effective !== "group" && effective !== "external") {
+      void openAddModalForProvider(effective as ProviderId);
+      return;
+    }
+    desktopSidebarLayout.listVisible = true;
+    desktopListAutoExpandedForTab = false;
+    saveDesktopSidebarLayout();
+    desktopQuickMenuOpen = true;
+    rerenderPreservingScroll();
+    applyDesktopSidebarDom(false);
+    lastSyncedDesktopLayoutKey = "";
+    syncDesktopLeftPaneWidthToBackend(true);
   });
 
   document.querySelector("#desktop-quick-backdrop")?.addEventListener("click", () => {

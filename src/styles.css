@@ -18077,7 +18077,7 @@ code, pre, kbd, samp { font-family: var(--font-mono); }
 
 
 /* =====================================================================
-   0.9.6.7：折叠平台菜单简短显示 / 打包字体接入（思源黑体子集）。
+   0.9.6.7：折叠平台菜单简短显示 / 打包字体接入（0.9.6.8 已停用）。
    ===================================================================== */
 /* 1 折叠菜单简短显示：双折叠菜单可用宽约 126px，原条目
    logo(26)+全名+账号数+对勾必然挤爆（实机 logo/计数被挤没、
@@ -18109,32 +18109,9 @@ code, pre, kbd, samp { font-family: var(--font-mono); }
   width: 13px; height: 13px; margin-left: auto;
 }
 
-/* 2 打包字体：Noto Sans SC（思源黑体简体）子集 woff2 三字重，
-   文件在 public/fonts/（Nora 已上传仓库），Win/安卓界面统一用
-   打包字体不再依赖系统字体；子集外生僻字回退系统字体不方框。
-   字体名用独立名避免与系统同名字体混淆、确保走打包文件。 */
-@font-face {
-  font-family: "Diehao Noto Sans SC";
-  src: url("/fonts/NotoSansSC-Regular.woff2") format("woff2");
-  font-weight: 400; font-style: normal; font-display: swap;
-}
-@font-face {
-  font-family: "Diehao Noto Sans SC";
-  src: url("/fonts/NotoSansSC-Medium.woff2") format("woff2");
-  font-weight: 500; font-style: normal; font-display: swap;
-}
-@font-face {
-  font-family: "Diehao Noto Sans SC";
-  src: url("/fonts/NotoSansSC-Bold.woff2") format("woff2");
-  font-weight: 700; font-style: normal; font-display: swap;
-}
-:root {
-  --font-sans: "Diehao Noto Sans SC", -apple-system, BlinkMacSystemFont,
-    "Segoe UI Variable Text", "Segoe UI", "PingFang SC",
-    "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
-}
-
+/* 2 打包字体已于 0.9.6.8 停用：思源子集在 Win 上发虚，
+   换回 0.9.6.6 的系统字体栈（中文雅黑 UI）；public/fonts/
+   文件夹可删除，不再引用。 */
 /* 3 舞台头代理信息单独药丸分组：从额外药丸拆出独立成组，
    中性底与额度药丸（主题色浅底）区分；「代理池」弱化标签 +
    池名（可省略截断）+ 节点名主题色高亮小药丸。窄窗口先压
@@ -18280,3 +18257,53 @@ code, pre, kbd, samp { font-family: var(--font-mono); }
 @media (max-width: 1080px) {
   .wx-desktop.qp-shell .wx-stage-pill-sub { display: none; }
 }
+
+/* =====================================================================
+   0.9.6.8：字体换回雅黑（停用打包思源，见上方）/ 折叠窄条添加账号 /
+   群聊与轻量舞台头避让窗口钮 / 舞台头药丸图标放大。
+   ===================================================================== */
+/* 折叠窄条末尾添加账号钮：与头像项同宽，虚线描边+人物加号，
+   一眼看出是“新增”而非已有账号；悬停主题色。 */
+.wx-desktop.qp-shell .wx-mini-add {
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--text-sub);
+  border: 1.5px dashed var(--border);
+  background: transparent;
+}
+.wx-desktop.qp-shell .wx-mini-add svg { width: 22px; height: 22px; }
+.wx-desktop.qp-shell .wx-mini-add:hover {
+  color: var(--qp-accent);
+  border-color: var(--qp-accent);
+  background: var(--qp-selected-bg);
+}
+/* 群聊/轻量（原生直聊）舞台头：窗口钮绝对定位在舞台右上角
+   （宽约 88px），详情角按钮在其左侧（right:112px），但群聊头/
+   直聊头只留了 52px 右内边距，右侧操作（搜索/知识库/话题等）
+   被角按钮和窗口钮压住（实机截图）。Windows 下右内边距让出
+   窗口钮+角按钮全宽，标题可省略截断，操作区不再重叠。 */
+.wx-desktop.qp-shell.is-windows .group-chat-header,
+.wx-desktop.qp-shell.is-windows .cue-direct-header {
+  padding-right: 156px;
+}
+.wx-desktop.qp-shell.is-windows .wx-group-hdr-ops { padding-right: 0; }
+.wx-desktop.qp-shell .group-header-main,
+.wx-desktop.qp-shell .group-header-title-row { min-width: 0; }
+.wx-desktop.qp-shell .group-chat-title {
+  min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.wx-desktop.qp-shell .group-header-actions { flex: 0 0 auto; }
+/* 舞台头药丸图标放大：圆片 18→22、图标 11→14 且线宽加粗，
+   时钟小图标 11→13；药丸高度 28 不变，只占横向约 4px。 */
+.wx-desktop.qp-shell .wx-stage-pill-icon {
+  width: 22px; height: 22px; flex-basis: 22px;
+}
+.wx-desktop.qp-shell .wx-stage-pill-icon svg {
+  width: 14px; height: 14px; stroke-width: 2.6;
+}
+.wx-desktop.qp-shell .wx-stage-pill-icon.is-sub svg {
+  width: 13px; height: 13px; stroke-width: 2.4;
+}
+.wx-desktop.qp-shell .wx-stage-primary-info.is-used,
+.wx-desktop.qp-shell .wx-stage-primary-info.is-extra,
+.wx-desktop.qp-shell .wx-stage-proxy-pill { padding-left: 3px; }
