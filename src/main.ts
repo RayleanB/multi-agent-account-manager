@@ -2045,6 +2045,10 @@ const ICON_SETTINGS = `<svg width="18" height="18" viewBox="0 0 24 24" fill="non
 const ICON_THEME_DARK = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
 const ICON_THEME_LIGHT = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`;
 const ICON_BOLT = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2.5 4.5 13.5H11L9.8 21.5 18.5 10H12z"/></svg>`;
+const ICON_STAGE_GAUGE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0Z"/></svg>`;
+const ICON_STAGE_EXTRA = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>`;
+const ICON_STAGE_GLOBE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>`;
+const ICON_STAGE_CLOCK = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>`;
 const ICON_SORT = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h13M4 12h9M4 18h5"/><path d="m17.5 15 2.5 3 2.5-3"/></svg>`;
 const ICON_GROUP = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><path d="M15.5 5.9a3.2 3.2 0 0 1 0 5.4M17.8 15.3c1.5.7 2.4 2 2.7 4.2"/></svg>`;
 const ICON_PIN = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/><line x1="12" x2="12" y1="7" y2="13"/><line x1="15" x2="9" y1="10" y2="10"/></svg>`;
@@ -4615,6 +4619,14 @@ function buildPlatformDockEntries(state: ManagerSnapshot): PlatformDockEntry[] {
   });
 }
 
+// 折叠窄条平台菜单短名：菜单可用宽只有左导航+窄条（双折叠约 120px），
+// 全名+账号数塞不下。短名只用于窄条菜单/触发钮，完整名与账号数在
+// title 悬停里保留；展开态下拉仍显示全名+账号数。
+function shortPlatformLabel(label: string): string {
+  const first = label.split(/[·・|]/)[0].trim();
+  return first.replace(/\s+Bot$/i, "").trim() || label;
+}
+
 function renderDesktopLeftRail(state: ManagerSnapshot): string {
   const allAiPills = buildAllChatPlatformFilterPills(state);
   const aiPills = buildChatPlatformFilterPills(state);
@@ -5882,12 +5894,14 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
     // 平台菜单向左浮出覆盖左导航（管理器 DOM 区），不伸到右侧原生
     // 账号 WebView 上方被盖住；菜单宽度按左导航+窄条可用宽自适应，
     // 双折叠（左导航 68 + 窄条 64）时收窄为紧凑版（隐藏账号数）。
+    // 菜单只为选平台，不必铺满左导航+窄条：固定收窄到 112px，
+    // 双折叠（68+64=132）时左右都留边距，完整显示不贴窗边。
     const miniMenuWidth = Math.min(
-      228,
-      getEffectiveRailWidth() + DESKTOP_LIST_MINI_W - 12
+      112,
+      getEffectiveRailWidth() + DESKTOP_LIST_MINI_W - 20
     );
     const miniChevronSvg = `<svg class="qp-mini-platform-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`;
-    const miniCheckSvg = `<svg class="qp-platform-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
+    const miniCheckSvg = `<svg class="qp-platform-check" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
     const miniPlatformHtml =
       desktopTab === "chats" && miniSelectedEntry
         ? `
@@ -5897,14 +5911,14 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
           title="${escapeHtml(`${t("平台")} · ${miniSelectedEntry.tip}`)}"
           aria-label="${escapeHtml(`${t("选择平台")} · ${miniSelectedEntry.label}`)}">
           <span class="wx-rail-icon qp-mini-platform-logo">${miniSelectedEntry.iconInner}</span>
-          <span class="qp-mini-platform-label">${escapeHtml(miniSelectedEntry.label)}</span>
+          <span class="qp-mini-platform-label">${escapeHtml(shortPlatformLabel(miniSelectedEntry.label))}</span>
           <span class="qp-mini-platform-chevron-wrap">${miniChevronSvg}</span>
         </button>
         ${
           desktopPlatformDropdownOpen
             ? `
         <div id="qp-platform-backdrop" class="qp-platform-backdrop"></div>
-        <nav class="qp-platform-menu qp-mini-platform-menu ${miniMenuWidth < 170 ? "is-compact" : ""}" role="listbox" aria-label="${tHtml("选择平台")}">
+        <nav class="qp-platform-menu qp-mini-platform-menu is-compact" role="listbox" aria-label="${tHtml("选择平台")}">
           ${miniPlatformEntries
             .map((e) => {
               const isSelected = e.pillId === miniEffectiveFilter;
@@ -5913,8 +5927,7 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
             data-chat-filter="${escapeHtml(e.pillId)}" data-qp-mini-platform="1" role="option" aria-selected="${isSelected}"
             title="${escapeHtml(e.tip)}" type="button" ${e.unsupported ? `disabled aria-disabled="true"` : ""}>
             <span class="wx-rail-icon">${e.iconInner}</span>
-            <span class="wx-rail-label">${escapeHtml(e.label)}</span>
-            ${e.count ? `<span class="qp-platform-count">${e.count}</span>` : ""}
+            <span class="wx-rail-label">${escapeHtml(shortPlatformLabel(e.label))}</span>
             ${isSelected ? miniCheckSvg : ""}
           </button>`;
             })
@@ -6412,17 +6425,43 @@ function renderDesktopStageArea(
     const resetText = activeAcc.quotaDetail
       ? formatShortResetText(activeAcc.quotaDetail.planSubtext ?? null)
       : "";
-    // 0.9.6.5 舞台头与账号卡片同逻辑：已使用+重置强相关同药丸；
-    // 额外词元后跟 [代理池 · 节点]，节点名高亮。
+    // 0.9.6.5 舞台头与账号卡片同逻辑：已使用+重置强相关同药丸。
+    // 0.9.6.7 代理信息从额外药丸里拆出，单独成药丸分组：
+    // [已使用 · 重置] [额外词元] [代理池 池名 · 节点高亮]，不再用方括号。
     const usedWithResetText = [usedText, resetText].filter(Boolean).join(" · ");
-    const routeBracketInner = poolSummary
-      ? poolSummary.pinnedNodeName
-        ? `${escapeHtml(poolSummary.poolName)} · <span class="wx-stage-node-name">${escapeHtml(poolSummary.pinnedNodeName)}</span>`
-        : escapeHtml(poolSummary.poolName)
-      : activeAcc.proxyUrl
-        ? tHtml("独立代理")
-        : tHtml("直连");
-    const routeBracketHtml = `<span class="wx-stage-proxy-bracket" title="${escapeHtml(routeLabel || t("直连"))}">[${routeBracketInner}]</span>`;
+    const routePillInner = poolSummary
+      ? `<span class="wx-stage-proxy-kind">${tHtml("代理池")}</span><span class="wx-stage-proxy-pool">${escapeHtml(poolSummary.poolName)}</span>${
+          poolSummary.pinnedNodeName
+            ? `<span class="wx-stage-proxy-sep" aria-hidden="true">·</span><span class="wx-stage-node-name">${escapeHtml(poolSummary.pinnedNodeName)}</span>`
+            : ""
+        }`
+      : `<span class="wx-stage-proxy-pool">${activeAcc.proxyUrl ? tHtml("独立代理") : tHtml("直连")}</span>`;
+    const routePillHtml = `<span class="wx-stage-proxy-pill" title="${escapeHtml(routeLabel || t("直连"))}"><span class="wx-stage-pill-icon" aria-hidden="true">${ICON_STAGE_GLOBE}</span>${routePillInner}</span>`;
+    // 舞台头直观化：已使用带迷你进度条（百分比来自额度详情，
+    // 无详情时从文案解析，再退到剩余百分比换算），一眼看用量。
+    const usedPctRaw =
+      typeof activeAcc.quotaDetail?.planUsedPercent === "number"
+        ? activeAcc.quotaDetail.planUsedPercent
+        : (() => {
+            const m = usedText.match(/(\d+(?:\.\d+)?)\s*%/);
+            if (m) return Number(m[1]);
+            return typeof activeAcc.quotaPercent === "number"
+              ? 100 - activeAcc.quotaPercent
+              : null;
+          })();
+    const usedPct =
+      usedPctRaw === null || !Number.isFinite(usedPctRaw)
+        ? null
+        : Math.max(0, Math.min(100, usedPctRaw));
+    const usedPillInner = `<span class="wx-stage-pill-icon" aria-hidden="true">${ICON_STAGE_GAUGE}</span><span class="wx-stage-pill-main">${escapeHtml(usedText)}</span>${
+      usedPct !== null
+        ? `<span class="wx-stage-used-track" aria-hidden="true"><span class="wx-stage-used-fill" style="width:${usedPct}%"></span></span>`
+        : ""
+    }${
+      resetText
+        ? `<span class="wx-stage-pill-sub"><span class="wx-stage-pill-icon is-sub" aria-hidden="true">${ICON_STAGE_CLOCK}</span>${escapeHtml(resetText)}</span>`
+        : ""
+    }`;
     return `
       <main class="wx-stage wx-stage-webview">
         <header class="wx-stage-header" data-wx-drag="1">
@@ -6435,14 +6474,15 @@ function renderDesktopStageArea(
               presence.state === "limited"
                 ? `<button class="wx-limit-switch-btn" data-smart-switch-provider="${escapeHtml(activeAcc.providerId)}" type="button" title="${tHtml("当前账号已达限额，点击智能切到有余量的账号")}">${tHtml("已限额{0} · 智能切号", presence.resetText ? ` · ${escapeHtml(presence.resetText)}` : "")}</button>`
                 : usedWithResetText
-                  ? `<span class="wx-stage-primary-info is-used ${quotaState.status}" title="${escapeHtml(usedWithResetText)}">${escapeHtml(usedWithResetText)}</span>`
+                  ? `<span class="wx-stage-primary-info is-used ${quotaState.status}" title="${escapeHtml(usedWithResetText)}">${usedPillInner}</span>`
                   : ""
             }
             <div id="wx-quota-topbar-detail" class="wx-quota-topbar-detail wx-stage-primary-info is-extra${quotaState.extraDepleted ? " is-depleted" : ""}" aria-live="polite">${
               extraText
-                ? `<span class="wx-qtd-extra" title="${escapeHtml(extraText)}">${escapeHtml(extraText)}</span>`
+                ? `<span class="wx-stage-pill-icon" aria-hidden="true">${ICON_STAGE_EXTRA}</span><span class="wx-qtd-extra" title="${escapeHtml(extraText)}">${escapeHtml(extraText)}</span>`
                 : ""
-            }${routeBracketHtml}</div>
+            }</div>
+            ${routePillHtml}
             ${modeHtml}
           </div>
           <div class="wx-stage-actions">

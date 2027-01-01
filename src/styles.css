@@ -18074,3 +18074,209 @@ code, pre, kbd, samp { font-family: var(--font-mono); }
   background: var(--qp-selected-bg);
   box-shadow: inset 0 0 0 1px var(--qp-selected-border);
 }
+
+
+/* =====================================================================
+   0.9.6.7：折叠平台菜单简短显示 / 打包字体接入（思源黑体子集）。
+   ===================================================================== */
+/* 1 折叠菜单简短显示：双折叠菜单可用宽约 126px，原条目
+   logo(26)+全名+账号数+对勾必然挤爆（实机 logo/计数被挤没、
+   名称贴边）。窄条菜单一律紧凑版：短名（JS shortPlatformLabel，
+   如 Grok Bot→Grok、Cue·Manus→Cue）、不显示账号数（悬停 title
+   仍有完整名+账号数）、logo 22px、字号 12.5、行高 34，
+   126px 内 logo+短名+对勾完整放下。展开态下拉不变。 */
+.wx-desktop.qp-shell .qp-mini-platform-menu {
+  padding: 5px; gap: 1px; border-radius: 12px;
+}
+.wx-desktop.qp-shell .qp-mini-platform-menu .qp-platform-item.wx-rail-btn {
+  height: 34px; flex: 0 0 34px; gap: 6px; padding: 0 7px;
+  border-radius: 8px; font-size: 12.5px;
+}
+.wx-desktop.qp-shell .qp-mini-platform-menu .wx-rail-label {
+  font-size: 12.5px; font-weight: 600;
+}
+.wx-desktop.qp-shell .qp-mini-platform-menu .lg-dock-app-tile {
+  width: 22px; height: 22px; border-radius: 7px; font-size: 9px;
+}
+.wx-desktop.qp-shell .qp-mini-platform-menu .lg-dock-provider-logo {
+  width: 15px; height: 15px;
+}
+.wx-desktop.qp-shell .qp-mini-platform-menu .wx-rail-icon > svg {
+  width: 19px; height: 19px;
+}
+.wx-desktop.qp-shell .qp-mini-platform-menu .qp-platform-count { display: none; }
+.wx-desktop.qp-shell .qp-mini-platform-menu .qp-platform-check {
+  width: 13px; height: 13px; margin-left: auto;
+}
+
+/* 2 打包字体：Noto Sans SC（思源黑体简体）子集 woff2 三字重，
+   文件在 public/fonts/（Nora 已上传仓库），Win/安卓界面统一用
+   打包字体不再依赖系统字体；子集外生僻字回退系统字体不方框。
+   字体名用独立名避免与系统同名字体混淆、确保走打包文件。 */
+@font-face {
+  font-family: "Diehao Noto Sans SC";
+  src: url("/fonts/NotoSansSC-Regular.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Diehao Noto Sans SC";
+  src: url("/fonts/NotoSansSC-Medium.woff2") format("woff2");
+  font-weight: 500; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Diehao Noto Sans SC";
+  src: url("/fonts/NotoSansSC-Bold.woff2") format("woff2");
+  font-weight: 700; font-style: normal; font-display: swap;
+}
+:root {
+  --font-sans: "Diehao Noto Sans SC", -apple-system, BlinkMacSystemFont,
+    "Segoe UI Variable Text", "Segoe UI", "PingFang SC",
+    "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+}
+
+/* 3 舞台头代理信息单独药丸分组：从额外药丸拆出独立成组，
+   中性底与额度药丸（主题色浅底）区分；「代理池」弱化标签 +
+   池名（可省略截断）+ 节点名主题色高亮小药丸。窄窗口先压
+   池名、再整体限宽，不挤账号名/已使用/额外。 */
+.wx-desktop.qp-shell .wx-stage-proxy-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 28px; padding: 0 6px 0 11px; border-radius: 999px;
+  background: var(--nt-hover, var(--nt-card));
+  border: 1px solid var(--border);
+  font-size: 12.5px; font-weight: 600; line-height: 1;
+  color: var(--text-sub);
+  min-width: 0; max-width: 360px; flex: 0 1 auto;
+  white-space: nowrap; overflow: hidden;
+}
+.wx-desktop.qp-shell .wx-stage-proxy-kind {
+  flex: 0 0 auto; font-size: 11.5px; font-weight: 600;
+  color: var(--text-sub); opacity: 0.75;
+}
+.wx-desktop.qp-shell .wx-stage-proxy-pool {
+  flex: 0 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis;
+  color: var(--text); font-weight: 650;
+}
+.wx-desktop.qp-shell .wx-stage-proxy-sep { flex: 0 0 auto; opacity: 0.5; }
+.wx-desktop.qp-shell .wx-stage-proxy-pill .wx-stage-node-name { margin-left: 0; }
+@media (max-width: 1180px) {
+  .wx-desktop.qp-shell .wx-stage-proxy-pill { max-width: 240px; }
+  .wx-desktop.qp-shell .wx-stage-proxy-kind { display: none; }
+}
+
+/* 4 折叠平台菜单收窄（实机反馈）：原菜单按左导航+窄条总宽铺开
+   （展开 228 / 双折叠 126），几乎贴满可用区域、显挤且易被裁。
+   选平台只需 logo+短名：固定 112px 窄菜单，右缘对齐窄条、
+   向左只伸 48px，双折叠时距窗左缘仍留约 18px；条目压到
+   32px 并放高菜单上限，全部平台一屏显示不滚动。 */
+.wx-desktop.qp-shell .qp-mini-platform-menu {
+  box-sizing: border-box;
+  width: min(var(--qp-mini-menu-w, 112px), 112px);
+  right: 2px;
+  max-height: min(460px, calc(100vh - 150px));
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.wx-desktop.qp-shell .qp-mini-platform-menu .qp-platform-item.wx-rail-btn {
+  box-sizing: border-box;
+  width: 100%; max-width: 100%; min-width: 0;
+  height: 32px; flex: 0 0 32px; gap: 5px; padding: 0 6px;
+  font-size: 12px;
+}
+.wx-desktop.qp-shell .qp-mini-platform-menu .wx-rail-icon { flex: 0 0 auto; }
+.wx-desktop.qp-shell .qp-mini-platform-menu .lg-dock-app-tile {
+  width: 20px; height: 20px; border-radius: 6px; font-size: 8.5px;
+}
+.wx-desktop.qp-shell .qp-mini-platform-menu .lg-dock-provider-logo {
+  width: 14px; height: 14px;
+}
+.wx-desktop.qp-shell .qp-mini-platform-menu .wx-rail-icon > svg {
+  width: 17px; height: 17px;
+}
+.wx-desktop.qp-shell .qp-mini-platform-menu .wx-rail-label {
+  flex: 1 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 12px; font-weight: 600;
+}
+.wx-desktop.qp-shell .qp-mini-platform-menu .qp-platform-check {
+  flex: 0 0 auto; width: 12px; height: 12px; margin-left: 0;
+}
+
+/* 5 舞台头药丸直观化（0.9.6.7 搭车）：四组一眼分清——
+   已使用=主题色+仪表图标+迷你进度条，重置=时钟弱化跟随其后；
+   额外=绿色+星光图标（与已使用同为额度但颜色分开，不再同色）；
+   代理=紫灰+地球图标，节点名保持主题色高亮；协议/网页=中性切换。
+   图标统一实心色圆片+白图标，扫一眼先认图标颜色再读数字。
+   状态色保留：已使用偏低橙/用尽红，额外耗尽红。纯样式+图标，
+   id/data-*/事件/网页 bounds 不变；窄窗口先藏进度条与重置。 */
+.wx-desktop.qp-shell .wx-stage-pill-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; flex: 0 0 18px; border-radius: 50%;
+  background: var(--qp-accent); color: #fff;
+}
+.wx-desktop.qp-shell .wx-stage-pill-icon svg { width: 11px; height: 11px; }
+.wx-desktop.qp-shell .wx-stage-pill-icon.is-sub {
+  width: auto; height: auto; flex: 0 0 auto;
+  background: transparent; color: inherit; opacity: 0.75;
+}
+.wx-desktop.qp-shell .wx-stage-pill-icon.is-sub svg { width: 11px; height: 11px; }
+.wx-desktop.qp-shell .wx-stage-primary-info.is-used {
+  gap: 6px; padding-left: 5px;
+}
+.wx-desktop.qp-shell .wx-stage-pill-main { white-space: nowrap; }
+.wx-desktop.qp-shell .wx-stage-used-track {
+  display: inline-flex; width: 38px; height: 5px; flex: 0 0 38px;
+  border-radius: 999px; overflow: hidden;
+  background: color-mix(in srgb, var(--qp-accent) 20%, transparent);
+}
+.wx-desktop.qp-shell .wx-stage-used-fill {
+  height: 100%; border-radius: 999px; background: var(--qp-accent);
+}
+.wx-desktop.qp-shell .wx-stage-primary-info.is-used.low .wx-stage-pill-icon,
+.wx-desktop.qp-shell .wx-stage-primary-info.is-used.low .wx-stage-used-fill { background: #d98a1f; }
+.wx-desktop.qp-shell .wx-stage-primary-info.is-used.critical .wx-stage-pill-icon,
+.wx-desktop.qp-shell .wx-stage-primary-info.is-used.critical .wx-stage-used-fill { background: var(--danger); }
+.wx-desktop.qp-shell .wx-stage-pill-sub {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding-left: 7px; white-space: nowrap;
+  border-left: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  font-size: 11.5px; font-weight: 600; opacity: 0.8;
+}
+/* 额外：绿色组，与已使用（主题色）分开 */
+.wx-desktop.qp-shell .wx-stage-primary-info.is-extra {
+  gap: 6px; padding-left: 5px;
+  background: rgba(22, 163, 74, 0.10);
+  border-color: rgba(22, 163, 74, 0.32);
+}
+.wx-desktop.qp-shell .wx-stage-primary-info.is-extra .wx-stage-pill-icon { background: #16a34a; }
+.wx-desktop.qp-shell .wx-stage-primary-info.is-extra .wx-qtd-extra { color: #15803d; }
+:root[data-theme="dark"] .wx-desktop.qp-shell .wx-stage-primary-info.is-extra {
+  background: rgba(74, 222, 128, 0.14);
+  border-color: rgba(74, 222, 128, 0.34);
+}
+:root[data-theme="dark"] .wx-desktop.qp-shell .wx-stage-primary-info.is-extra .wx-qtd-extra { color: #4ade80; }
+.wx-desktop.qp-shell .wx-stage-primary-info.is-extra.is-depleted {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 32%, transparent);
+}
+.wx-desktop.qp-shell .wx-stage-primary-info.is-extra.is-depleted .wx-stage-pill-icon { background: var(--danger); }
+.wx-desktop.qp-shell .wx-stage-primary-info.is-extra.is-depleted .wx-qtd-extra { color: var(--danger); }
+/* 代理：紫灰组，地球图标圆片；节点名主题色高亮不变 */
+.wx-desktop.qp-shell .wx-stage-proxy-pill {
+  gap: 6px; padding-left: 5px;
+  background: rgba(109, 106, 168, 0.10);
+  border-color: rgba(109, 106, 168, 0.30);
+}
+.wx-desktop.qp-shell .wx-stage-proxy-pill .wx-stage-pill-icon { background: #6d6aa8; }
+:root[data-theme="dark"] .wx-desktop.qp-shell .wx-stage-proxy-pill {
+  background: rgba(167, 164, 224, 0.14);
+  border-color: rgba(167, 164, 224, 0.32);
+}
+:root[data-theme="dark"] .wx-desktop.qp-shell .wx-stage-proxy-pill .wx-stage-pill-icon { background: #8b88c4; }
+@media (max-width: 1280px) {
+  .wx-desktop.qp-shell .wx-stage-used-track { display: none; }
+}
+@media (max-width: 1080px) {
+  .wx-desktop.qp-shell .wx-stage-pill-sub { display: none; }
+}
