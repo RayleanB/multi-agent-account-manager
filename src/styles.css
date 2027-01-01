@@ -18307,3 +18307,38 @@ code, pre, kbd, samp { font-family: var(--font-mono); }
 .wx-desktop.qp-shell .wx-stage-primary-info.is-used,
 .wx-desktop.qp-shell .wx-stage-primary-info.is-extra,
 .wx-desktop.qp-shell .wx-stage-proxy-pill { padding-left: 3px; }
+
+/* =====================================================================
+   0.9.6.9：舞台头药丸去掉图标（实机反馈图标难看）。
+   仪表/星光/地球/时钟四图标与色圆片全部移除，只保留分组底色
+   （已使用=主题色、额外=绿、代理=紫灰）+ 已使用迷你进度条 +
+   节点高亮；药丸左内边距恢复 11px 与账号名药丸对齐。
+   ===================================================================== */
+.wx-desktop.qp-shell .wx-stage-primary-info.is-used,
+.wx-desktop.qp-shell .wx-stage-primary-info.is-extra,
+.wx-desktop.qp-shell .wx-stage-proxy-pill { padding-left: 11px; }
+.wx-desktop.qp-shell .wx-stage-pill-sub { gap: 0; }
+
+/* 0.9.6.9 修订：舞台头图标改协议 ⚡ 式显示——无背景圆片，
+   彩色实心图形直接排在文字前（仪表=主题色、星光=绿、
+   地球=紫、时钟=蓝灰），16px 与文字同高居中对齐，
+   药丸内边距恢复正常，不再贴边被裁成方块。 */
+.wx-desktop.qp-shell .wx-stage-pill-glyph {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 auto; line-height: 0;
+}
+.wx-desktop.qp-shell .wx-stage-pill-glyph svg { display: block; }
+.wx-desktop.qp-shell .wx-stage-pill-glyph.is-used { color: var(--qp-accent); }
+.wx-desktop.qp-shell .wx-stage-primary-info.is-used.low .wx-stage-pill-glyph.is-used { color: #d98a1f; }
+.wx-desktop.qp-shell .wx-stage-primary-info.is-used.critical .wx-stage-pill-glyph.is-used { color: var(--danger); }
+.wx-desktop.qp-shell .wx-stage-pill-glyph.is-extra { color: #16a34a; }
+:root[data-theme="dark"] .wx-desktop.qp-shell .wx-stage-pill-glyph.is-extra { color: #22c55e; }
+.wx-desktop.qp-shell .wx-stage-primary-info.is-extra.is-depleted .wx-stage-pill-glyph.is-extra { color: var(--danger); }
+.wx-desktop.qp-shell .wx-stage-pill-glyph.is-proxy { color: #6d6aa8; }
+:root[data-theme="dark"] .wx-desktop.qp-shell .wx-stage-pill-glyph.is-proxy { color: #8b88c4; }
+.wx-desktop.qp-shell .wx-stage-pill-glyph.is-clock { color: #64748b; }
+:root[data-theme="dark"] .wx-desktop.qp-shell .wx-stage-pill-glyph.is-clock { color: #94a3b8; }
+.wx-desktop.qp-shell .wx-stage-primary-info.is-used,
+.wx-desktop.qp-shell .wx-stage-primary-info.is-extra,
+.wx-desktop.qp-shell .wx-stage-proxy-pill { padding-left: 9px; gap: 6px; }
+.wx-desktop.qp-shell .wx-stage-pill-sub { gap: 4px; }

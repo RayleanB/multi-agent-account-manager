@@ -2045,10 +2045,6 @@ const ICON_SETTINGS = `<svg width="18" height="18" viewBox="0 0 24 24" fill="non
 const ICON_THEME_DARK = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
 const ICON_THEME_LIGHT = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`;
 const ICON_BOLT = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2.5 4.5 13.5H11L9.8 21.5 18.5 10H12z"/></svg>`;
-const ICON_STAGE_GAUGE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0Z"/></svg>`;
-const ICON_STAGE_EXTRA = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>`;
-const ICON_STAGE_GLOBE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>`;
-const ICON_STAGE_CLOCK = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>`;
 const ICON_SORT = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h13M4 12h9M4 18h5"/><path d="m17.5 15 2.5 3 2.5-3"/></svg>`;
 const ICON_GROUP = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><path d="M15.5 5.9a3.2 3.2 0 0 1 0 5.4M17.8 15.3c1.5.7 2.4 2 2.7 4.2"/></svg>`;
 const ICON_PIN = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/><line x1="12" x2="12" y1="7" y2="13"/><line x1="15" x2="9" y1="10" y2="10"/></svg>`;
@@ -2084,6 +2080,12 @@ const ICON_NOTEBOOK_SM = `<svg width="18" height="18" viewBox="0 0 24 24" fill="
    镂空处透出按钮底色，选中白卡、悬停、暗色下都不会露异色；
    通讯录次人物半透明实心错落。仅左导航四项使用，
    不影响移动端/徽标处原图标；颜色随主题色/选中态变化。 */
+// 舞台头药丸图标（协议 ⚡ 式）：无背景圆片，彩色实心图形+深色细描边，
+// 直接排在文字前，与「⚡ 协议」的黄色闪电同一种显示方式，不会被药丸裁切。
+const ICON_STAGE_GAUGE = `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 19.2a9.2 9.2 0 0 1 17.6 0h-3.4a5.8 5.8 0 0 0-10.8 0Z" fill="currentColor" stroke="rgba(0,0,0,.28)" stroke-width="1.1" stroke-linejoin="round"/><path d="M12 17.6 16.8 9.4l1.7 1.1-4.9 7.9Z" fill="#f59e0b" stroke="rgba(0,0,0,.28)" stroke-width="1" stroke-linejoin="round"/><circle cx="12" cy="17.8" r="1.9" fill="#334155"/></svg>`;
+const ICON_STAGE_EXTRA = `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 2.8c.5 4.9 2.6 7 7.5 7.5-4.9.5-7 2.6-7.5 7.5-.5-4.9-2.6-7-7.5-7.5 4.9-.5 7-2.6 7.5-7.5Z" fill="currentColor" stroke="rgba(0,0,0,.25)" stroke-width="1.1" stroke-linejoin="round"/><path d="M18.6 14.2c.3 2.6 1.4 3.7 4 4-2.6.3-3.7 1.4-4 4-.3-2.6-1.4-3.7-4-4 2.6-.3 3.7-1.4 4-4Z" fill="#fbbf24" stroke="rgba(0,0,0,.25)" stroke-width="1" stroke-linejoin="round"/></svg>`;
+const ICON_STAGE_GLOBE = `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="rgba(0,0,0,.28)" stroke-width="1.1"/><g fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="1.7"><path d="M12 3.2c2.4 2.4 3.6 5.3 3.6 8.8s-1.2 6.4-3.6 8.8c-2.4-2.4-3.6-5.3-3.6-8.8S9.6 5.6 12 3.2Z"/><path d="M3.4 9.4h17.2M3.4 14.6h17.2"/></g></svg>`;
+const ICON_STAGE_CLOCK = `<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="rgba(0,0,0,.25)" stroke-width="1.1"/><path d="M12 7.2V12l3.4 2" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ICON_NAV_CHAT = `<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><mask id="qp-nav-chat-mask"><rect width="24" height="24" fill="#fff"/><circle cx="8.2" cy="10.8" r="1.35" fill="#000"/><circle cx="12" cy="10.8" r="1.35" fill="#000"/><circle cx="15.8" cy="10.8" r="1.35" fill="#000"/></mask><path mask="url(#qp-nav-chat-mask)" d="M8 3.8h8a4.7 4.7 0 0 1 4.7 4.7v4.3a4.7 4.7 0 0 1-4.7 4.7H9.6l-4.3 3.3c-.6.45-1.5.05-1.5-.7V8.5A4.7 4.7 0 0 1 8 3.8Z"/></svg>`;
 const ICON_NAV_CONTACTS = `<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g fill-opacity="0.45"><circle cx="16.6" cy="8.6" r="3"/><path d="M15.2 13.4c2.8.2 4.8 1.9 5.3 4.7.1.7-.4 1.3-1.1 1.3h-2.2c-.4-2.6-1-4.6-2-6Z"/></g><circle cx="9.6" cy="8.2" r="3.6"/><path d="M3.6 19.6c.7-3.4 3-5.1 6-5.1s5.3 1.7 6 5.1c.1.8-.5 1.4-1.3 1.4H4.9c-.8 0-1.4-.6-1.3-1.4Z"/></svg>`;
 const ICON_NAV_POOL = `<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><mask id="qp-nav-pool-mask"><rect width="24" height="24" fill="#fff"/><g fill="none" stroke="#000" stroke-width="1.6"><path d="M12 3.4c2.5 2.4 3.8 5.3 3.8 8.6s-1.3 6.2-3.8 8.6c-2.5-2.4-3.8-5.3-3.8-8.6s1.3-6.2 3.8-8.6Z"/><path d="M3.4 9.2h17.2M3.4 14.8h17.2"/></g></mask><circle mask="url(#qp-nav-pool-mask)" cx="12" cy="12" r="8.6"/></svg>`;
@@ -4877,7 +4879,7 @@ function renderQpSidebar(state: ManagerSnapshot): string {
   const extTabsHtml = extTabs
     .map(
       (tab) =>
-        `<button class="lg-topbar-chip qp-nav-item ${desktopTab === tab.id ? "active" : ""}" data-desktop-tab="${escapeHtml(tab.id)}" type="button"><span class="qp-nav-label">${escapeHtml(t(tab.label(extCtx)))}</span></button>`
+        `<button class="lg-topbar-chip qp-nav-item ${desktopTab === tab.id ? "active" : ""}" data-desktop-tab="${escapeHtml(tab.id)}" title="${escapeHtml(t(tab.label(extCtx)))}" aria-label="${escapeHtml(t(tab.label(extCtx)))}" type="button"><span class="qp-nav-label">${escapeHtml(t(tab.label(extCtx)))}</span></button>`
     )
     .join("");
   const acct = state.cloudAccount;
@@ -4905,10 +4907,10 @@ function renderQpSidebar(state: ManagerSnapshot): string {
       </button>
       <nav class="qp-primary-nav" aria-label="${tHtml("工作区")}">
         <div class="qp-nav-section qp-nav-label">${tHtml("工作区")}</div>
-        <button class="lg-topbar-chip qp-nav-item ${desktopTab === "chats" ? "active" : ""}" data-desktop-tab="chats" type="button">${ICON_NAV_CHAT}<span class="qp-nav-label">${tHtml("聊天")}</span>${unreadTotal > 0 ? `<span class="wx-chip-unread">${unreadTotal > 99 ? "99+" : unreadTotal}</span>` : ""}</button>
-        <button class="lg-topbar-chip qp-nav-item ${desktopTab === "contacts" ? "active" : ""}" data-desktop-tab="contacts" type="button">${ICON_NAV_CONTACTS}<span class="qp-nav-label">${tHtml("通讯录")}</span></button>
-        <button class="lg-topbar-chip qp-nav-item ${desktopTab === "pools" ? "active" : ""}" data-desktop-tab="pools" type="button">${ICON_NAV_POOL}<span class="qp-nav-label">${tHtml("代理池")}</span></button>
-        <button class="lg-topbar-chip qp-nav-item ${desktopTab === "notes" ? "active" : ""}" data-desktop-tab="notes" type="button">${ICON_NAV_NOTES}<span class="qp-nav-label">${tHtml("笔记本")}</span></button>
+        <button class="lg-topbar-chip qp-nav-item ${desktopTab === "chats" ? "active" : ""}" data-desktop-tab="chats" title="${unreadTotal > 0 ? tHtml("聊天（{0} 条未读）", unreadTotal) : tHtml("聊天")}" aria-label="${unreadTotal > 0 ? tHtml("聊天（{0} 条未读）", unreadTotal) : tHtml("聊天")}" type="button">${ICON_NAV_CHAT}<span class="qp-nav-label">${tHtml("聊天")}</span>${unreadTotal > 0 ? `<span class="wx-chip-unread">${unreadTotal > 99 ? "99+" : unreadTotal}</span>` : ""}</button>
+        <button class="lg-topbar-chip qp-nav-item ${desktopTab === "contacts" ? "active" : ""}" data-desktop-tab="contacts" title="${tHtml("通讯录")}" aria-label="${tHtml("通讯录")}" type="button">${ICON_NAV_CONTACTS}<span class="qp-nav-label">${tHtml("通讯录")}</span></button>
+        <button class="lg-topbar-chip qp-nav-item ${desktopTab === "pools" ? "active" : ""}" data-desktop-tab="pools" title="${tHtml("代理池")}" aria-label="${tHtml("代理池")}" type="button">${ICON_NAV_POOL}<span class="qp-nav-label">${tHtml("代理池")}</span></button>
+        <button class="lg-topbar-chip qp-nav-item ${desktopTab === "notes" ? "active" : ""}" data-desktop-tab="notes" title="${tHtml("笔记本")}" aria-label="${tHtml("笔记本")}" type="button">${ICON_NAV_NOTES}<span class="qp-nav-label">${tHtml("笔记本")}</span></button>
         ${extTabsHtml}
       </nav>
       ${renderQpSplitModeControl(state)}
@@ -6436,7 +6438,7 @@ function renderDesktopStageArea(
             : ""
         }`
       : `<span class="wx-stage-proxy-pool">${activeAcc.proxyUrl ? tHtml("独立代理") : tHtml("直连")}</span>`;
-    const routePillHtml = `<span class="wx-stage-proxy-pill" title="${escapeHtml(routeLabel || t("直连"))}"><span class="wx-stage-pill-icon" aria-hidden="true">${ICON_STAGE_GLOBE}</span>${routePillInner}</span>`;
+    const routePillHtml = `<span class="wx-stage-proxy-pill" title="${escapeHtml(routeLabel || t("直连"))}"><span class="wx-stage-pill-glyph is-proxy" aria-hidden="true">${ICON_STAGE_GLOBE}</span>${routePillInner}</span>`;
     // 舞台头直观化：已使用带迷你进度条（百分比来自额度详情，
     // 无详情时从文案解析，再退到剩余百分比换算），一眼看用量。
     const usedPctRaw =
@@ -6453,13 +6455,13 @@ function renderDesktopStageArea(
       usedPctRaw === null || !Number.isFinite(usedPctRaw)
         ? null
         : Math.max(0, Math.min(100, usedPctRaw));
-    const usedPillInner = `<span class="wx-stage-pill-icon" aria-hidden="true">${ICON_STAGE_GAUGE}</span><span class="wx-stage-pill-main">${escapeHtml(usedText)}</span>${
+    const usedPillInner = `<span class="wx-stage-pill-glyph is-used" aria-hidden="true">${ICON_STAGE_GAUGE}</span><span class="wx-stage-pill-main">${escapeHtml(usedText)}</span>${
       usedPct !== null
         ? `<span class="wx-stage-used-track" aria-hidden="true"><span class="wx-stage-used-fill" style="width:${usedPct}%"></span></span>`
         : ""
     }${
       resetText
-        ? `<span class="wx-stage-pill-sub"><span class="wx-stage-pill-icon is-sub" aria-hidden="true">${ICON_STAGE_CLOCK}</span>${escapeHtml(resetText)}</span>`
+        ? `<span class="wx-stage-pill-sub"><span class="wx-stage-pill-glyph is-clock" aria-hidden="true">${ICON_STAGE_CLOCK}</span>${escapeHtml(resetText)}</span>`
         : ""
     }`;
     return `
@@ -6479,7 +6481,7 @@ function renderDesktopStageArea(
             }
             <div id="wx-quota-topbar-detail" class="wx-quota-topbar-detail wx-stage-primary-info is-extra${quotaState.extraDepleted ? " is-depleted" : ""}" aria-live="polite">${
               extraText
-                ? `<span class="wx-stage-pill-icon" aria-hidden="true">${ICON_STAGE_EXTRA}</span><span class="wx-qtd-extra" title="${escapeHtml(extraText)}">${escapeHtml(extraText)}</span>`
+                ? `<span class="wx-stage-pill-glyph is-extra" aria-hidden="true">${ICON_STAGE_EXTRA}</span><span class="wx-qtd-extra" title="${escapeHtml(extraText)}">${escapeHtml(extraText)}</span>`
                 : ""
             }</div>
             ${routePillHtml}
