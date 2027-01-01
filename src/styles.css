@@ -17930,3 +17930,147 @@ body.wx-split-dragging {
 .wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-brand-collapse-btn {
   margin-left: 0; flex-basis: 36px; width: 36px; height: 36px; border-radius: 10px;
 }
+
+/* =====================================================================
+   0.9.6.6：折叠下拉空白根因修复 / 字体重构（参考 Muse app 系统字体）/
+   舞台头字号稍小。
+   ===================================================================== */
+/* 1 折叠下拉空白根因：0.9.6.5 只抬了 z-index，但菜单向左浮出覆盖
+   左导航时，祖先 .wx-workspace-body 是 overflow:hidden，菜单左半截
+   （含全部条目内容）在工作区左边界被裁掉，只剩窄条宽度内的右侧
+   白条 + 滚动条——正是实机截图的样子，层级再高也救不回被裁部分。
+   修复：菜单打开期间放开工作区裁剪（仅菜单打开时，关菜单恢复），
+   窄条容器 overflow 用更高特异性钉死 visible，不再靠同特异性
+   后写覆盖的脆弱顺序。 */
+.wx-desktop.qp-shell.qp-platform-menu-open .qp-workspace-body {
+  overflow: visible;
+}
+.wx-desktop.qp-shell .wx-middle-col.wx-mini-col {
+  overflow: visible !important;
+}
+/* 条目本身的隐藏坑：.wx-rail-btn 基础规则是 max-width:60px +
+   flex-direction:column（竖排图标钮），平台菜单项只覆盖了 width，
+   条目被压成 60px 竖排；展开态菜单还在 .lg-dock-rail 内，
+   max-width:42px 同样生效。统一改横排整行：logo+名称+计数+对勾。 */
+.wx-desktop.qp-shell .qp-platform-item.wx-rail-btn {
+  max-width: none;
+  flex-direction: row;
+  align-items: center;
+  text-align: left;
+}
+.wx-desktop.qp-shell .qp-platform-menu .wx-rail-label {
+  display: block !important;
+}
+
+/* 2 字体重构：参考 Muse app 的系统字体路线——不打包字体文件，
+   用各平台原生 UI 字体（Win: Segoe UI Variable/YaHei UI，
+   mac/iOS: SF/PingFang，安卓: Roboto/Noto Sans SC），中文自动
+   落到雅黑 UI/苹方；统一变量管理，按钮/输入框继承同一字体，
+   数字用等宽数字对齐，标题轻微收紧字距。 */
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text",
+    "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei",
+    "Noto Sans SC", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, SFMono-Regular,
+    Menlo, Monaco, monospace;
+  font-family: var(--font-sans);
+}
+body,
+.desktop-shell.wx-desktop,
+.mobile-shell,
+button, input, select, textarea {
+  font-family: var(--font-sans);
+}
+body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-kerning: normal;
+}
+code, pre, kbd, samp { font-family: var(--font-mono); }
+.wx-desktop.qp-shell .qp-brand-name,
+.wx-desktop.qp-shell .wx-stage-title,
+.wx-desktop.qp-shell .qp-nav-item,
+.modal-card h1, .modal-card h2, .modal-card h3 {
+  letter-spacing: -0.01em;
+}
+.wx-desktop.qp-shell .wx-stage-title-wrap,
+.wx-desktop.qp-shell .wx-quota-strip,
+.wx-desktop.qp-shell .qp-platform-count,
+.wx-desktop.qp-shell .wx-mini-pct {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3 舞台头字号稍小（配合新字体）：账号名 14→13、已使用/额外
+   13→12.5、协议切换 12.5→12、节点高亮 12→11.5，药丸高度不变。 */
+.wx-desktop.qp-shell .wx-stage-title { font-size: 13px; }
+.wx-desktop.qp-shell .wx-stage-primary-info,
+.wx-desktop.qp-shell .wx-stage-title-wrap .wx-quota-topbar-detail.wx-stage-primary-info,
+.wx-desktop.qp-shell .wx-stage-primary-info.is-extra .wx-qtd-extra,
+.wx-desktop.qp-shell .wx-limit-switch-btn { font-size: 12.5px; }
+.wx-desktop.qp-shell .wx-stage-title-wrap .wx-mode-opt,
+.wx-desktop.qp-shell .wx-stage-title-wrap .wx-stage-mode-pill { font-size: 12px; }
+.wx-desktop.qp-shell .wx-stage-node-name { font-size: 11.5px; }
+
+/* 4 折叠窄条头像悬停浮动账号名：fixed 挂 body、向左浮出覆盖左导航
+   （向右会被原生账号 WebView 盖住）；深色小药丸，暗色模式反转为
+   浅底深字。pointer-events:none 不挡点击切账号。 */
+.wx-mini-name-tip {
+  position: fixed;
+  z-index: 9999;
+  transform: translate(-100%, -50%) translateX(4px);
+  max-width: 220px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  background: rgba(32, 33, 36, 0.92);
+  color: #f8f9fa;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.13s ease, transform 0.13s ease;
+}
+.wx-mini-name-tip.is-visible {
+  opacity: 1;
+  transform: translate(-100%, -50%) translateX(0);
+}
+:root[data-theme="dark"] .wx-mini-name-tip {
+  background: rgba(232, 234, 237, 0.94);
+  color: #202124;
+}
+
+/* =====================================================================
+   0.9.6.6 主题色整体配色：applyAppearance 按每种主题色的低饱和伴随色
+   派生 --nt-rail/--nt-bg/--nt-panel/--nt-card/--border/--text-* 等
+   变量（左导航染色最深、画布最浅、卡片近白微染、边框文字同色系
+   灰调），此处只把选中态统一接到派生的浅染底 + 同色系边框，
+   避免选中项仍是纯白卡与染色背景脱节。账号网页区不受影响。
+   ===================================================================== */
+:root {
+  --qp-selected-bg: rgba(37, 99, 235, 0.11);
+  --qp-selected-border: rgba(37, 99, 235, 0.48);
+}
+.wx-desktop.qp-shell .qp-nav-item.active {
+  background: var(--qp-selected-bg);
+  box-shadow: 0 1px 4px rgba(32, 33, 36, 0.1), inset 0 0 0 1px var(--qp-selected-border), inset 3px 0 0 var(--qp-accent);
+}
+.wx-desktop.qp-shell .wx-contact-row.account-row.active {
+  background: var(--qp-selected-bg);
+  border-color: var(--qp-selected-border);
+}
+.wx-desktop.qp-shell .qp-platform-item.active {
+  background: var(--qp-selected-bg);
+  box-shadow: inset 0 0 0 1px var(--qp-selected-border);
+}
+.wx-desktop .settings-nav-item.active {
+  background: var(--qp-selected-bg);
+  box-shadow: inset 0 0 0 1px var(--qp-selected-border);
+}
+.wx-desktop.qp-shell .wx-mini-acc.active {
+  background: var(--qp-selected-bg);
+  box-shadow: inset 0 0 0 1px var(--qp-selected-border);
+}

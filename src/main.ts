@@ -2374,19 +2374,21 @@ function cycleThemeMode(): void {
 applyTheme();
 
 const APPEARANCE_STORAGE_KEY = "maam_appearance_v1";
-const ACCENT_PRESETS: Array<{ label: string; color: string }> = [
-  { label: "科技蓝", color: "#2563eb" },
-  { label: "雾蓝", color: "#5b7fa6" },
-  { label: "青碧", color: "#0891b2" },
-  { label: "翠绿", color: "#10b981" },
-  { label: "松绿", color: "#2f7d5c" },
-  { label: "紫罗兰", color: "#6d28d9" },
-  { label: "莓红", color: "#c2415c" },
-  { label: "霓虹粉", color: "#ec4899" },
-  { label: "暖橙", color: "#f97316" },
-  { label: "焦糖棕", color: "#9a6a3f" },
-  { label: "极简灰", color: "#64748b" },
-  { label: "墨黑", color: "#3f3f46" },
+// tone 是每种主题色的低饱和伴随色（同色系灰调）：背景/边框/文字
+// 由它与中性面按梯度混合派生，避免整界面变成主题色的同色块。
+const ACCENT_PRESETS: Array<{ label: string; color: string; tone: string }> = [
+  { label: "科技蓝", color: "#2563eb", tone: "#5f7699" },
+  { label: "雾蓝", color: "#5b7fa6", tone: "#71879c" },
+  { label: "青碧", color: "#0891b2", tone: "#4f7f8c" },
+  { label: "翠绿", color: "#10b981", tone: "#5c8a72" },
+  { label: "松绿", color: "#2f7d5c", tone: "#5f7d6a" },
+  { label: "紫罗兰", color: "#6d28d9", tone: "#776a96" },
+  { label: "莓红", color: "#c2415c", tone: "#96616e" },
+  { label: "霓虹粉", color: "#ec4899", tone: "#a06a85" },
+  { label: "暖橙", color: "#f97316", tone: "#a07a56" },
+  { label: "焦糖棕", color: "#9a6a3f", tone: "#8f7660" },
+  { label: "极简灰", color: "#64748b", tone: "#6b7684" },
+  { label: "墨黑", color: "#3f3f46", tone: "#55555c" },
 ];
 
 const DEFAULT_APPEARANCE: AppearanceConfig = {
@@ -2468,6 +2470,27 @@ function lightenHex(hex: string, ratio = 0.22): string {
   return `#${[r, g, b].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
 }
 
+function mixHex(color: string, base: string, ratio: number): string {
+  const c = color.replace("#", "");
+  const b = base.replace("#", "");
+  if (c.length !== 6 || b.length !== 6) return base;
+  const ch = (i: number) =>
+    Math.round(parseInt(c.slice(i, i + 2), 16) * ratio + parseInt(b.slice(i, i + 2), 16) * (1 - ratio));
+  return `#${[ch(0), ch(2), ch(4)].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
+}
+
+// 自定义主题色没有预设伴随色：把所选颜色向中性灰收敛 55% 得到灰调版，
+// 保证任意自定义色派生出的背景/边框都不刺眼。
+function mutedToneHex(hex: string): string {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return "#6b7684";
+  const rgb = [0, 2, 4].map((i) => parseInt(clean.slice(i, i + 2), 16));
+  const gray = Math.round(rgb[0] * 0.299 + rgb[1] * 0.587 + rgb[2] * 0.114);
+  return `#${rgb
+    .map((n) => Math.round(n * 0.45 + gray * 0.55).toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
 function applyAppearance(): void {
   const rootEl = document.documentElement;
   const accent = appearanceConfig.accent;
@@ -2486,6 +2509,68 @@ function applyAppearance(): void {
   rootEl.style.setProperty("--wx-accent", main);
   rootEl.style.setProperty("--wx-accent-hover", dark ? lightenHex(accent, 0.32) : darkenHex(accent, 0.1));
   rootEl.style.setProperty("--wx-mob-accent", main);
+  // 主题色整体配色（0.9.6.6）：除网页区外，左导航/账号栏/卡片/弹窗的
+  // 背景、边框、文字与选中态都跟随主题色，但用低饱和伴随色 tone 与
+  // 中性面分梯度混合——左导航染色最深、画布最浅、卡片近白微染，
+  // 边框与次要文字带同色系灰调，选中底用主题色浅染，整体协调不刺眼。
+  const preset = ACCENT_PRESETS.find(
+    (p) => p.color.toLowerCase() === accent.toLowerCase()
+  );
+  const tone = preset ? preset.tone : mutedToneHex(accent);
+  const pal = dark
+    ? {
+        rail: mixHex(tone, "#16181a", 0.3),
+        bg: mixHex(tone, "#111214", 0.18),
+        panel: mixHex(tone, "#1b1d1f", 0.2),
+        card: mixHex(tone, "#232527", 0.22),
+        segBg: mixHex(tone, "#2a2c2e", 0.25),
+        segActive: mixHex(tone, "#36383b", 0.28),
+        border: mixHex(tone, "#33373b", 0.4),
+        borderStrong: mixHex(tone, "#4b5056", 0.42),
+        textMain: mixHex(tone, "#f2f3f4", 0.14),
+        textSub: mixHex(tone, "#c2c6ca", 0.28),
+        textMuted: mixHex(tone, "#969ca3", 0.3),
+        hover: hexToRgba(lightenHex(tone, 0.25), 0.13),
+        selectedBg: mixHex(accent, "#1e2022", 0.24),
+        selectedBorder: mixHex(accent, "#1e2022", 0.55),
+      }
+    : {
+        rail: mixHex(tone, "#e8eaed", 0.34),
+        bg: mixHex(tone, "#f6f7f8", 0.11),
+        panel: mixHex(tone, "#fafbfc", 0.08),
+        card: mixHex(tone, "#ffffff", 0.04),
+        segBg: hexToRgba(tone, 0.14),
+        segActive: mixHex(tone, "#ffffff", 0.06),
+        border: mixHex(tone, "#dde1e5", 0.4),
+        borderStrong: mixHex(tone, "#c6ccd2", 0.46),
+        textMain: mixHex(tone, "#1f2124", 0.22),
+        textSub: mixHex(tone, "#5c6167", 0.36),
+        textMuted: mixHex(tone, "#8b9096", 0.36),
+        hover: hexToRgba(tone, 0.1),
+        selectedBg: mixHex(accent, "#ffffff", 0.11),
+        selectedBorder: mixHex(accent, "#ffffff", 0.48),
+      };
+  rootEl.style.setProperty("--nt-rail", pal.rail);
+  rootEl.style.setProperty("--rail-bg", pal.rail);
+  rootEl.style.setProperty("--nt-bg", pal.bg);
+  rootEl.style.setProperty("--list-bg", pal.bg);
+  rootEl.style.setProperty("--glass-surface", pal.bg);
+  rootEl.style.setProperty("--nt-panel", pal.panel);
+  rootEl.style.setProperty("--stage-bg", pal.panel);
+  rootEl.style.setProperty("--modal-footer-bg", pal.panel);
+  rootEl.style.setProperty("--nt-card", pal.card);
+  rootEl.style.setProperty("--glass-surface-strong", pal.card);
+  rootEl.style.setProperty("--nt-hover", pal.hover);
+  rootEl.style.setProperty("--nt-seg-bg", pal.segBg);
+  rootEl.style.setProperty("--nt-seg-active", pal.segActive);
+  rootEl.style.setProperty("--border", pal.border);
+  rootEl.style.setProperty("--glass-border", pal.border);
+  rootEl.style.setProperty("--border-strong", pal.borderStrong);
+  rootEl.style.setProperty("--text-main", pal.textMain);
+  rootEl.style.setProperty("--text-sub", pal.textSub);
+  rootEl.style.setProperty("--text-muted", pal.textMuted);
+  rootEl.style.setProperty("--qp-selected-bg", pal.selectedBg);
+  rootEl.style.setProperty("--qp-selected-border", pal.selectedBorder);
   rootEl.style.setProperty("--glass-blur", `${appearanceConfig.glassBlurPx}px`);
   rootEl.dataset.density = appearanceConfig.density;
   rootEl.dataset.reduceMotion = appearanceConfig.reduceMotion ? "true" : "false";
@@ -4312,6 +4397,40 @@ function showQuotaHoverPopover(_stripEl: HTMLElement, _fromRerender = false): vo
   hideQuotaHoverPopover();
 }
 
+// 折叠窄条头像悬停浮动显示账号名称。浮层挂在 body 上用 fixed 定位、
+// 向左浮出覆盖左导航（管理器 DOM 区）；向右会伸到原生账号 WebView
+// 上方被盖住。pointer-events:none 不挡点击切账号。
+let miniNameTipEl: HTMLElement | null = null;
+function hideMiniNameTip(): void {
+  if (miniNameTipEl) miniNameTipEl.classList.remove("is-visible");
+}
+function showMiniNameTip(btn: HTMLElement): void {
+  const name = btn.dataset.miniName?.trim();
+  if (!name || !btn.isConnected) {
+    hideMiniNameTip();
+    return;
+  }
+  if (!miniNameTipEl || !miniNameTipEl.isConnected) {
+    miniNameTipEl = document.createElement("div");
+    miniNameTipEl.className = "wx-mini-name-tip";
+    miniNameTipEl.setAttribute("aria-hidden", "true");
+    document.body.appendChild(miniNameTipEl);
+  }
+  miniNameTipEl.textContent = name;
+  const rect = btn.getBoundingClientRect();
+  const tipH = 30;
+  const centerY = Math.min(
+    Math.max(rect.top + rect.height / 2, tipH / 2 + 6),
+    window.innerHeight - tipH / 2 - 6
+  );
+  // 双折叠时左侧空间不足：左边缘钉在窗口内 8px，宁可向右多占一点
+  // 窄条，也不让账号名被窗口左边缘裁掉。
+  const tipW = miniNameTipEl.offsetWidth;
+  miniNameTipEl.style.left = `${Math.max(rect.left - 8, tipW + 8)}px`;
+  miniNameTipEl.style.top = `${centerY}px`;
+  miniNameTipEl.classList.add("is-visible");
+}
+
 function renderGroupAvatarGrid(
   state: ManagerSnapshot,
   group: GroupChatRecord,
@@ -5741,7 +5860,7 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
         const tip = [localizeAccountAlias(acc.alias), quota ? quota.title : presence.label]
           .filter(Boolean)
           .join(" · ");
-        return `<button class="wx-mini-acc ${active ? "active" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-switch-uuid="${escapeHtml(acc.uuid)}" aria-label="${escapeHtml(tip)}" type="button"><span class="wx-mini-ring"${ring}><span class="wx-mini-avatar">${av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" data-avatar-fallback="${escapeHtml(computeAvatarText(acc))}" />` : `<span>${escapeHtml(computeAvatarText(acc))}</span>`}</span></span>${pctText ? `<span class="wx-mini-pct ${quota?.tone ?? ""}">${pctText}</span>` : ""}${unread > 0 ? `<span class="wx-mini-unread">${unread > 99 ? "99+" : unread}</span>` : ""}${renderPresencePip(presence)}</button>`;
+        return `<button class="wx-mini-acc ${active ? "active" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-switch-uuid="${escapeHtml(acc.uuid)}" data-mini-name="${escapeHtml(localizeAccountAlias(acc.alias))}" aria-label="${escapeHtml(tip)}" type="button"><span class="wx-mini-ring"${ring}><span class="wx-mini-avatar">${av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" data-avatar-fallback="${escapeHtml(computeAvatarText(acc))}" />` : `<span>${escapeHtml(computeAvatarText(acc))}</span>`}</span></span>${pctText ? `<span class="wx-mini-pct ${quota?.tone ?? ""}">${pctText}</span>` : ""}${unread > 0 ? `<span class="wx-mini-unread">${unread > 99 ? "99+" : unread}</span>` : ""}${renderPresencePip(presence)}</button>`;
       })
       .join("");
     const groupUnread = state.groupChats.some(
@@ -9420,7 +9539,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       <div class="appearance-section">
         <div>
           <div class="appearance-title">${tHtml("主题色")}</div>
-          <div class="appearance-sub">${tHtml("作用于选中状态、按钮、气泡与额度突出显示；背景画布不变，logo 暂不跟随")}</div>
+          <div class="appearance-sub">${tHtml("整个界面（背景、边框、选中态、按钮与额度突出）按同色系协调配色；账号网页与 logo 不跟随")}</div>
         </div>
         <div class="appearance-swatches">
           ${ACCENT_PRESETS.map(
@@ -28373,6 +28492,40 @@ async function bootstrap(): Promise<void> {
     if (rel && strip.contains(rel)) return;
     hideQuotaHoverPopover();
   });
+  document.addEventListener("mouseover", (ev) => {
+    if (!snapshot || isMobilePlatform(snapshot.platform)) return;
+    const btn = (ev.target as HTMLElement | null)?.closest<HTMLElement>(
+      ".wx-mini-acc[data-mini-name]"
+    );
+    if (btn) showMiniNameTip(btn);
+  });
+  document.addEventListener("mouseout", (ev) => {
+    const btn = (ev.target as HTMLElement | null)?.closest<HTMLElement>(
+      ".wx-mini-acc[data-mini-name]"
+    );
+    if (!btn) return;
+    const rel = ev.relatedTarget as HTMLElement | null;
+    if (rel && btn.contains(rel)) return;
+    hideMiniNameTip();
+  });
+  document.addEventListener("focusin", (ev) => {
+    const btn = (ev.target as HTMLElement | null)?.closest<HTMLElement>(
+      ".wx-mini-acc[data-mini-name]"
+    );
+    if (btn) showMiniNameTip(btn);
+  });
+  document.addEventListener("focusout", (ev) => {
+    const btn = (ev.target as HTMLElement | null)?.closest<HTMLElement>(
+      ".wx-mini-acc[data-mini-name]"
+    );
+    if (btn) hideMiniNameTip();
+  });
+  document.addEventListener(
+    "scroll",
+    () => hideMiniNameTip(),
+    true
+  );
+  document.addEventListener("click", () => hideMiniNameTip(), true);
 
   window.addEventListener("online", () => {
     void maybeAutoCheckForUpdates();
