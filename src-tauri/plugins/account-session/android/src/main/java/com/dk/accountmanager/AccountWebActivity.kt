@@ -1362,6 +1362,16 @@ class AccountWebActivity : AppCompatActivity() {
         }
     }
 
+    // MIUI 上 Button 初始 typeface 的 BOLD 映射不稳定（首次刷新细、切换后两钮都细），
+    // 显式指定默认字体族中粗字重，并在每次主题重染/账号绑定后重申。
+    private fun applyTopBarButtonBold(btn: Button) {
+        btn.typeface = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            Typeface.create(Typeface.DEFAULT, 600, false)
+        } else {
+            Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+    }
+
     private fun buildNativeHierarchy() {
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.parseColor("#F7F7F7"))
@@ -1398,7 +1408,7 @@ class AccountWebActivity : AppCompatActivity() {
         backBtn = Button(this).apply {
             textSize = 13f
             // 按钮文字与 ⇄ 切换图标适度加粗，避免药丸按钮显得单薄。
-            setTypeface(typeface, Typeface.BOLD)
+            applyTopBarButtonBold(this)
             isAllCaps = false
             setTextColor(Color.parseColor("#202124"))
             elevation = 0f
@@ -1445,7 +1455,11 @@ class AccountWebActivity : AppCompatActivity() {
             textSize = 13f
             setLineSpacing(0f, 1.0f)
             includeFontPadding = false
-            setTypeface(typeface, Typeface.BOLD)
+            typeface = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                Typeface.create(Typeface.DEFAULT, 700, false)
+            } else {
+                Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
             gravity = Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
             maxLines = 1
@@ -1481,7 +1495,7 @@ class AccountWebActivity : AppCompatActivity() {
 
         refreshBtn = Button(this).apply {
             textSize = 13f
-            setTypeface(typeface, Typeface.BOLD)
+            applyTopBarButtonBold(this)
             isAllCaps = false
             setTextColor(Color.parseColor("#202124"))
             elevation = 0f
@@ -1810,6 +1824,7 @@ class AccountWebActivity : AppCompatActivity() {
         for (btn in listOf(backBtn, refreshBtn)) {
             btn.setTextColor(text)
             btn.background = pillBackground(pill, border)
+            applyTopBarButtonBold(btn)
         }
         headerTitleView.setTextColor(if (dark) text else Color.parseColor("#3C4043"))
         headerDetailView.setTextColor(sub)
@@ -1957,6 +1972,8 @@ class AccountWebActivity : AppCompatActivity() {
         mainInputEnabled = false
         backBtn.text = AccountSessionLanguage.text("⇄ 账号", "⇄ Accounts")
         refreshBtn.text = AccountSessionLanguage.text("刷新", "Refresh")
+        applyTopBarButtonBold(backBtn)
+        applyTopBarButtonBold(refreshBtn)
         closePopupBtn.text = AccountSessionLanguage.text("关闭认证", "Close")
         downloadOpenBtn.text = AccountSessionLanguage.text("打开", "Open")
         downloadDirBtn.text = AccountSessionLanguage.text("下载目录", "Downloads")
