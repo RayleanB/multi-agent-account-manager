@@ -1352,6 +1352,16 @@ class AccountWebActivity : AppCompatActivity() {
         return saved
     }
 
+    private fun clearLastPageUrl(spec: AndroidAccountSessionSpec) {
+        runCatching {
+            applicationContext
+                .getSharedPreferences("maam_last_page", Context.MODE_PRIVATE)
+                .edit()
+                .remove(spec.uuid)
+                .apply()
+        }
+    }
+
     private fun buildNativeHierarchy() {
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.parseColor("#F7F7F7"))
@@ -1387,6 +1397,8 @@ class AccountWebActivity : AppCompatActivity() {
         topBarView = topBar
         backBtn = Button(this).apply {
             textSize = 13f
+            // 按钮文字与 ⇄ 切换图标适度加粗，避免药丸按钮显得单薄。
+            setTypeface(typeface, Typeface.BOLD)
             isAllCaps = false
             setTextColor(Color.parseColor("#202124"))
             elevation = 0f
@@ -1429,7 +1441,8 @@ class AccountWebActivity : AppCompatActivity() {
         }
         headerTitleView = TextView(this).apply {
             setTextColor(Color.parseColor("#3C4043"))
-            textSize = 12f
+            // 第一行账号信息主次优先：13sp 加粗；第二行次要信息 11sp。
+            textSize = 13f
             setLineSpacing(0f, 1.0f)
             includeFontPadding = false
             setTypeface(typeface, Typeface.BOLD)
@@ -1438,7 +1451,7 @@ class AccountWebActivity : AppCompatActivity() {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                setAutoSizeTextTypeUniformWithConfiguration(8, 12, 1, TypedValue.COMPLEX_UNIT_SP)
+                setAutoSizeTextTypeUniformWithConfiguration(10, 13, 1, TypedValue.COMPLEX_UNIT_SP)
             }
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1447,7 +1460,7 @@ class AccountWebActivity : AppCompatActivity() {
         }
         headerDetailView = TextView(this).apply {
             setTextColor(Color.parseColor("#5F6368"))
-            textSize = 12f
+            textSize = 11f
             setLineSpacing(0f, 1.0f)
             includeFontPadding = false
             gravity = Gravity.CENTER
@@ -1455,7 +1468,7 @@ class AccountWebActivity : AppCompatActivity() {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                setAutoSizeTextTypeUniformWithConfiguration(8, 12, 1, TypedValue.COMPLEX_UNIT_SP)
+                setAutoSizeTextTypeUniformWithConfiguration(8, 11, 1, TypedValue.COMPLEX_UNIT_SP)
             }
             // 始终占位，标题未到时也不改变顶栏高度。
             layoutParams = LinearLayout.LayoutParams(
@@ -1468,6 +1481,7 @@ class AccountWebActivity : AppCompatActivity() {
 
         refreshBtn = Button(this).apply {
             textSize = 13f
+            setTypeface(typeface, Typeface.BOLD)
             isAllCaps = false
             setTextColor(Color.parseColor("#202124"))
             elevation = 0f
@@ -1988,6 +2002,8 @@ class AccountWebActivity : AppCompatActivity() {
             )
 
             var mainLoadFailed = false
+            var restoreFallbackUrl: String? = null
+            var restoreFallbackAttempted = false
             created.webViewClient = object : WebViewClient() {
                 override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                     if (view !== mainWebView || currentSpec !== spec) return
@@ -2002,6 +2018,16 @@ class AccountWebActivity : AppCompatActivity() {
                     if (view === mainWebView && currentSpec === spec && request.isForMainFrame) {
                         mainLoadFailed = true
                         committedAuthority = null
+                        // 记住的旁聊天地址失效（删除/过期/网络错误）时只回退一次入口页，
+                        // 并清掉坏记录，避免每次切回都先撞一次错误页。
+                        val restoreUrl = restoreFallbackUrl
+                        if (!restoreFallbackAttempted && restoreUrl != null &&
+                            request.url?.toString() == restoreUrl
+                        ) {
+                            restoreFallbackAttempted = true
+                            clearLastPageUrl(spec)
+                            view.loadUrl(spec.entryUrl)
+                        }
                     }
                 }
 
@@ -2009,7 +2035,23 @@ class AccountWebActivity : AppCompatActivity() {
                     if (view === mainWebView && currentSpec === spec && request.isForMainFrame) {
                         mainLoadFailed = true
                         committedAuthority = null
+                        val restoreUrl = restoreFallbackUrl
+                        if (!restoreFallbackAttempted && restoreUrl != null &&
+                            errorResponse.statusCode >= 400 &&
+                            request.url?.toString() == restoreUrl
+                        ) {
+                            restoreFallbackAttempted = true
+                            clearLastPageUrl(spec)
+                            view.loadUrl(spec.entryUrl)
+                        }
                     }
+                }
+
+                override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                    super.doUpdateVisitedHistory(view, url, isReload)
+                    // Muse 等 SPA 切旁聊天多为 pushState，不触发 onPause；
+                    // 每次历史变化都记录，切账号后切回才能回到具体旁聊天。
+                    if (ownsMainView(view, spec)) saveLastPageUrl(spec, url)
                 }
 
                 override fun shouldOverrideUrlLoading(
@@ -2059,6 +2101,7 @@ class AccountWebActivity : AppCompatActivity() {
 
                 override fun onPageFinished(view: WebView, url: String?) {
                     if (!ownsMainView(view, spec)) return
+                    if (!mainLoadFailed) saveLastPageUrl(spec, url)
                     view.evaluateJavascript(BLOB_DOWNLOAD_INIT_SCRIPT, null)
                     snapshotLegacyVaultIfNeeded(spec, url)
                     spec.desktopBridgeScript?.takeIf { it.isNotBlank() }?.let { bridgeJs ->
@@ -2184,9 +2227,12 @@ class AccountWebActivity : AppCompatActivity() {
                 applyAndroidProxyIfNeeded(spec) {
                     if (isDestroyed || isFinishing || !ownsMainView(created, spec)) return@applyAndroidProxyIfNeeded
                     if (restoredUrl == null) {
-                        // 冷启动/重开账号时回到上次停留的页面（如具体聊天），
-                        // 而不是平台入口页；无记录或域名不合规时用入口页。
-                        created.loadUrl(loadLastPageUrl(spec) ?: spec.entryUrl)
+                        // 冷启动/重开/互切账号时回到该账号上次停留页面（如具体旁聊天），
+                        // 而不是平台入口页；无记录或域名不合规时用入口页，
+                        // 记录地址加载失败时由错误回调回退入口并清记录。
+                        val lastUrl = loadLastPageUrl(spec)?.takeIf { it != spec.entryUrl }
+                        restoreFallbackUrl = lastUrl
+                        created.loadUrl(lastUrl ?: spec.entryUrl)
                     } else {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                             created.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
@@ -2626,6 +2672,9 @@ class AccountWebActivity : AppCompatActivity() {
     private fun releaseSessionViews(keepPage: Boolean = false) {
         val spec = currentSpec
         val view = mainWebView
+        // 抽屉内互切账号不触发 onPause，释放/停放前必须先存最后停留 URL，
+        // 否则切回时只能加载入口页、旁聊天位置丢失。
+        if (spec != null) saveLastPageUrl(spec, view?.url)
         snapshotLegacyVaultIfNeeded(spec, view?.url)
         val retain = keepPage && supportsMultiProfile() && mainInputEnabled &&
             popupWebView == null && committedAuthority != null &&
