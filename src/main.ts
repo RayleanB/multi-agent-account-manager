@@ -2044,7 +2044,6 @@ const ICON_UPDATE = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none"
 const ICON_SETTINGS = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>`;
 const ICON_THEME_DARK = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
 const ICON_THEME_LIGHT = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`;
-const ICON_THEME_SYSTEM = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>`;
 const ICON_BOLT = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2.5 4.5 13.5H11L9.8 21.5 18.5 10H12z"/></svg>`;
 const ICON_SORT = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h13M4 12h9M4 18h5"/><path d="m17.5 15 2.5 3 2.5-3"/></svg>`;
 const ICON_GROUP = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><path d="M15.5 5.9a3.2 3.2 0 0 1 0 5.4M17.8 15.3c1.5.7 2.4 2 2.7 4.2"/></svg>`;
@@ -2322,20 +2321,21 @@ function syncNativeLanguage(): Promise<void> {
 function loadSavedThemeMode(): ThemeMode {
   try {
     const raw = localStorage.getItem(THEME_STORAGE_KEY);
-    if (raw === "light" || raw === "dark" || raw === "system") {
+    if (raw === "light" || raw === "dark") {
       return raw;
+    }
+    // 0.9.6.5：取消跟随系统，只留明/暗两态；旧存档 system 按当前系统偏好落定为明或暗。
+    if (raw === "system") {
+      return systemDarkQuery.matches ? "dark" : "light";
     }
   } catch {
     // ignore storage errors
   }
-  return "system";
+  return systemDarkQuery.matches ? "dark" : "light";
 }
 
 function effectiveTheme(): "light" | "dark" {
-  if (themeMode === "system") {
-    return systemDarkQuery.matches ? "dark" : "light";
-  }
-  return themeMode;
+  return themeMode === "dark" ? "dark" : "light";
 }
 
 function applyTheme(): void {
@@ -2349,19 +2349,15 @@ function applyTheme(): void {
 }
 
 function themeLabel(mode: ThemeMode): string {
-  if (mode === "dark") return t("黑暗");
-  if (mode === "light") return t("明亮");
-  return t("跟随系统");
+  return mode === "dark" ? t("黑暗") : t("明亮");
 }
 
 function nextThemeMode(mode: ThemeMode): ThemeMode {
-  return mode === "light" ? "dark" : mode === "dark" ? "system" : "light";
+  return mode === "dark" ? "light" : "dark";
 }
 
 function themeIcon(mode: ThemeMode): string {
-  if (mode === "dark") return ICON_THEME_DARK;
-  if (mode === "light") return ICON_THEME_LIGHT;
-  return ICON_THEME_SYSTEM;
+  return mode === "dark" ? ICON_THEME_DARK : ICON_THEME_LIGHT;
 }
 
 function cycleThemeMode(): void {
@@ -2521,14 +2517,7 @@ function updateAppearanceConfig(patch: Partial<AppearanceConfig>, rerender = tru
 
 applyAppearance();
 
-systemDarkQuery.addEventListener("change", () => {
-  if (themeMode === "system") {
-    applyTheme();
-    if (snapshot) {
-      requestBackgroundRender();
-    }
-  }
-});
+// 0.9.6.5：明暗两态，不再跟随系统变化。
 
 const inFlightGroupApprovals = new Set<string>();
 let snapshotEventSeq = 0;
@@ -4055,9 +4044,39 @@ interface SidebarQuotaSummary {
   tone: SidebarQuotaTone;
   barPct: number | null;
   wideText: string;
+  // 0.9.6.5 两行布局：第一行 进度条+已用%+重置，第二行 额外词元+[代理]。
+  primaryText: string;
+  extraText: string;
   narrowText: string;
   resetText: string;
   title: string;
+}
+
+interface SidebarProxyBracket {
+  full: string;
+  short: string;
+  nodeName: string | null;
+  suffix: string;
+}
+
+function buildSidebarProxyBracket(
+  state: ManagerSnapshot,
+  acc: AccountRecord
+): SidebarProxyBracket {
+  const ps = resolveAccountPoolSummary(state, acc);
+  const suffix = [acc.proxyViaRelay ? t("经前置") : "", acc.timezone ?? ""]
+    .filter(Boolean)
+    .join(" · ");
+  if (ps) {
+    return {
+      full: ps.pinnedNodeName ? `${ps.poolName} · ${ps.pinnedNodeName}` : ps.poolName,
+      short: ps.pinnedNodeName ?? ps.poolName,
+      nodeName: ps.pinnedNodeName,
+      suffix,
+    };
+  }
+  const label = acc.proxyUrl ? t("独立代理") : t("直连");
+  return { full: label, short: label, nodeName: null, suffix };
 }
 
 function formatCompactSidebarReset(raw: string | null): string {
@@ -4099,6 +4118,8 @@ function buildSidebarQuotaSummary(
       tone: "limited",
       barPct: 100,
       wideText: limitedLabel,
+      primaryText: limitedLabel,
+      extraText: "",
       narrowText: t("已限额"),
       resetText,
       title: [acc.quotaText ? tBackend(acc.quotaText) : limitedLabel, d?.planSubtext ? tBackend(d.planSubtext) : ""].filter(Boolean).join(" · "),
@@ -4128,6 +4149,8 @@ function buildSidebarQuotaSummary(
         tone,
         barPct: primaryPct,
         wideText,
+        primaryText: wideText,
+        extraText: "",
         narrowText,
         resetText,
         title: [acc.quotaText ? tBackend(acc.quotaText) : wideText, d.planSubtext ? tBackend(d.planSubtext) : ""].filter(Boolean).join(" · "),
@@ -4144,6 +4167,8 @@ function buildSidebarQuotaSummary(
         tone: "extra",
         barPct: extraPct ?? 100,
         wideText: shortExtra,
+        primaryText: shortExtra,
+        extraText: "",
         narrowText: extraPct !== null ? t("额外 {0}%", extraPct) : t("用额外"),
         resetText: formatCompactSidebarReset(d.extraSubtext ?? d.planSubtext ?? null),
         title:
@@ -4167,6 +4192,8 @@ function buildSidebarQuotaSummary(
         tone,
         barPct: usedPct,
         wideText,
+        primaryText: baseText,
+        extraText: extraText ?? "",
         narrowText: `${usedPct}%`,
         resetText,
         title: [acc.quotaText ? tBackend(acc.quotaText) : wideText, d.planSubtext ? tBackend(d.planSubtext) : ""].filter(Boolean).join(" · "),
@@ -4182,6 +4209,8 @@ function buildSidebarQuotaSummary(
       tone,
       barPct: pct,
       wideText: parsedMain,
+      primaryText: parsedMain,
+      extraText: "",
       narrowText: parsedMain,
       resetText,
       title: [acc.quotaText ? tBackend(acc.quotaText) : parsedMain, d.planSubtext ? tBackend(d.planSubtext) : ""].filter(Boolean).join(" · "),
@@ -4200,152 +4229,87 @@ function buildSidebarQuotaSummary(
     tone,
     barPct: usedBar,
     wideText: text,
+    primaryText: text,
+    extraText: "",
     narrowText: usedBar !== null ? `${usedBar}%` : text,
     resetText: "",
     title: text,
   };
 }
 
-function renderSidebarQuotaStrip(acc: AccountRecord, summary: SidebarQuotaSummary | null): string {
-  if (!summary) return "";
+function renderSidebarQuotaStrip(
+  _acc: AccountRecord,
+  summary: SidebarQuotaSummary | null,
+  proxy: SidebarProxyBracket | null = null
+): string {
+  if (!summary && !proxy) return "";
   const barHtml =
-    summary.barPct !== null
+    summary && summary.barPct !== null
       ? `<span class="wx-quota-bar ${summary.tone}"><i style="width:${summary.barPct}%"></i></span>`
       : "";
-  const resetHtml = summary.resetText
-    ? `<span class="wx-quota-reset">${escapeHtml(summary.resetText)}</span>`
-    : "";
-  return `
-    <div class="wx-quota-strip ${summary.tone}" data-quota-hover-provider="${escapeHtml(acc.providerId)}" data-quota-hover-uuid="${escapeHtml(acc.uuid)}">
+  const resetHtml =
+    summary && summary.resetText
+      ? `<span class="wx-quota-reset">· ${escapeHtml(summary.resetText)}</span>`
+      : "";
+  const row1 = summary
+    ? `<div class="wx-quota-row wx-quota-row-primary">
       ${barHtml}
-      <span class="wx-quota-text wx-quota-text-wide">${escapeHtml(summary.wideText)}</span>
+      <span class="wx-quota-text wx-quota-text-wide">${escapeHtml(summary.primaryText)}</span>
       <span class="wx-quota-text wx-quota-text-narrow">${escapeHtml(summary.narrowText)}</span>
       ${resetHtml}
+    </div>`
+    : "";
+  // 第二行：额外词元 + [代理池 · 节点]；整行太长时方括号只留节点名，
+  // 完整信息放 title。节点名主题色高亮，与舞台头一致。
+  let bracketHtml = "";
+  if (proxy) {
+    const extraText = summary?.extraText ?? "";
+    const widthOf = (text: string) =>
+      Array.from(text).reduce((w, ch) => w + (ch.charCodeAt(0) > 255 ? 2 : 1), 0);
+    const useShort =
+      proxy.short !== proxy.full &&
+      widthOf(`${extraText} [${proxy.full}] ${proxy.suffix}`) > 46;
+    const inner = useShort ? proxy.short : proxy.full;
+    const innerHtml =
+      proxy.nodeName && inner.endsWith(proxy.nodeName)
+        ? `${escapeHtml(inner.slice(0, inner.length - proxy.nodeName.length))}<span class="wx-quota-node-name">${escapeHtml(proxy.nodeName)}</span>`
+        : escapeHtml(inner);
+    bracketHtml = `<span class="wx-quota-proxy-bracket" title="${escapeHtml(t("代理池: {0}", proxy.full))}">[${innerHtml}]</span>${
+      proxy.suffix ? `<span class="wx-quota-proxy-suffix"> · ${escapeHtml(proxy.suffix)}</span>` : ""
+    }`;
+  }
+  const extraHtml =
+    summary && summary.extraText
+      ? `<span class="wx-quota-extra">${escapeHtml(summary.extraText)}</span>`
+      : "";
+  const row2 =
+    extraHtml || bracketHtml
+      ? `<div class="wx-quota-row wx-quota-row-secondary">${extraHtml}${bracketHtml}</div>`
+      : "";
+  return `
+    <div class="wx-quota-strip ${summary?.tone ?? "normal"}">
+      ${row1}
+      ${row2}
     </div>
   `;
 }
 
 let activeQuotaHoverKey = "";
-let activeQuotaHoverHtml = "";
 let suppressQuotaScrollHideUntil = 0;
 
 // 账号栏折叠时只显示额度环+百分比，不弹详情卡（让位/置顶小窗方案均已放弃）；
 // 展开时详情卡在栏内正常显示。
 function hideQuotaHoverPopover(): void {
   activeQuotaHoverKey = "";
-  activeQuotaHoverHtml = "";
   const el = document.querySelector<HTMLElement>("#wx-quota-hover-popover");
   if (el) {
     el.style.display = "none";
   }
 }
 
-function showQuotaHoverPopover(stripEl: HTMLElement, fromRerender = false): void {
-  if (!snapshot || isMobilePlatform(snapshot.platform) || modal.kind !== "none") {
-    hideQuotaHoverPopover();
-    return;
-  }
-  // 折叠窄条：详情显示在顶栏右侧空白区，网页不让位不隐藏。
-  const hoverMiddleCol = stripEl.closest<HTMLElement>(".wx-middle-col");
-  const collapsedHover = stripEl.classList.contains("wx-mini-acc") || Boolean(hoverMiddleCol && hoverMiddleCol.getBoundingClientRect().width < 240);
-  const providerId = stripEl.dataset.quotaHoverProvider;
-  const uuid = stripEl.dataset.quotaHoverUuid;
-  if (!providerId || !uuid) {
-    hideQuotaHoverPopover();
-    return;
-  }
-  const acc = snapshot.accounts.find((a) => a.providerId === providerId && a.uuid === uuid);
-  if (!acc || (!acc.quotaDetail && !acc.quotaText)) {
-    hideQuotaHoverPopover();
-    return;
-  }
-  const key = `${providerId}:${uuid}`;
-
-  let pop = document.querySelector<HTMLElement>("#wx-quota-hover-popover");
-  if (!pop) {
-    pop = document.createElement("div");
-    pop.id = "wx-quota-hover-popover";
-    pop.className = "wx-quota-popover";
-    document.body.appendChild(pop);
-  }
-
-  const prov = snapshot.providers.find((p) => p.id === acc.providerId);
-  const quotaState = resolveQuotaState(acc);
-  const presence = resolveAccountPresence(snapshot, acc);
-  const badgeTone =
-    presence.state === "limited"
-      ? "limited"
-      : quotaState.status === "extra"
-        ? "extra"
-        : quotaState.status === "low" || presence.state === "low"
-          ? "low"
-          : "normal";
-  const badgeText =
-    badgeTone === "limited"
-      ? t("已限额")
-      : badgeTone === "extra"
-        ? t("用额外")
-        : badgeTone === "low"
-          ? t("额度偏低")
-          : t("在线可用");
-  const detailHtml = acc.quotaDetail
-    ? `${renderQuotaDetailPanel(acc.quotaDetail, quotaState.status, quotaState.extraDepleted)}${
-        acc.quotaDetail.extraSubtext
-          ? `<div class="wx-quota-popover-note">${escapeHtml(tBackend(acc.quotaDetail.extraSubtext))}</div>`
-          : ""
-      }`
-    : `<div class="wx-quota-popover-fallback">${escapeHtml(tBackend(acc.quotaText || ""))}</div>`;
-
-  if (collapsedHover) {
-    // 折叠窄条悬停不弹详情；重置/额外信息常驻顶栏（当前账号）。
-    hideQuotaHoverPopover();
-    return;
-  }
-  const nextHtml = `
-    <div class="wx-quota-popover-head">
-      <div class="wx-quota-popover-title-wrap">
-        <span class="wx-quota-popover-title">${escapeHtml(localizeAccountAlias(acc.alias))}</span>
-        <span class="wx-quota-popover-sub">${escapeHtml(prov ? localizeProviderShortName(prov) : acc.providerId)}</span>
-      </div>
-      <span class="wx-quota-popover-badge ${badgeTone}"><i></i>${escapeHtml(badgeText)}</span>
-    </div>
-    <div class="wx-quota-popover-body">${detailHtml}</div>
-  `;
-
-  const rowRect = (stripEl.closest<HTMLElement>(".wx-chat-row, .wx-contact-row") || stripEl).getBoundingClientRect();
-  const middleCol = stripEl.closest<HTMLElement>(".wx-middle-col");
-  const colRect = middleCol?.getBoundingClientRect() ?? rowRect;
-  const width = Math.round(colRect.width - 16);
-  let left = Math.round(colRect.left + 8);
-  if (left + width > window.innerWidth - 8) {
-    left = Math.max(8, Math.round(colRect.left - width - 8));
-  }
-  const wasVisible = pop.style.display === "block" && pop.style.visibility !== "hidden";
-
-  if (wasVisible && activeQuotaHoverKey === key && activeQuotaHoverHtml === nextHtml && !fromRerender) {
-    return;
-  }
-
-  activeQuotaHoverKey = key;
-  if (activeQuotaHoverHtml !== nextHtml) {
-    pop.innerHTML = nextHtml;
-    activeQuotaHoverHtml = nextHtml;
-  }
-
-  pop.style.left = `${left}px`;
-  pop.style.width = `${width}px`;
-  // 先隐藏渲染量高度再定位显示。
-  pop.style.visibility = "hidden";
-  pop.style.display = "block";
-
-  const popHeight = pop.offsetHeight || 96;
-  const top =
-    rowRect.bottom + 6 + popHeight <= window.innerHeight - 8
-      ? Math.round(rowRect.bottom + 6)
-      : Math.max(8, Math.round(rowRect.top - popHeight - 6));
-  pop.style.top = `${top}px`;
-
-  pop.style.visibility = "visible";
+function showQuotaHoverPopover(_stripEl: HTMLElement, _fromRerender = false): void {
+  // 0.9.6.5：账号卡片信息已完整显示，取消鼠标悬停浮动信息卡。
+  hideQuotaHoverPopover();
 }
 
 function renderGroupAvatarGrid(
@@ -4801,6 +4765,7 @@ function renderQpSidebar(state: ManagerSnapshot): string {
           <span class="qp-brand-name">${tHtml("叠号")}</span>
           <span class="qp-brand-sub">${tHtml("多账号工作台")}</span>
         </span>
+        ${renderRailToggleButton("qp-brand-collapse-btn", true)}
       </div>
       <button id="glass-cmd-palette-btn" class="glass-cmd-pill qp-command" title="${tHtml("打开快速命令与搜索")}" type="button">
         <span class="qp-command-icon">${ICON_SEARCH}</span>
@@ -4827,7 +4792,6 @@ function renderQpSidebar(state: ManagerSnapshot): string {
         <div class="qp-footer-row qp-util-row">
           <button id="rail-brain-btn" class="glass-icon-pill qp-util-btn ${modal.kind === "brain" ? "active" : ""}" title="${tHtml("内置大脑 · 接入第三方模型与控制电脑")}" type="button">${ICON_BRAIN}<span class="qp-nav-label">${tHtml("大脑")}</span>${state.settings.computerUse?.enabled ? `<span class="brain-rail-dot" aria-hidden="true"></span>` : ""}</button>
           <button id="settings-btn" class="glass-icon-pill qp-util-btn ${state.globalShortcutError || updateState.result?.hasUpdate ? "has-warn" : ""}" title="${state.globalShortcutError ? escapeHtml(state.globalShortcutError) : t("设置与外观")}" type="button">${ICON_SETTINGS}<span class="qp-nav-label">${tHtml("设置")}</span>${state.globalShortcutError || updateState.result?.hasUpdate ? `<span class="warn-dot" aria-hidden="true"></span>` : ""}</button>
-          ${renderRailToggleButton("glass-icon-pill qp-util-btn qp-collapse-btn")}
         </div>
       </div>
       <div id="wx-rail-resizer" class="wx-col-resizer wx-rail-resizer" title="${tHtml("拖拽缩放左导航宽度（双击恢复默认，拖至最左折叠）")}"></div>
@@ -5179,25 +5143,7 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
                 <button class="wx-chat-del-btn ${presence.state === "offline" ? "always-show" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-remove-uuid="${escapeHtml(acc.uuid)}" title="${tHtml("移除该账号")}" type="button">${ICON_TRASH}</button>
               </span>
             </div>
-            ${renderSidebarQuotaStrip(acc, sidebarQuota)}
-            <div class="wx-chat-meta">${escapeHtml(
-              [
-                (() => {
-                  const ps = resolveAccountPoolSummary(state, acc);
-                  return ps
-                    ? ps.pinnedNodeName
-                      ? t("代理池: {0} · {1}", ps.poolName, ps.pinnedNodeName)
-                      : t("代理池: {0}", ps.poolName)
-                    : acc.proxyUrl
-                      ? t("独立代理")
-                      : t("直连");
-                })(),
-                acc.proxyViaRelay ? t("经前置") : "",
-                acc.timezone ? acc.timezone : "",
-              ]
-                .filter(Boolean)
-                .join(" · ")
-            )}</div>
+            ${renderSidebarQuotaStrip(acc, sidebarQuota, buildSidebarProxyBracket(state, acc))}
           </div>
         </div>
       `,
@@ -5409,14 +5355,6 @@ function renderDesktopContactsTab(
                             const presence = resolveAccountPresence(state, acc);
                             const sidebarQuota = buildSidebarQuotaSummary(acc, presence, quotaState);
                             const isAlertSub = presence.state === "offline" || presence.state === "limited";
-                            const poolSummary = resolveAccountPoolSummary(state, acc);
-                            const poolRouteText = poolSummary
-                              ? poolSummary.pinnedNodeName
-                                ? t("池:{0}·{1}", poolSummary.poolName, poolSummary.pinnedNodeName)
-                                : t("池:{0}", poolSummary.poolName)
-                              : acc.proxyUrl
-                                ? t("独立代理")
-                                : "";
                             const statusSub =
                               presence.state === "offline"
                                 ? (pageError ? tBackend(pageError) : t("需重登"))
@@ -5427,7 +5365,6 @@ function renderDesktopContactsTab(
                                   : "";
                             const subParts = [
                               statusSub,
-                              poolRouteText,
                               usesNativeDirectStage(acc) ? t("⚡协议") : t("网页"),
                             ].filter(Boolean);
                             return `
@@ -5444,7 +5381,7 @@ function renderDesktopContactsTab(
                                     <span class="wx-contact-name">${escapeHtml(localizeAccountAlias(acc.alias))}</span>
                                   </div>
                                   <div class="wx-contact-sub ${presence.state === "limited" ? "limited" : isAlertSub ? "warn" : ""}">${escapeHtml(subParts.join(" · ") || t("点击打开会话"))}</div>
-                                  ${renderSidebarQuotaStrip(acc, sidebarQuota)}
+                                  ${renderSidebarQuotaStrip(acc, sidebarQuota, buildSidebarProxyBracket(state, acc))}
                                 </div>
                                 <div class="wx-row-ops row-ops">
                                   ${canReorderAccs ? `
@@ -5755,10 +5692,10 @@ function renderDesktopNotesTab(state: ManagerSnapshot, query: string): string {
 // 平台栏折叠/展开：展开时在平台栏底部，隐藏时在账号栏底部
 // （账号栏折叠窄条时在窄条底部）。图标用侧栏面板形，与账号栏自身的
 // chevron 折叠钮区分；箭头/title 随平台栏显隐变化。
-function renderRailToggleButton(extraClass: string): string {
+function renderRailToggleButton(extraClass: string, iconOnly = false): string {
   const visible = desktopSidebarLayout.railVisible;
   const label = visible ? "折叠左导航" : "展开左导航";
-  return `<button class="${extraClass} wx-rail-toggle-btn ${visible ? "active" : ""}" data-toggle-desktop-pane="rail" title="${tHtml(label)}" aria-label="${tHtml(label)}" aria-pressed="${visible}" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="9.5" y1="4" x2="9.5" y2="20"/><polyline points="${visible ? "16.5 9.5 14 12 16.5 14.5" : "14 9.5 16.5 12 14 14.5"}"/></svg><span class="qp-nav-label">${tHtml(visible ? "折叠" : "展开")}</span></button>`;
+  return `<button class="${extraClass} wx-rail-toggle-btn ${visible ? "active" : ""}" data-toggle-desktop-pane="rail" title="${tHtml(label)}" aria-label="${tHtml(label)}" aria-pressed="${visible}" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="9.5" y1="4" x2="9.5" y2="20"/><polyline points="${visible ? "16.5 9.5 14 12 16.5 14.5" : "14 9.5 16.5 12 14 14.5"}"/></svg>${iconOnly ? "" : `<span class="qp-nav-label">${tHtml(visible ? "折叠" : "展开")}</span>`}</button>`;
 }
 
 function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInfo): string {
@@ -6356,22 +6293,17 @@ function renderDesktopStageArea(
     const resetText = activeAcc.quotaDetail
       ? formatShortResetText(activeAcc.quotaDetail.planSubtext ?? null)
       : "";
-    const secondaryText = [resetText, routeLabel].filter(Boolean).join(" · ");
-    // 顶栏最后的代理节点名高亮：重置/代理池名保持弱化，仅节点名突出。
-    const routeHtml = poolSummary
+    // 0.9.6.5 舞台头与账号卡片同逻辑：已使用+重置强相关同药丸；
+    // 额外词元后跟 [代理池 · 节点]，节点名高亮。
+    const usedWithResetText = [usedText, resetText].filter(Boolean).join(" · ");
+    const routeBracketInner = poolSummary
       ? poolSummary.pinnedNodeName
-        ? tHtml(
-            "代理池: {0} · {1}",
-            escapeHtml(poolSummary.poolName),
-            `<span class="wx-stage-node-name">${escapeHtml(poolSummary.pinnedNodeName)}</span>`
-          )
-        : tHtml("代理池: {0}", escapeHtml(poolSummary.poolName))
+        ? `${escapeHtml(poolSummary.poolName)} · <span class="wx-stage-node-name">${escapeHtml(poolSummary.pinnedNodeName)}</span>`
+        : escapeHtml(poolSummary.poolName)
       : activeAcc.proxyUrl
         ? tHtml("独立代理")
-        : "";
-    const secondaryHtml = [resetText ? escapeHtml(resetText) : "", routeHtml]
-      .filter(Boolean)
-      .join(" · ");
+        : tHtml("直连");
+    const routeBracketHtml = `<span class="wx-stage-proxy-bracket" title="${escapeHtml(routeLabel || t("直连"))}">[${routeBracketInner}]</span>`;
     return `
       <main class="wx-stage wx-stage-webview">
         <header class="wx-stage-header" data-wx-drag="1">
@@ -6383,21 +6315,16 @@ function renderDesktopStageArea(
             ${
               presence.state === "limited"
                 ? `<button class="wx-limit-switch-btn" data-smart-switch-provider="${escapeHtml(activeAcc.providerId)}" type="button" title="${tHtml("当前账号已达限额，点击智能切到有余量的账号")}">${tHtml("已限额{0} · 智能切号", presence.resetText ? ` · ${escapeHtml(presence.resetText)}` : "")}</button>`
-                : usedText
-                  ? `<span class="wx-stage-primary-info is-used ${quotaState.status}" title="${escapeHtml(usedText)}">${escapeHtml(usedText)}</span>`
+                : usedWithResetText
+                  ? `<span class="wx-stage-primary-info is-used ${quotaState.status}" title="${escapeHtml(usedWithResetText)}">${escapeHtml(usedWithResetText)}</span>`
                   : ""
             }
             <div id="wx-quota-topbar-detail" class="wx-quota-topbar-detail wx-stage-primary-info is-extra${quotaState.extraDepleted ? " is-depleted" : ""}" aria-live="polite">${
               extraText
                 ? `<span class="wx-qtd-extra" title="${escapeHtml(extraText)}">${escapeHtml(extraText)}</span>`
                 : ""
-            }</div>
+            }${routeBracketHtml}</div>
             ${modeHtml}
-            ${
-              secondaryText
-                ? `<span class="wx-stage-secondary-meta" title="${escapeHtml(secondaryText)}">${secondaryHtml}</span>`
-                : ""
-            }
           </div>
           <div class="wx-stage-actions">
             ${
@@ -9481,10 +9408,10 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
             <div class="appearance-sub">${tHtml("全局浅色 / 深色毛玻璃画布")}</div>
           </div>
           <div class="appearance-seg" role="group">
-            ${(["light", "dark", "system"] as const)
+            ${(["light", "dark"] as const)
               .map(
                 (m) =>
-                  `<button class="appearance-seg-btn ${themeMode === m ? "active" : ""}" data-appearance-theme="${m}" type="button">${m === "light" ? tHtml("白天") : m === "dark" ? tHtml("夜晚") : tHtml("跟随系统")}</button>`
+                  `<button class="appearance-seg-btn ${themeMode === m ? "active" : ""}" data-appearance-theme="${m}" type="button">${m === "light" ? tHtml("明亮") : tHtml("黑暗")}</button>`
               )
               .join("")}
           </div>
@@ -12656,7 +12583,7 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
                 }
               </span>
             </div>
-            ${renderSidebarQuotaStrip(acc, sidebarQuota)}
+            ${renderSidebarQuotaStrip(acc, sidebarQuota, buildSidebarProxyBracket(state, acc))}
           </div>
           ${canDragMobChatRow(pinned) ? `<button class="mob-drag-handle" data-mob-chat-drag-id="${escapeHtml(id)}" data-mob-chat-pinned="${pinned ? "1" : "0"}" title="${tHtml("长按拖动排序")}" aria-label="${tHtml("长按拖动排序")}" type="button">${ICON_GRIP_SIX}</button>` : ""}
         </div>

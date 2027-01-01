@@ -17857,3 +17857,76 @@ body.wx-split-dragging {
    （左导航 z-index 5、工作区默认 2），不抬升会被左导航盖住；
    展开态下拉同理保证菜单与 backdrop 在最上层。 */
 .wx-desktop.qp-shell.qp-platform-menu-open .qp-workspace-body { z-index: 70; }
+
+/* =====================================================================
+   0.9.6.5 七项：折叠下拉遮盖修复 / 账号卡片两行 / 舞台头同逻辑 /
+   方括号代理 / 取消悬停浮卡 / 明暗两态 / 折叠钮移顶部品牌行。
+   ===================================================================== */
+/* 1 折叠下拉修复：菜单向左浮出时被左导航盖住的根因是工作区
+   z-index 未生效（qp-workspace-body 无 position）。菜单打开时把
+   整个工作区抬到左导航（z-index 5）之上，菜单完整可见。 */
+.wx-desktop.qp-shell.qp-platform-menu-open .qp-workspace {
+  position: relative; z-index: 70;
+}
+.wx-desktop.qp-shell.qp-platform-menu-open .qp-workspace-body {
+  position: relative; z-index: 70;
+}
+.wx-desktop.qp-shell .qp-mini-platform-menu { right: 0; }
+
+/* 2/4 账号卡片两行统一：第一行进度条+已用%+重置（强相关同行），
+   第二行额外词元+[代理池·节点]；每行内部不再换行错位，
+   进度条固定宽，所有卡片红框区对齐一致。 */
+.wx-desktop.qp-shell .wx-quota-strip,
+.wx-mob-chat-row .wx-quota-strip {
+  display: flex; flex-direction: column; align-items: stretch;
+  gap: 2px; margin-top: 4px;
+}
+.wx-quota-row {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  white-space: nowrap; line-height: 1.45;
+}
+.wx-quota-row .wx-quota-bar { flex: 0 0 38px; }
+.wx-quota-row .wx-quota-text {
+  flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.wx-quota-row .wx-quota-reset {
+  flex: 0 1 auto; margin-left: 0; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.wx-quota-row-secondary {
+  font-size: 11px; color: var(--text-sub);
+  font-variant-numeric: tabular-nums;
+}
+.wx-quota-extra { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.wx-quota-proxy-bracket {
+  flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis;
+  color: var(--text-sub);
+}
+.wx-quota-node-name { color: var(--qp-accent, var(--primary)); font-weight: 800; }
+.wx-quota-proxy-suffix { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+
+/* 3 舞台头：额外药丸内方括号代理，节点名高亮（沿用小药丸） */
+.wx-desktop.qp-shell .wx-stage-proxy-bracket {
+  display: inline-flex; align-items: center; gap: 2px;
+  margin-left: 6px; white-space: nowrap; font-weight: 600;
+}
+.wx-desktop.qp-shell .wx-quota-topbar-detail.is-extra { gap: 2px; }
+
+/* 7 折叠钮移顶部：品牌行 logo+名称右侧，展开态靠右小方钮；
+   折叠态 logo 下方居中，与图标栏同节奏。底部 util 行只剩大脑+设置。 */
+.wx-desktop.qp-shell .qp-brand { position: relative; }
+.wx-desktop.qp-shell .qp-brand-collapse-btn {
+  margin-left: auto; flex: 0 0 32px; width: 32px; height: 32px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid transparent; border-radius: 9px;
+  background: transparent; color: var(--text-sub); cursor: pointer;
+}
+.wx-desktop.qp-shell .qp-brand-collapse-btn:hover {
+  background: var(--nt-hover); color: var(--qp-accent); border-color: var(--border);
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-brand {
+  flex-direction: column; align-items: center; gap: 6px; padding-bottom: 4px;
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-brand-collapse-btn {
+  margin-left: 0; flex-basis: 36px; width: 36px; height: 36px; border-radius: 10px;
+}
