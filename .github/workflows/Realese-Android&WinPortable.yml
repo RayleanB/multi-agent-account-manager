@@ -4,7 +4,7 @@
 # avoid duplicate builds.
 # Push main touching app code: builds both, artifacts always;
 # version bump auto-publishes ONE unified v<version> Release
-# carrying both the Windows portable zip and the Android APK
+# carrying both the Windows portable ZIP and the Android APK
 # (updater picks its asset by file type; legacy portable-v /
 # android-v tags stay readable by the updater). Manual run:
 # builds both; tick publish_release to publish/refresh the
@@ -13,13 +13,13 @@
 # Job graph: check-version -> (windows, android) -> release.
 # No DIEHAO_SERVER_URL / MAAM_RELAY_URL injection.
 
-name: Realese-Android&WinPortable
+name: Release-Android&WinPortable
 
 on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: Also publish the Release (zip + APK)
+        description: Also publish the unified Release (ZIP + APK)
         type: boolean
         default: false
         required: false
@@ -150,7 +150,7 @@ jobs:
           PY
 
   windows:
-    name: Windows x64 portable zip
+    name: Windows x64 portable
     needs: check-version
     runs-on: windows-2025
     timeout-minutes: 70
@@ -239,7 +239,7 @@ jobs:
       - name: Build portable executable (no installer)
         run: npm run tauri -- build --target x86_64-pc-windows-msvc --no-bundle --config src-tauri/tauri.portable.conf.json --ci
 
-      - name: Package portable zip
+      - name: Package portable ZIP
         id: package
         shell: pwsh
         run: |
@@ -280,7 +280,7 @@ jobs:
           Copy-Item $mainExe (Join-Path $stage "multi-agent-account-manager.exe")
           # The app looks for sing-box.exe next to its own executable.
           Copy-Item $singBox (Join-Path $stage "sing-box.exe")
-          # Keep the (initially empty) data folder inside the zip.
+          # Keep the (initially empty) data folder inside the ZIP.
           New-Item -ItemType File -Force -Path (Join-Path $stage "data/.keep") | Out-Null
           if (Test-Path "LICENSE") {
             Copy-Item "LICENSE" (Join-Path $stage "LICENSE.txt")
@@ -293,7 +293,7 @@ jobs:
             in the data folder next to multi-agent-account-manager.exe. Move or back up the
             whole Diehao-Portable folder to move your data with it.
           - Keep sing-box.exe next to multi-agent-account-manager.exe; the proxy pool needs it.
-          - To update: download the new portable zip, replace multi-agent-account-manager.exe
+          - To update: download the new portable ZIP, replace multi-agent-account-manager.exe
             and sing-box.exe, and keep your existing data folder.
           - Requires Microsoft Edge WebView2 Runtime (built into
             Windows 11 and most Windows 10 installs).
@@ -311,7 +311,7 @@ jobs:
           "zip_path=$zipPath" >> $env:GITHUB_OUTPUT
           "zip_name=$zipName" >> $env:GITHUB_OUTPUT
 
-      - name: Upload portable zip artifact
+      - name: Upload portable ZIP artifact
         uses: actions/upload-artifact@v7
         with:
           name: Diehao-Portable-windows-x64-${{ github.run_number }}
@@ -323,7 +323,7 @@ jobs:
 
 
   android:
-    name: Android arm64 APK
+    name: Android arm64
     needs: check-version
     if: needs.check-version.outputs.should_build == 'true'
     runs-on: ubuntu-24.04
@@ -600,7 +600,7 @@ jobs:
           echo "$badging" | grep -qF "versionName='$VERSION'"
           APK="$apk" python3 - <<'PY'
           import os, sys, zipfile
-          libs = [n for n in zipfile.zipFile(os.environ["APK"]).namelist()
+          libs = [n for n in zipfile.ZipFile(os.environ["APK"]).namelist()
                   if n.startswith("lib/")]
           abis = sorted({n.split("/")[1] for n in libs})
           print(f"Native ABIs in APK: {abis}")
@@ -623,7 +623,7 @@ jobs:
           retention-days: 90
 
   # One unified Release for both platforms: v<version> carrying
-  # the Windows portable zip (+sha256) and the Android APK
+  # the Windows portable ZIP (+sha256) and the Android APK
   # (+sha256). Runs only after BOTH builds succeed, so a Release
   # never ships half a version. Auto-publishes on a version-bump
   # push to main when the Release is new (ordinary pushes are
@@ -632,7 +632,7 @@ jobs:
   # tag pushes (v*, legacy portable-v*/android-v*) publish the
   # unified v<version> Release for that version.
   release:
-    name: Publish Release (zip + APK)
+    name: Publish Release (Android + WinPortable)
     needs: [check-version, windows, android]
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -658,7 +658,7 @@ jobs:
           name: Diehao-Android-v${{ needs.check-version.outputs.version }}-arm64
           path: release-assets
 
-      - name: Publish Release
+      - name: Publish unified Release
         run: |
           set -euo pipefail
           tag="v$VERSION"
