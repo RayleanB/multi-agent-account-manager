@@ -15308,9 +15308,16 @@ body.wx-split-dragging {
   overflow-y: auto;
   display: flex; flex-direction: column;
 }
+/* 手机端补的浮动 ×：独占一行靠右，不再用负边距把下方卡片/标题
+   拉到按钮底下（旧 margin-bottom:-28px 且手机钮高 36px，必然压住
+   首个卡片的顶边框，截图里 × 圆圈骑在账号卡边框上即此因）。
+   sticky 保留：长弹窗滚动时关闭钮常驻右上；底色不透明防内容透出。 */
 .modal-close-x-floating {
   position: sticky; top: 0; align-self: flex-end;
-  z-index: 3; flex-shrink: 0; margin-bottom: -28px;
+  z-index: 3; flex-shrink: 0;
+  margin-top: -6px; margin-bottom: -2px;
+  font-size: 18px;
+  background: var(--glass-surface-strong, var(--nt-card, #fff));
 }
 /* 按钮形态统一（聚焦区域） */
 .wx-desktop .btn, .inline-modal .btn { border-radius: var(--radius-sm); }
@@ -18498,10 +18505,14 @@ code, pre, kbd, samp { font-family: var(--font-mono); }
   background: var(--qp-accent-softer, var(--primary-soft));
   box-shadow: inset 3px 0 0 var(--qp-accent);
 }
-.wx-mobile .me-scroll-content { padding: 2px var(--mob-gutter) 20px; gap: 9px; }
+.wx-mobile .me-scroll-content { padding: 2px 10px 18px; gap: 7px; }
 .wx-mobile .me-profile-card,
-.wx-mobile .me-section { border-radius: var(--mob-radius); }
-.wx-mobile .me-cell { min-height: 58px; padding: 9px 14px; }
+.wx-mobile .me-section { border-radius: 13px; }
+.wx-mobile .me-profile-card { padding: 11px 12px; gap: 10px; }
+.wx-mobile .me-profile-logo { width: 40px; height: 40px; border-radius: 10px; }
+.wx-mobile .me-cell { min-height: 52px; padding: 7px 12px; gap: 9px; }
+.wx-mobile .me-cell-icon { width: 26px; height: 26px; border-radius: 7px; }
+.wx-mobile .me-cell-main { gap: 1px; }
 .wx-mobile .me-cell-label { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wx-mobile .me-cell-sub {
   font-size: 13px; color: var(--text-sub);
@@ -18509,7 +18520,7 @@ code, pre, kbd, samp { font-family: var(--font-mono); }
 }
 .wx-mobile .me-profile-name,
 .wx-mobile .me-profile-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wx-mobile .me-section-title { padding: 4px 4px 0; font-size: 13px; color: var(--text-sub); }
+.wx-mobile .me-section-title { padding: 3px 4px 0; font-size: 13px; color: var(--text-sub); }
 .wx-mobile .empty-list { margin-top: 16vh; }
 .wx-mobile .im-empty-actions { flex-wrap: wrap; justify-content: center; gap: 8px; }
 .wx-mobile .wx-search-hits-section {
@@ -19111,3 +19122,30 @@ code, pre, kbd, samp { font-family: var(--font-mono); }
   background: var(--qp-rail-bg, var(--nt-rail)) !important;
 }
 .chrome-color-label { flex: 0 0 56px; font-size: 13px; font-weight: 600; color: var(--text-main); }
+
+/* =====================================================================
+   布局全面审计修复（2027-01-02，负边距/绝对定位/溢出裁剪排查）：
+   1 左导航未读角标 right:-4px 在 48px 栏（overflow:hidden）右缘被
+     裁约 1px+描边环，收至 -2px 完整露出；
+   2 顶部提示原 top:10px 正压 40px 全宽顶栏居中账号信息，桌面改
+     top:48px 落在顶栏下方；max-width 原 calc(100vw-360px) 窄窗为负，
+     改 calc(100vw-32px)；
+   3 下载提示原 left:74px/bottom:14px 压账号栏底部折叠钮区，改
+     left:60px（距左栏 12px）/bottom:56px（避开 44px 底部折叠区）。
+   其余负边距（群头像叠排、resizer 居中、提示文字贴近）与角标
+   负偏移均为有意设计且祖先不裁剪，审计无问题不改。
+   ===================================================================== */
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-nav-item .wx-chip-unread {
+  right: -2px;
+}
+.wx-desktop > .wx-top-toast {
+  top: 48px;
+  max-width: min(460px, calc(100vw - 32px));
+}
+.wx-mobile > .wx-top-toast {
+  max-width: calc(100vw - 32px);
+}
+.wx-desktop > .download-toast {
+  left: 60px;
+  bottom: 56px;
+}

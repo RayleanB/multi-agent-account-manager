@@ -20,6 +20,8 @@ export interface LiquidLensOptions {
 interface PersistedLensState {
   index: number;
   rect: LiquidRect;
+  vel?: LiquidRect;
+  settled?: boolean;
 }
 
 const persistedLensMap = new Map<string, PersistedLensState>();
@@ -108,8 +110,10 @@ export function attachLiquidLens(
     rects = items.map((el) => {
       const r = el.getBoundingClientRect();
       return {
-        x: r.left - base.left + scrollLeft,
-        y: r.top - base.top + scrollTop,
+        // 透镜层 inset:0 相对容器 padding box，测量须扣掉边框宽，
+        // 否则胶囊整体偏右一个边框宽。
+        x: r.left - base.left - container.clientLeft + scrollLeft,
+        y: r.top - base.top - container.clientTop + scrollTop,
         w: r.width,
         h: r.height,
       };
@@ -125,20 +129,27 @@ export function attachLiquidLens(
     return;
   }
 
-  const baseW = Math.max(1, targetRect.w);
-  const baseH = Math.max(1, targetRect.h);
+  let baseW = Math.max(1, targetRect.w);
+  let baseH = Math.max(1, targetRect.h);
   lensEl.style.width = `${baseW}px`;
   lensEl.style.height = `${baseH}px`;
   tailEl.style.width = `${baseW}px`;
   tailEl.style.height = `${baseH}px`;
 
   const prev = persistedLensMap.get(key);
+  // 同一页签且上次已落位时直接吸附目标：重渲染/旋转/字号变化后
+  // 旧坐标已失效，再从旧位置弹簧会让胶囊停在图标旁（底栏错位）。
+  const snapToTarget =
+    !prev || (prev.settled === true && prev.index === targetIndex) || isLiquidReducedMotion();
   let cur: LiquidRect =
-    prev && prev.rect.w > 0 && prev.rect.h > 0 && !isLiquidReducedMotion()
+    prev && prev.rect.w > 0 && prev.rect.h > 0 && !snapToTarget
       ? { ...prev.rect }
       : { ...targetRect };
   const origin: LiquidRect = { ...cur };
-  const vel: LiquidRect = { x: 0, y: 0, w: 0, h: 0 };
+  // 跨重渲染保留速度：频繁 snapshot 重渲染会反复重挂透镜，
+  // 速度清零会让弹簧每帧从静止起步、胶囊长期停在半途。
+  const vel: LiquidRect =
+    prev?.vel && !snapToTarget ? { ...prev.vel } : { x: 0, y: 0, w: 0, h: 0 };
   let target: LiquidRect = { ...targetRect };
   let activeIndex = targetIndex;
   let squash = 0;
@@ -153,7 +164,7 @@ export function attachLiquidLens(
   let wheelAccum = 0;
   let destroyed = false;
 
-  const paint = (sx: number, sy: number, gooStrength: number): void => {
+  const paint = (sx: number, sy: number, gooStrength: number, settled = false): void => {
     const scaleW = (cur.w / baseW) * sx;
     const scaleH = (cur.h / baseH) * sy;
     const cx = cur.x + (cur.w - baseW) / 2;
@@ -169,7 +180,7 @@ export function attachLiquidLens(
     } else {
       tailEl.style.opacity = "0";
     }
-    persistedLensMap.set(key, { index: activeIndex, rect: { ...cur } });
+    persistedLensMap.set(key, { index: activeIndex, rect: { ...cur }, vel: { ...vel }, settled });
   };
 
   const updateIconMagnify = (): void => {
@@ -256,7 +267,7 @@ export function attachLiquidLens(
       vel.y = 0;
       vel.w = 0;
       vel.h = 0;
-      paint(1, 1, 0);
+      paint(1, 1, 0, true);
       updateIconMagnify();
       stopLoop();
       return;
@@ -297,13 +308,39 @@ export function attachLiquidLens(
 
   if (isLiquidReducedMotion() || !movedFromPrev) {
     cur = { ...target };
-    paint(1, 1, 0);
+    paint(1, 1, 0, true);
     updateIconMagnify();
   } else {
     paint(1, 1, 0);
     updateIconMagnify();
     startLoop();
   }
+
+  // 布局落定/变化后重测：挂载瞬间测到的坐标可能因字体、安全区、
+  // 旋转而失效；静止时直接吸附新目标，动画中只更新目标不打断弹簧。
+  const remeasure = (): void => {
+    if (destroyed || dragging) return;
+    measure();
+    const next = rects[activeIndex];
+    if (!next || next.w <= 0 || next.h <= 0) return;
+    baseW = Math.max(1, next.w);
+    baseH = Math.max(1, next.h);
+    lensEl.style.width = `${baseW}px`;
+    lensEl.style.height = `${baseH}px`;
+    tailEl.style.width = `${baseW}px`;
+    tailEl.style.height = `${baseH}px`;
+    target = { ...next };
+    if (!rafId) {
+      cur = { ...target };
+      vel.x = 0; vel.y = 0; vel.w = 0; vel.h = 0;
+      paint(1, 1, 0, true);
+      updateIconMagnify();
+    }
+  };
+  const layoutRaf = requestAnimationFrame(remeasure);
+  const resizeObserver =
+    typeof ResizeObserver !== "undefined" ? new ResizeObserver(remeasure) : null;
+  resizeObserver?.observe(container);
 
   const onClickCapture = (e: MouseEvent): void => {
     if (suppressNextClick) {
@@ -364,7 +401,7 @@ export function attachLiquidLens(
       }, 120);
       const nextIdx = nearestIndex();
       activeIndex = nextIdx;
-      persistedLensMap.set(key, { index: nextIdx, rect: { ...cur } });
+      persistedLensMap.set(key, { index: nextIdx, rect: { ...cur }, vel: { ...vel }, settled: false });
       if (nextIdx !== targetIndex) {
         opts.onSelect(items[nextIdx], nextIdx);
       } else {
@@ -384,7 +421,7 @@ export function attachLiquidLens(
       wheelAccum = 0;
       const nextIdx = Math.max(0, Math.min(items.length - 1, activeIndex + dir));
       if (nextIdx !== activeIndex) {
-        persistedLensMap.set(key, { index: activeIndex, rect: { ...cur } });
+        persistedLensMap.set(key, { index: activeIndex, rect: { ...cur }, vel: { ...vel }, settled: false });
         opts.onSelect(items[nextIdx], nextIdx);
       }
     }
@@ -399,6 +436,8 @@ export function attachLiquidLens(
 
   activeLensCleanup.set(key, () => {
     destroyed = true;
+    cancelAnimationFrame(layoutRaf);
+    resizeObserver?.disconnect();
     stopLoop();
     container.removeEventListener("click", onClickCapture, true);
     container.removeEventListener("pointerdown", onPointerDown);
