@@ -4478,9 +4478,8 @@ function renderGroupAvatarGrid(
 }
 
 function renderAppLogoSvg(className: string): string {
-  // 叠号 logo：右上叠——黄/红/绿三卡向右上错位叠放，蓝前卡白人物 + 绿色加号角标（Google 四色几何）；
-  // 卡片放大填满画布（四边只留 2px），人物缩小、肩部收口不贴底，减少白色空白。
-  return `<svg class="${className}" viewBox="0 0 512 512" aria-label="${tHtml("叠号")}" role="img"><rect x="86" y="2" width="424" height="424" rx="92" fill="#fbbc04"/><rect x="58" y="30" width="424" height="424" rx="92" fill="#ea4335"/><rect x="30" y="58" width="424" height="424" rx="92" fill="#34a853"/><rect x="2" y="86" width="424" height="424" rx="92" fill="#4285f4"/><circle cx="214" cy="256" r="50" fill="#ffffff"/><path d="M124 450c0-62 40-102 90-102s90 40 90 102q0 16-16 16H140q-16 0-16-16z" fill="#ffffff"/><circle cx="372" cy="428" r="54" fill="#ffffff"/><circle cx="372" cy="428" r="46" fill="#34a853"/><path d="M349 428h46M372 405v46" stroke="#ffffff" stroke-width="15" stroke-linecap="round"/></svg>`;
+  // 叠号 logo：同心层叠C铺满——蓝/橙/红/绿四卡同角阶梯层叠铺满画布，蓝前卡双人头像 + 绿色加号角标（2027-01-01 Nora 定版）。
+  return `<svg class="${className}" viewBox="0 0 512 512" aria-label="${tHtml("叠号")}" role="img"><defs><clipPath id="r"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#r)"><rect width="512" height="512" fill="#34a853"/><path d="M0 72h386a54 54 0 0 1 54 54v386H0z" fill="#ea4335"/><path d="M0 144h314a54 54 0 0 1 54 54v314H0z" fill="#fbbc04"/><path d="M0 216h242a54 54 0 0 1 54 54v242H0z" fill="#4285f4"/><circle cx="192" cy="322" r="33" fill="#a8c7fa"/><path d="M143 427V414a49 49 0 0 1 98 0V427z" fill="#a8c7fa"/><circle cx="122" cy="356" r="40" fill="#ffffff"/><path d="M62 484V468a60 60 0 0 1 120 0V484z" fill="#ffffff"/><circle cx="292" cy="452" r="46" fill="#ffffff"/><circle cx="292" cy="452" r="38" fill="#34a853"/><path d="M273 452h38M292 433v38" stroke="#ffffff" stroke-width="13" stroke-linecap="round"/></g></svg>`;
 }
 
 function normalizeCloudProviderUi(provider?: CloudSyncProvider | null): "self_hosted" | "webdav" {
@@ -6429,10 +6428,10 @@ function renderDesktopStageArea(
       : "";
     // 0.9.6.5 舞台头与账号卡片同逻辑：已使用+重置强相关同药丸。
     // 0.9.6.7 代理信息从额外药丸里拆出，单独成药丸分组：
-    // [已使用 · 重置] [额外词元] [代理池 池名 · 节点高亮]，不再用方括号。
+    // [已使用 · 重置] [额外词元] [池名 · 节点高亮]（0.9.6.10 去掉“代理池”三字），不再用方括号。
     const usedWithResetText = [usedText, resetText].filter(Boolean).join(" · ");
     const routePillInner = poolSummary
-      ? `<span class="wx-stage-proxy-kind">${tHtml("代理池")}</span><span class="wx-stage-proxy-pool">${escapeHtml(poolSummary.poolName)}</span>${
+      ? `<span class="wx-stage-proxy-pool">${escapeHtml(poolSummary.poolName)}</span>${
           poolSummary.pinnedNodeName
             ? `<span class="wx-stage-proxy-sep" aria-hidden="true">·</span><span class="wx-stage-node-name">${escapeHtml(poolSummary.pinnedNodeName)}</span>`
             : ""
