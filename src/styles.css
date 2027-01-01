@@ -18342,3 +18342,338 @@ code, pre, kbd, samp { font-family: var(--font-mono); }
 .wx-desktop.qp-shell .wx-stage-primary-info.is-extra,
 .wx-desktop.qp-shell .wx-stage-proxy-pill { padding-left: 9px; gap: 6px; }
 .wx-desktop.qp-shell .wx-stage-pill-sub { gap: 4px; }
+
+/* =====================================================================
+   0.9.6.11 手机版 UI 全面收口（实机截图反馈：设置页签挤/卡片过大/
+   按钮逐字换行/长说明占高）。三层旧样式叠加导致触控小、变量缺失、
+   明暗不一致；本段为最终 .wx-mobile 作用域层，只影响手机，
+   桌面 .wx-desktop 与网页 bounds 零改动，按钮 id/data-* 不变。
+   ===================================================================== */
+/* ---- 变量补齐与主题统一：背景/文字/气泡跟随主题色，不再写死蓝紫 ---- */
+.wx-mobile {
+  --wx-card-bg: var(--nt-card);
+  --wx-input-bg: var(--lg-item-bg, var(--nt-hover));
+  --wx-list-hover: var(--nt-hover);
+  --wx-list-bg: var(--glass-surface);
+  --wx-header-bg: var(--glass-surface);
+  --wx-text: var(--text-main);
+  --wx-text-sub: var(--text-sub);
+  --wx-text-muted: var(--text-muted);
+  --wx-border: var(--border);
+  --wx-mob-text: var(--text-main);
+  --wx-mob-sub: var(--text-sub);
+  --wx-mob-muted: var(--text-muted);
+  --border-subtle: var(--border);
+  --bg-surface: var(--nt-card);
+  --bg-panel: var(--nt-panel, var(--nt-card));
+  --surface-alt: var(--nt-hover);
+  --hover-bg: var(--nt-hover);
+  --mob-gutter: 12px;
+  --mob-radius: 16px;
+  --mob-safe-top: max(env(safe-area-inset-top, 0px), 24px);
+  background: var(--nt-bg);
+  line-height: 1.4;
+}
+:root[data-theme="dark"] .wx-mobile { background: var(--nt-bg); }
+.wx-mobile .direct-fullscreen-overlay,
+.wx-mobile .direct-fullscreen-overlay .cue-direct-modal { background: var(--nt-bg); }
+:root[data-theme="dark"] .wx-mobile .direct-fullscreen-overlay,
+:root[data-theme="dark"] .wx-mobile .direct-fullscreen-overlay .cue-direct-modal { background: var(--nt-bg); }
+.wx-mobile .wx-mob-chat-row,
+.wx-mobile .qq-section,
+.wx-mobile .me-profile-card,
+.wx-mobile .me-section {
+  background: var(--nt-card);
+  border-color: var(--border);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+.wx-mobile .group-msg.user .group-bubble {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 82%, #ffffff), var(--primary));
+  border-radius: 18px 6px 18px 18px;
+}
+.wx-mobile .group-msg.assistant .group-bubble {
+  background: var(--nt-card);
+  border-radius: 6px 18px 18px 18px;
+}
+.wx-mobile .btn { background: var(--nt-card); color: var(--text-main); min-height: 40px; }
+.wx-mobile .btn.primary { background: var(--primary); color: #fff; }
+.wx-mobile .btn.danger { color: var(--danger, #dc2626); }
+.wx-mobile .mini-btn { min-height: 34px; padding: 6px 10px; background: var(--nt-card); color: var(--text-main); }
+.wx-mobile .empty-icon-circle { background: var(--nt-hover); }
+.wx-mobile .group-count-pill { background: var(--nt-hover); color: var(--text-sub); }
+.wx-mobile .avatar { background: var(--primary-soft, var(--nt-hover)); color: var(--primary); }
+.wx-mobile button:focus-visible { outline: 2px solid var(--qp-accent); outline-offset: 2px; }
+@media (hover: none) {
+  .wx-mobile .account-row:hover,
+  .wx-mobile .btn:hover,
+  .wx-mobile .qq-group-item:hover { background: transparent; }
+  .wx-mobile .btn.primary:hover { background: var(--primary); }
+}
+
+/* ---- 顶栏/搜索/筛选：触控加高、间距统一、安全区收紧 ---- */
+.mobile-shell.wx-mobile { padding-top: var(--mob-safe-top); }
+.wx-mobile .wx-mob-header { padding: 4px 12px 6px; min-height: 48px; }
+.wx-mobile .mobile-im-title { font-size: 19px; font-weight: 750; }
+.wx-mobile .mobile-plus-btn { width: 40px; height: 40px; }
+.wx-mobile .mobile-sort-btn { height: 40px; padding: 0 13px; font-size: 13px; }
+.wx-mobile .wx-mob-search-bar { height: 42px; margin: 0 var(--mob-gutter) 8px; border-radius: 13px; }
+.wx-mobile .wx-mob-search-bar:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft, rgba(37,99,235,.14));
+}
+.wx-mobile .mobile-search-input { font-size: 16px; }
+.wx-mobile .mobile-search-input::placeholder { color: var(--text-muted); }
+.wx-mobile .wx-chat-filter-bar.is-mobile { margin: 0 var(--mob-gutter) 8px; }
+.wx-mobile .wx-chat-filter-bar.is-mobile .wx-chat-filter-pill { min-height: 36px; font-size: 13px; white-space: nowrap; }
+.wx-mobile .wx-chat-filter-bar.is-mobile .wx-chat-filter-config-btn {
+  width: 36px; height: 36px; position: sticky; right: 0;
+  background: var(--glass-surface-strong, var(--nt-card));
+}
+.wx-mobile .mobile-quick-menu {
+  max-width: min(288px, calc(100vw - 24px));
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 120px);
+  overflow-y: auto;
+}
+.wx-mobile .mobile-quick-item { min-height: 44px; }
+.wx-mobile .mobile-quick-item span,
+.wx-mobile .mobile-quick-item { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- 消息/通讯录/我的：行高收敛、触控命中区、溢出省略、选中态 ---- */
+.wx-mobile .mobile-im-scroll { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+.wx-mobile .wx-mob-chat-list { padding: 0 var(--mob-gutter); gap: 7px; }
+.wx-mobile .wx-mob-chat-row { padding: 10px 10px 10px 12px; border-radius: var(--mob-radius); }
+.wx-mobile .wx-mob-chat-row .wx-chat-name { font-size: 15.5px; font-weight: 650; }
+.wx-mobile .wx-mob-chat-row .wx-chat-preview { font-size: 13px; color: var(--text-sub); }
+.wx-mobile .wx-mob-chat-row .wx-chat-time { font-size: 11.5px; color: var(--text-muted); }
+.wx-mobile .wx-mob-chat-row .wx-brand-tag { font-size: 10.5px; font-weight: 600; max-width: 72px; }
+@media (max-width: 360px) {
+  .wx-mobile .wx-mob-chat-row .wx-brand-tag { display: none; }
+}
+.wx-mobile .wx-pin-btn,
+.wx-mobile .wx-mob-del-btn,
+.wx-mobile .qq-head-add-btn,
+.wx-mobile .action-icon-btn { position: relative; }
+.wx-mobile .wx-pin-btn::after,
+.wx-mobile .wx-mob-del-btn::after,
+.wx-mobile .qq-head-add-btn::after,
+.wx-mobile .action-icon-btn::after {
+  content: ""; position: absolute; inset: -9px -7px;
+}
+.wx-mobile .wx-mob-del-btn { width: 30px; height: 30px; }
+.wx-mobile .mob-drag-handle { width: 30px; height: 40px; opacity: 0.55; }
+.wx-mobile .reorder-stack { display: none; }
+.wx-mobile .qq-group-list { padding: 0 var(--mob-gutter) 16px; gap: 9px; }
+.wx-mobile .qq-section { border-radius: var(--mob-radius); }
+.wx-mobile .qq-section-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.wx-mobile .qq-head-add-btn { width: 34px; height: 34px; }
+.wx-mobile .qq-head-manage-btn { min-height: 34px; padding: 0 10px; }
+.wx-mobile .account-alias-row { overflow: hidden; min-width: 0; }
+.wx-mobile .tz-pill { max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wx-mobile .quota-warning-badge { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wx-mobile .row-ops { gap: 6px; }
+.wx-mobile .mobile-shell .action-icon-btn,
+.wx-mobile .action-icon-btn { width: 34px; height: 34px; }
+.wx-mobile .account-row.active,
+.wx-mobile .qq-group-item.active {
+  background: var(--qp-accent-softer, var(--primary-soft));
+  box-shadow: inset 3px 0 0 var(--qp-accent);
+}
+.wx-mobile .me-scroll-content { padding: 2px var(--mob-gutter) 20px; gap: 9px; }
+.wx-mobile .me-profile-card,
+.wx-mobile .me-section { border-radius: var(--mob-radius); }
+.wx-mobile .me-cell { min-height: 58px; padding: 9px 14px; }
+.wx-mobile .me-cell-label { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wx-mobile .me-cell-sub {
+  font-size: 12.5px; color: var(--text-sub);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.wx-mobile .me-profile-name,
+.wx-mobile .me-profile-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wx-mobile .me-section-title { padding: 4px 4px 0; font-size: 13px; color: var(--text-sub); }
+.wx-mobile .empty-list { margin-top: 16vh; }
+.wx-mobile .im-empty-actions { flex-wrap: wrap; justify-content: center; gap: 8px; }
+.wx-mobile .wx-search-hits-section {
+  margin: 8px var(--mob-gutter) 0; padding: 8px;
+  background: var(--nt-card); border: 1px solid var(--border); border-radius: var(--mob-radius);
+}
+.wx-mobile .wx-search-hit-row { min-height: 52px; }
+.wx-mobile .conflict-box { flex-shrink: 0; margin: 0 var(--mob-gutter) 8px; }
+.wx-mobile .conflict-box .btn { min-height: 36px; }
+.wx-mobile .mobile-bottom-nav { padding: 5px; border-radius: 22px; }
+.wx-mobile .mobile-nav-item { min-height: 52px; }
+.wx-mobile .mobile-nav-label { font-size: 11.5px; }
+:root.ios-kb-open .wx-mobile .mobile-bottom-nav { display: none; }
+@media (min-width: 700px) {
+  .wx-mobile .mobile-im-body { max-width: 640px; width: 100%; margin: 0 auto; }
+}
+
+/* ---- 通用弹窗底部表：dvh/安全区/输入字号/页脚常驻感 ---- */
+.wx-mobile .inline-modal:not(.direct-fullscreen-overlay) .modal-card {
+  max-height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 20px));
+  padding: 22px 14px calc(env(safe-area-inset-bottom, 0px) + 12px);
+  gap: 9px;
+}
+.wx-mobile .modal-title { font-size: 17px; font-weight: 750; }
+.wx-mobile .modal-desc,
+.wx-mobile .modal-hint,
+.wx-mobile .appearance-sub { font-size: 12.5px; line-height: 1.5; color: var(--text-sub); }
+.wx-mobile .modal-input,
+.wx-mobile select.modal-input,
+.wx-mobile textarea.modal-input,
+.wx-mobile .chat-search-input { font-size: 16px; min-height: 42px; min-width: 0; }
+.wx-mobile textarea.modal-input { min-height: 72px; }
+.wx-mobile .modal-close-x { width: 36px; height: 36px; }
+.wx-mobile .modal-footer {
+  position: sticky; bottom: calc(env(safe-area-inset-bottom, 0px) * -1 - 12px);
+  background: var(--glass-surface-strong, var(--nt-card));
+  padding: 10px 0 calc(env(safe-area-inset-bottom, 0px) + 2px);
+  margin-top: 4px; border-top: 1px solid var(--border);
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.wx-mobile .modal-footer .btn { min-height: 42px; padding: 0 16px; white-space: nowrap; }
+.wx-mobile .preset-chip { min-height: 34px; padding: 6px 12px; font-size: 13px; }
+.wx-mobile .setting-checkbox,
+.wx-mobile .sync-relay-toggle input[type="checkbox"],
+.wx-mobile .modal-check-row input[type="checkbox"] { width: 19px; height: 19px; flex-shrink: 0; }
+:root.ios-kb-open .wx-mobile .inline-modal:not(.direct-fullscreen-overlay) {
+  top: var(--ios-vv-top, 0px); bottom: auto; height: var(--ios-vv-height, 100%);
+}
+
+/* ---- 应用设置：页签等分短名、分段整行不换行、卡片扁平化 ---- */
+.wx-mobile .settings-tabs {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  overflow: visible; gap: 3px; padding: 4px; border-radius: 13px;
+}
+.wx-mobile .settings-tab-btn {
+  padding: 8px 2px; font-size: 13px; min-height: 38px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 10px;
+}
+.wx-mobile .settings-tab-body { padding: 4px 0 8px; }
+.wx-mobile .settings-tab-body > * { margin-bottom: 9px; }
+.wx-mobile .appearance-section,
+.wx-mobile .notify-sound-panel,
+.wx-mobile .setting-field {
+  padding: 4px 13px; gap: 0; border-radius: 14px;
+  background: var(--nt-card); border: 1px solid var(--border);
+}
+.wx-mobile .settings-tab-body .setting-row {
+  padding: 11px 0; border: none; background: transparent; border-radius: 0;
+  min-height: 48px;
+}
+.wx-mobile .appearance-section .setting-row + .setting-row,
+.wx-mobile .notify-sound-panel .setting-row + .setting-row {
+  border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+}
+.wx-mobile .setting-label { font-size: 14.5px; line-height: 1.4; }
+.wx-mobile .setting-row .setting-select { max-width: 58%; }
+.wx-mobile .appearance-row-head { flex-wrap: wrap; padding: 10px 0 4px; gap: 8px; }
+.wx-mobile .appearance-row-head > div:first-child { flex: 1 1 170px; min-width: 0; }
+.wx-mobile .appearance-title { font-size: 14.5px; font-weight: 650; }
+.wx-mobile .appearance-seg { flex: 1 1 100%; display: flex; padding: 3px; border-radius: 11px; }
+.wx-mobile .appearance-seg-btn {
+  flex: 1 1 0; min-height: 38px; padding: 6px 8px;
+  white-space: nowrap; font-size: 13.5px; border-radius: 8px;
+}
+.wx-mobile .appearance-swatches { gap: 8px; padding: 8px 0 10px; }
+.wx-mobile .appearance-swatch-chip { min-height: 36px; }
+.wx-mobile .appearance-custom-color-label { width: 36px; height: 36px; }
+.wx-mobile .notify-sound-controls { flex: 1 1 160px; min-width: 0; }
+.wx-mobile .notify-volume-slider { max-width: none; flex: 1 1 auto; }
+.wx-mobile .settings-mobile-footer .btn { flex: 0 1 auto; }
+.wx-mobile .settings-mobile-footer #settings-update-btn { padding: 0 12px; }
+
+/* ---- 同步/账号/代理池/笔记本：去卡中卡、长行收紧、嵌套滚动放开 ---- */
+.wx-mobile .sync-section,
+.wx-mobile .sync-tabs,
+.wx-mobile .cloud-provider-tabs { margin-bottom: 0; }
+.wx-mobile .sync-tabs { border-radius: 13px; }
+.wx-mobile .sync-tab-btn,
+.wx-mobile .cloud-provider-tab { min-height: 40px; font-size: 13.5px; white-space: nowrap; }
+.wx-mobile .self-hosted-status-card,
+.wx-mobile .self-hosted-auth-card { margin-bottom: 0; padding: 10px 12px; border-radius: 14px; }
+.wx-mobile .sync-inline-row { flex-wrap: wrap; gap: 8px; }
+.wx-mobile .sync-inline-row .modal-input { flex: 1 1 100%; }
+.wx-mobile .sync-inline-row .btn { flex: 1 1 auto; }
+.wx-mobile .proxy-input-row { flex-wrap: wrap; gap: 8px; }
+.wx-mobile .proxy-input-row .modal-input { flex: 1 1 100%; }
+.wx-mobile .proxy-input-row .btn { flex: 1 1 auto; }
+.wx-mobile .tpl-list { max-height: none; overflow: visible; }
+.wx-mobile .tpl-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wx-mobile .proxy-pool-modal .pool-sub-list,
+.wx-mobile .proxy-pool-modal .pool-account-list { max-height: 240px; }
+.wx-mobile .proxy-pool-modal .pool-tab-btn { min-height: 40px; white-space: nowrap; }
+
+/* ---- 群聊/直聊：气泡操作可达、话题浮层、顶栏统一、输入区 ---- */
+@media (hover: none) {
+  .wx-mobile .group-save-ctx-wrap {
+    position: static; opacity: 1; pointer-events: auto; transform: none; margin-top: 6px;
+  }
+  .wx-mobile .group-bubble { overflow: visible; }
+  .wx-mobile .group-pin-icon-btn { width: 36px; height: 36px; }
+}
+.wx-mobile .direct-topics-popover {
+  position: fixed; left: 12px; right: 12px; top: auto;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  width: auto; max-height: min(60dvh, 420px); z-index: 95;
+  background: var(--nt-card); border: 1px solid var(--border); border-radius: 16px;
+}
+.wx-mobile .wx-mob-chat-header,
+.wx-mobile .wx-mob-group-header { padding: 6px 10px 8px; gap: 4px; }
+.wx-mobile .cue-direct-identity,
+.wx-mobile .cue-direct-title-row { min-width: 0; flex-wrap: nowrap; }
+.wx-mobile .cue-direct-name {
+  flex: 1 1 auto; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; font-size: 16px;
+}
+.wx-mobile .wx-hdr-btn,
+.wx-mobile .cue-direct-actions .btn,
+.wx-mobile .mobile-chat-back-btn { height: 38px; min-height: 38px; }
+.wx-mobile .wx-hdr-btn.icon-only,
+.wx-mobile .mobile-chat-back-btn { width: 38px; }
+.wx-mobile .wx-mode-opt { height: 29px; padding: 0 10px; white-space: nowrap; }
+.wx-mobile .cue-direct-sub { min-width: 0; }
+.wx-mobile .cue-direct-sub .wx-stage-quota-pill,
+.wx-mobile .cue-direct-sub .cue-sub-pill {
+  max-width: 56vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.wx-mobile .cue-direct-actions,
+.wx-mobile .group-header-actions { gap: 6px; padding-bottom: 2px; }
+.wx-mobile .group-msg.assistant { max-width: 98%; }
+.wx-mobile .group-msg-head { flex-wrap: nowrap; min-width: 0; }
+.wx-mobile .group-msg-name {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.wx-mobile .mini-link-btn { min-height: 34px; padding: 6px 8px; font-size: 12.5px; }
+.wx-mobile .group-composer {
+  margin: 0 8px max(env(safe-area-inset-bottom, 0px), 8px);
+  padding: 7px 8px; border-radius: 20px;
+}
+.wx-mobile .group-input-row { gap: 6px; }
+.wx-mobile .composer-input-box { flex: 1 1 auto; min-width: 0; }
+.wx-mobile .composer-input-box .group-chat-input { font-size: 16px; }
+.wx-mobile .direct-attach-btn,
+.wx-mobile .group-send-btn { width: 40px; height: 40px; flex-shrink: 0; }
+.wx-mobile .group-send-btn { width: auto; min-width: 54px; padding: 0 14px; }
+.wx-mobile .workflow-mode-btn,
+.wx-mobile .group-target-chip,
+.wx-mobile .group-member-chip { min-height: 34px; padding: 5px 11px; font-size: 12.5px; }
+.wx-mobile .wx-mob-group-header { position: relative; z-index: 30; }
+.wx-mobile .wx-mob-group-tools-drawer {
+  position: absolute; top: 100%; left: 0; right: 0;
+  max-height: min(55dvh, 420px); overflow-y: auto;
+  background: var(--glass-surface-strong, var(--nt-card));
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+  padding: 8px 10px;
+}
+:root.ios-kb-open .wx-mobile .group-workflow-bar,
+:root.ios-kb-open .wx-mobile .group-target-chips.grouped { display: none; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .mobile-shell.wx-mobile { padding-top: env(safe-area-inset-top, 0px); }
+  .wx-mobile .wx-mob-header { min-height: 40px; padding-top: 2px; padding-bottom: 2px; }
+  .wx-mobile .group-workflow-bar,
+  .wx-mobile .group-target-chips.grouped { display: none; }
+  .wx-mobile .wx-mob-chat-header,
+  .wx-mobile .wx-mob-group-header { padding-top: 4px; padding-bottom: 4px; }
+  .wx-mobile .group-messages { padding-top: 8px; padding-bottom: 12px; }
+}

@@ -9142,10 +9142,10 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
     const settingsTabs: Array<{ id: SettingsTab; label: string; group: string }> = [
       { id: "general", label: t("常规"), group: t("偏好") },
       { id: "appearance", label: t("外观"), group: t("偏好") },
-      { id: "notifications", label: t("消息提醒"), group: t("偏好") },
-      { id: "automation", label: t("智能与保活"), group: t("高级") },
+      { id: "notifications", label: isMobile ? t("提醒") : t("消息提醒"), group: t("偏好") },
+      { id: "automation", label: isMobile ? t("智能") : t("智能与保活"), group: t("高级") },
       ...(!isMobile ? [{ id: "integrations" as const, label: t("扩展与通道"), group: t("高级") }] : []),
-      { id: "network" as const, label: t("网络与诊断"), group: t("高级") },
+      { id: "network" as const, label: isMobile ? t("网络") : t("网络与诊断"), group: t("高级") },
     ];
     const requestedTab = modal.tab;
     const activeTab: SettingsTab = settingsTabs.some((tb) => tb.id === requestedTab)
