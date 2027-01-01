@@ -5301,6 +5301,7 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
     const pinned = desktopPinnedIds.has(id);
     const isAlertSub = presence.state === "offline" || presence.state === "limited";
     let preview = lightweight ? t("⚡ 轻量原生对话") : t("网页隔离会话");
+    let isOpenHintPreview = false;
     if (presence.state === "offline") {
       preview = pageError ? tBackend(pageError) : t("登录态失效，请重登");
     } else if (presence.state === "limited" && !lastDirect) {
@@ -5312,13 +5313,21 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
     } else if (!sidebarQuota && acc.quotaText) {
       preview = tBackend(acc.quotaText);
     } else if (sidebarQuota) {
-      preview = lightweight ? t("点击开始对话") : t("点击打开会话");
+      // 额度信息已在下方完整显示；“点击打开/开始对话”只是占位提示，
+      // 不再单独占一行，账号胶囊直接收紧。真实消息/异常预览不受影响。
+      preview = "";
+      isOpenHintPreview = true;
     }
     const latestDirectTs = latestMessageTimestamp(directChat?.messages);
     const timeMs = latestDirectTs || acc.createdAtMs;
     const timeText = latestDirectTs ? formatShortTime(latestDirectTs) : "";
     const unread = getUnreadCount(unreadKeyForAccount(acc.providerId, acc.uuid));
     const activityMs = Math.max(latestDirectTs, chatLastTouchMs[id] ?? 0);
+
+    const accountOpsHtml = `<span class="wx-chat-sub-ops">
+                <button class="wx-pin-btn ${pinned ? "pinned" : ""}" data-desktop-pin-id="${escapeHtml(id)}" title="${pinned ? t("取消置顶") : t("置顶会话")}" type="button">${pinned ? t("已置顶") : t("置顶")}</button>
+                <button class="wx-chat-del-btn ${presence.state === "offline" ? "always-show" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-remove-uuid="${escapeHtml(acc.uuid)}" title="${tHtml("移除该账号")}" type="button">${ICON_TRASH}</button>
+              </span>`;
 
     entries.push({
       id,
@@ -5342,14 +5351,12 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
               <span class="wx-chat-name">${escapeHtml(localizeAccountAlias(acc.alias))}</span>
               <span class="wx-brand-tag ${lightweight ? "proto" : "web"}">${escapeHtml(localizeProviderShortName(prov))}${lightweight ? t(" ⚡协议") : t(" · 网页")}</span>
               ${timeText ? `<span class="wx-chat-time">${escapeHtml(timeText)}</span>` : ""}
+              ${isOpenHintPreview ? accountOpsHtml : ""}
             </div>
-            <div class="wx-chat-sub">
+            ${isOpenHintPreview ? "" : `<div class="wx-chat-sub">
               <span class="wx-chat-preview ${presence.state === "limited" ? "limited" : isAlertSub ? "warn" : ""}">${escapeHtml(preview)}</span>
-              <span class="wx-chat-sub-ops">
-                <button class="wx-pin-btn ${pinned ? "pinned" : ""}" data-desktop-pin-id="${escapeHtml(id)}" title="${pinned ? t("取消置顶") : t("置顶会话")}" type="button">${pinned ? t("已置顶") : t("置顶")}</button>
-                <button class="wx-chat-del-btn ${presence.state === "offline" ? "always-show" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-remove-uuid="${escapeHtml(acc.uuid)}" title="${tHtml("移除该账号")}" type="button">${ICON_TRASH}</button>
-              </span>
-            </div>
+              ${accountOpsHtml}
+            </div>`}
             ${renderSidebarQuotaStrip(acc, sidebarQuota, buildSidebarProxyBracket(state, acc))}
           </div>
         </div>
@@ -5587,7 +5594,7 @@ function renderDesktopContactsTab(
                                   <div class="wx-contact-name-row">
                                     <span class="wx-contact-name">${escapeHtml(localizeAccountAlias(acc.alias))}</span>
                                   </div>
-                                  <div class="wx-contact-sub ${presence.state === "limited" ? "limited" : isAlertSub ? "warn" : ""}">${escapeHtml(subParts.join(" · ") || t("点击打开会话"))}</div>
+                                  ${subParts.length ? `<div class="wx-contact-sub ${presence.state === "limited" ? "limited" : isAlertSub ? "warn" : ""}">${escapeHtml(subParts.join(" · "))}</div>` : ""}
                                   ${renderSidebarQuotaStrip(acc, sidebarQuota, buildSidebarProxyBracket(state, acc))}
                                 </div>
                                 <div class="wx-row-ops row-ops">
@@ -12797,6 +12804,7 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
     const isAlertSub = presence.state === "offline" || presence.state === "limited";
     const sidebarQuota = buildSidebarQuotaSummary(acc, presence, quotaState);
     let preview = lightweight ? t("⚡ 轻量原生对话") : t("网页隔离会话");
+    let isOpenHintPreview = false;
     if (presence.state === "offline") {
       preview = pageError ? tBackend(pageError) : t("登录态失效，请重登");
     } else if (presence.state === "limited" && !lastMsg) {
@@ -12814,7 +12822,10 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
     } else if (!sidebarQuota && acc.quotaText) {
       preview = tBackend(acc.quotaText);
     } else if (sidebarQuota) {
-      preview = lightweight ? t("点击开始对话") : t("点击打开会话");
+      // 额度信息已在下方完整显示；“点击打开/开始对话”只是占位提示，
+      // 不再单独占一行，账号胶囊直接收紧。真实消息/异常预览不受影响。
+      preview = "";
+      isOpenHintPreview = true;
     }
 
     const latestDirectTs = latestMessageTimestamp(directChat?.messages);
@@ -12823,6 +12834,15 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
     const id = `acc:${acc.providerId}:${acc.uuid}`;
     const pinned = desktopPinnedIds.has(id);
     const activityMs = Math.max(latestDirectTs, chatLastTouchMs[id] ?? 0);
+
+    const accountOpsHtml = `<span class="wx-chat-sub-ops">
+                <button class="wx-pin-btn ${pinned ? "pinned" : ""}" data-desktop-pin-id="${escapeHtml(id)}" title="${pinned ? t("取消置顶") : t("置顶会话")}" type="button">${pinned ? t("已置顶") : t("置顶")}</button>
+                ${
+                  presence.state === "offline"
+                    ? `<button class="wx-mob-del-btn" data-provider-id="${escapeHtml(acc.providerId)}" data-remove-uuid="${escapeHtml(acc.uuid)}" title="${tHtml("移除该账号")}" type="button">${ICON_TRASH}</button>`
+                    : ""
+                }
+              </span>`;
 
     entries.push({
       id,
@@ -12845,18 +12865,12 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
               <span class="wx-chat-name">${escapeHtml(localizeAccountAlias(acc.alias))}</span>
               <span class="wx-brand-tag ${lightweight ? "proto" : "web"}">${escapeHtml(localizeProviderShortName(prov))}${lightweight ? t(" ⚡协议") : t(" · 网页")}</span>
               ${timeText ? `<span class="wx-chat-time">${escapeHtml(timeText)}</span>` : ""}
+              ${isOpenHintPreview ? accountOpsHtml : ""}
             </div>
-            <div class="wx-chat-sub">
+            ${isOpenHintPreview ? "" : `<div class="wx-chat-sub">
               <span class="wx-chat-preview ${presence.state === "limited" ? "limited" : isAlertSub ? "warn" : ""}">${escapeHtml(preview)}</span>
-              <span class="wx-chat-sub-ops">
-                <button class="wx-pin-btn ${pinned ? "pinned" : ""}" data-desktop-pin-id="${escapeHtml(id)}" title="${pinned ? t("取消置顶") : t("置顶会话")}" type="button">${pinned ? t("已置顶") : t("置顶")}</button>
-                ${
-                  presence.state === "offline"
-                    ? `<button class="wx-mob-del-btn" data-provider-id="${escapeHtml(acc.providerId)}" data-remove-uuid="${escapeHtml(acc.uuid)}" title="${tHtml("移除该账号")}" type="button">${ICON_TRASH}</button>`
-                    : ""
-                }
-              </span>
-            </div>
+              ${accountOpsHtml}
+            </div>`}
             ${renderSidebarQuotaStrip(acc, sidebarQuota, buildSidebarProxyBracket(state, acc))}
           </div>
           ${canDragMobChatRow(pinned) ? `<button class="mob-drag-handle" data-mob-chat-drag-id="${escapeHtml(id)}" data-mob-chat-pinned="${pinned ? "1" : "0"}" title="${tHtml("长按拖动排序")}" aria-label="${tHtml("长按拖动排序")}" type="button">${ICON_GRIP_SIX}</button>` : ""}

@@ -103,8 +103,21 @@ export function attachLiquidLens(
   );
 
   let rects: LiquidRect[] = [];
+  // 安卓界面缩放走 documentElement.style.zoom（CSS zoom）。
+  // getBoundingClientRect 返回的是 zoom 后的视觉坐标，而透镜的
+  // width/transform 写的是 zoom 内的布局 px，渲染时还会再乘一次
+  // zoom——不换算就会双重缩放，胶囊偏移量随位置线性放大
+  // （越靠右的页签错位越明显，100% 时无此问题）。
+  // 用 rect 宽 / offsetWidth（布局宽）求实际缩放比并除回去，
+  // 坐标统一回布局 px；桌面 WebView zoom 同理一并覆盖。
+  let coordScale = 1;
   const measure = (): void => {
     const base = container.getBoundingClientRect();
+    coordScale =
+      container.offsetWidth > 0 && base.width > 0
+        ? base.width / container.offsetWidth
+        : 1;
+    if (!Number.isFinite(coordScale) || coordScale <= 0) coordScale = 1;
     const scrollLeft = container.scrollLeft;
     const scrollTop = container.scrollTop;
     rects = items.map((el) => {
@@ -112,10 +125,10 @@ export function attachLiquidLens(
       return {
         // 透镜层 inset:0 相对容器 padding box，测量须扣掉边框宽，
         // 否则胶囊整体偏右一个边框宽。
-        x: r.left - base.left - container.clientLeft + scrollLeft,
-        y: r.top - base.top - container.clientTop + scrollTop,
-        w: r.width,
-        h: r.height,
+        x: (r.left - base.left) / coordScale - container.clientLeft + scrollLeft,
+        y: (r.top - base.top) / coordScale - container.clientTop + scrollTop,
+        w: r.width / coordScale,
+        h: r.height / coordScale,
       };
     });
   };
@@ -360,7 +373,9 @@ export function attachLiquidLens(
 
   const onPointerMove = (e: PointerEvent): void => {
     if (!dragging) return;
-    const delta = (opts.axis === "x" ? e.clientX : e.clientY) - dragStartClient;
+    // clientX 是视觉坐标，拖拽位移同样要换算回布局 px。
+    const delta =
+      ((opts.axis === "x" ? e.clientX : e.clientY) - dragStartClient) / coordScale;
     if (!dragMoved && Math.abs(delta) > 6) {
       dragMoved = true;
       measure();

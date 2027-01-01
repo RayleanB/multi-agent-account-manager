@@ -19149,3 +19149,10 @@ code, pre, kbd, samp { font-family: var(--font-mono); }
   left: 60px;
   bottom: 56px;
 }
+
+/* 账号胶囊删除“点击打开会话”占位行：置顶/移除按钮改挂账号名行右侧，
+   额度两行与真实消息/异常预览保持不变。 */
+.wx-chat-top > .wx-chat-sub-ops {
+  margin-left: auto;
+  flex-shrink: 0;
+}
