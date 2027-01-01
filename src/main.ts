@@ -2091,6 +2091,9 @@ const ICON_NAV_NOTES = `<svg width="21" height="21" viewBox="0 0 24 24" fill="cu
 // （与地球经纬线/笔记本装订线同宽）、齿根圆弧+齿尖圆角；
 // 中心孔与轮毂环镂空透出按钮底色，明暗/选中态不露异色。
 const ICON_SETTINGS_GEAR = `<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><mask id="qp-settings-gear-mask"><rect width="24" height="24" fill="#fff"/><circle cx="12" cy="12" r="2.9" fill="#000"/><circle cx="12" cy="12" r="4.75" fill="none" stroke="#000" stroke-width="1.6"/></mask><path mask="url(#qp-settings-gear-mask)" d="M9.96 5.16 Q10.38 4.98 10.47 4.54 L10.60 3.93 Q10.71 3.40 11.26 3.40 L12.74 3.40 Q13.29 3.40 13.40 3.93 L13.53 4.54 Q13.62 4.98 14.04 5.16 A7.2 7.2 0 0 1 15.40 5.72 L15.40 5.72 Q15.82 5.89 16.19 5.65 L16.71 5.31 Q17.17 5.01 17.56 5.40 L18.60 6.44 Q18.99 6.83 18.69 7.29 L18.35 7.81 Q18.11 8.18 18.28 8.60 A7.2 7.2 0 0 1 18.84 9.96 L18.84 9.96 Q19.02 10.38 19.46 10.47 L20.07 10.60 Q20.60 10.71 20.60 11.26 L20.60 12.74 Q20.60 13.29 20.07 13.40 L19.46 13.53 Q19.02 13.62 18.84 14.04 A7.2 7.2 0 0 1 18.28 15.40 L18.28 15.40 Q18.11 15.82 18.35 16.19 L18.69 16.71 Q18.99 17.17 18.60 17.56 L17.56 18.60 Q17.17 18.99 16.71 18.69 L16.19 18.35 Q15.82 18.11 15.40 18.28 A7.2 7.2 0 0 1 14.04 18.84 L14.04 18.84 Q13.62 19.02 13.53 19.46 L13.40 20.07 Q13.29 20.60 12.74 20.60 L11.26 20.60 Q10.71 20.60 10.60 20.07 L10.47 19.46 Q10.38 19.02 9.96 18.84 A7.2 7.2 0 0 1 8.60 18.28 L8.60 18.28 Q8.18 18.11 7.81 18.35 L7.29 18.69 Q6.83 18.99 6.44 18.60 L5.40 17.56 Q5.01 17.17 5.31 16.71 L5.65 16.19 Q5.89 15.82 5.72 15.40 A7.2 7.2 0 0 1 5.16 14.04 L5.16 14.04 Q4.98 13.62 4.54 13.53 L3.93 13.40 Q3.40 13.29 3.40 12.74 L3.40 11.26 Q3.40 10.71 3.93 10.60 L4.54 10.47 Q4.98 10.38 5.16 9.96 A7.2 7.2 0 0 1 5.72 8.60 L5.72 8.60 Q5.89 8.18 5.65 7.81 L5.31 7.29 Q5.01 6.83 5.40 6.44 L6.44 5.40 Q6.83 5.01 7.29 5.31 L7.81 5.65 Q8.18 5.88 8.60 5.72 A7.2 7.2 0 0 1 9.96 5.16 Z"/></svg>`;
+// 左栏内置大脑：接入第三方模型与控制电脑，改 CPU 芯片图标（比大脑线条图
+// 更贴功能、视觉体积与 B 档实心图标一致：21px、外径 17.2、mask 镂空）。
+const ICON_NAV_BRAIN_CPU = `<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><mask id="qp-nav-brain-cpu-mask"><rect width="24" height="24" fill="#fff"/><rect x="9.4" y="9.4" width="5.2" height="5.2" rx="1.2" fill="#000"/><circle cx="12" cy="12" r="1.05" fill="#fff"/></mask><g mask="url(#qp-nav-brain-cpu-mask)"><rect x="7" y="3.4" width="2" height="3.2" rx="0.8"/><rect x="11" y="3.4" width="2" height="3.2" rx="0.8"/><rect x="15" y="3.4" width="2" height="3.2" rx="0.8"/><rect x="7" y="17.4" width="2" height="3.2" rx="0.8"/><rect x="11" y="17.4" width="2" height="3.2" rx="0.8"/><rect x="15" y="17.4" width="2" height="3.2" rx="0.8"/><rect x="3.4" y="7" width="3.2" height="2" rx="0.8"/><rect x="3.4" y="11" width="3.2" height="2" rx="0.8"/><rect x="3.4" y="15" width="3.2" height="2" rx="0.8"/><rect x="17.4" y="7" width="3.2" height="2" rx="0.8"/><rect x="17.4" y="11" width="3.2" height="2" rx="0.8"/><rect x="17.4" y="15" width="3.2" height="2" rx="0.8"/><rect x="6.2" y="6.2" width="11.6" height="11.6" rx="2.8"/></g></svg>`;
 // 设置左导航图标（Notion 式：15px 线性图标，统一 1.8 线宽）
 const SETTINGS_TAB_ICONS: Record<string, string> = {
   general: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2.2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="7" cy="18" r="2.2"/></svg>`,
@@ -2401,7 +2404,8 @@ const ACCENT_PRESETS: Array<{ label: string; color: string; tone: string }> = [
 
 const DEFAULT_APPEARANCE: AppearanceConfig = {
   accent: "#2563eb",
-  chromeColor: null,
+  topbarColor: null,
+  railColor: null,
   density: "comfortable",
   glassBlurPx: 28,
   reduceMotion: false,
@@ -2412,7 +2416,7 @@ function loadAppearanceConfig(): AppearanceConfig {
   try {
     const raw = localStorage.getItem(APPEARANCE_STORAGE_KEY);
     if (!raw) return { ...DEFAULT_APPEARANCE };
-    const parsed = JSON.parse(raw) as Partial<AppearanceConfig>;
+    const parsed = JSON.parse(raw) as Partial<AppearanceConfig> & { chromeColor?: string | null };
     const accent =
       typeof parsed.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(parsed.accent.trim())
         ? parsed.accent.trim()
@@ -2421,13 +2425,14 @@ function loadAppearanceConfig(): AppearanceConfig {
     const glassBlurPx = Number.isFinite(Number(parsed.glassBlurPx))
       ? Math.max(0, Math.min(60, Math.round(Number(parsed.glassBlurPx))))
       : DEFAULT_APPEARANCE.glassBlurPx;
-    const chromeColor =
-      typeof parsed.chromeColor === "string" && /^#[0-9a-fA-F]{6}$/.test(parsed.chromeColor.trim())
-        ? parsed.chromeColor.trim().toLowerCase()
-        : null;
+    const parseColor = (v: unknown): string | null =>
+      typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v.trim()) ? v.trim().toLowerCase() : null;
+    // 旧版顶栏与左栏共用 chromeColor：迁移时两边都继承，之后可分别改。
+    const legacyChrome = parseColor(parsed.chromeColor);
     return {
       accent,
-      chromeColor,
+      topbarColor: parseColor(parsed.topbarColor) ?? legacyChrome,
+      railColor: parseColor(parsed.railColor) ?? legacyChrome,
       density,
       glassBlurPx,
       reduceMotion: Boolean(parsed.reduceMotion),
@@ -2531,6 +2536,19 @@ function contrastRatio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+// 自定义顶栏/左栏底色下保留主题色相、只调明度到可读：深底向白提亮、
+// 浅底向黑压暗，直到与底色对比度 >= 4.5。旧逻辑对比不足就退成纯白，
+// 数字/节点失去主题色，且白图标落在浅色选中卡上直接看不见（#4C4A48 实机）。
+function readableAccentOn(accent: string, bg: string): string {
+  if (contrastRatio(accent, bg) >= 4.5) return accent;
+  const target = contrastRatio("#ffffff", bg) >= contrastRatio("#16181a", bg) ? "#ffffff" : "#16181a";
+  for (let ratio = 0.05; ratio <= 0.95; ratio += 0.05) {
+    const candidate = mixHex(target, accent, ratio);
+    if (contrastRatio(candidate, bg) >= 4.5) return candidate;
+  }
+  return target;
+}
+
 // 跟随主题色时顶栏/左栏的实际底色（与 applyAppearance 中 pal.rail 同公式），
 // 供设置页取色器/Hex/RGB 显示当前值。
 function chromeFollowHex(): string {
@@ -2619,41 +2637,54 @@ function applyAppearance(): void {
   rootEl.style.setProperty("--text-main", pal.textMain);
   rootEl.style.setProperty("--text-sub", pal.textSub);
   rootEl.style.setProperty("--text-muted", pal.textMuted);
-  // 顶栏与左栏颜色（Nora 2027-01-02）：默认跟随主题色派生（顶栏比
-  // rail 深一档同色系渐变 + 主题色细底线）；设置里自定义后独立于
-  // 其他地方的强调色，底色用所选色，文字/图标按亮度自动黑白对比，
-  // 数字与节点仍优先主题色、对比不足时退回主文字色保可读。
-  const chrome = appearanceConfig.chromeColor;
-  if (chrome) {
-    const onDark = contrastRatio(chrome, "#ffffff") >= contrastRatio(chrome, "#16181a");
-    const textMain = onDark ? "#f5f6f7" : "#1c1e20";
-    const textSub = onDark ? "rgba(245,246,247,0.78)" : "rgba(28,30,32,0.72)";
-    const overlay = onDark ? "255,255,255" : "20,22,24";
-    rootEl.style.setProperty("--qp-chrome-rail", chrome);
-    rootEl.style.setProperty("--qp-topbar-bg-a", darkenHex(chrome, 0.06));
-    rootEl.style.setProperty("--qp-topbar-bg-b", lightenHex(chrome, 0.05));
+  // 顶栏与左栏颜色分开设置（Nora 2027-01-02）：各自默认跟随主题色派生，
+  // 自定义后底色独立于强调色，文字/图标按底色亮度自动黑白对比，
+  // 数字与节点保留主题色相、按对比度调明度保可读；选中卡/分段底随
+  // 各自底色派生，避免深底上浅卡配白字看不见。
+  const setChromeScope = (prefix: "topbar" | "rail", color: string | null) => {
+    const set = (name: string, value: string) =>
+      rootEl.style.setProperty(`--qp-${prefix}-${name}`, value);
+    if (color) {
+      const onDark = contrastRatio(color, "#ffffff") >= contrastRatio(color, "#16181a");
+      const overlay = onDark ? "255,255,255" : "20,22,24";
+      set("text-main", onDark ? "#f5f6f7" : "#1c1e20");
+      set("text-sub", onDark ? "rgba(245,246,247,0.78)" : "rgba(28,30,32,0.72)");
+      set("hover", `rgba(${overlay},0.12)`);
+      set("card", `rgba(${overlay},0.16)`);
+      set("border-soft", `rgba(${overlay},0.2)`);
+      set("selected-bg", `rgba(${overlay},0.12)`);
+      set("selected-border", `rgba(${overlay},0.24)`);
+      set("seg-bg", `rgba(${overlay},0.08)`);
+      set("seg-active", `rgba(${overlay},0.18)`);
+      set("accent", readableAccentOn(main, color));
+    } else {
+      set("text-main", pal.textMain);
+      set("text-sub", pal.textSub);
+      set("hover", pal.hover);
+      set("card", pal.card);
+      set("border-soft", pal.border);
+      set("selected-bg", pal.selectedBg);
+      set("selected-border", pal.selectedBorder);
+      set("seg-bg", pal.segBg);
+      set("seg-active", pal.segActive);
+      set("accent", main);
+    }
+  };
+  setChromeScope("topbar", appearanceConfig.topbarColor);
+  setChromeScope("rail", appearanceConfig.railColor);
+  if (appearanceConfig.topbarColor) {
+    const c = appearanceConfig.topbarColor;
+    const overlay =
+      contrastRatio(c, "#ffffff") >= contrastRatio(c, "#16181a") ? "255,255,255" : "20,22,24";
+    rootEl.style.setProperty("--qp-topbar-bg-a", darkenHex(c, 0.06));
+    rootEl.style.setProperty("--qp-topbar-bg-b", lightenHex(c, 0.05));
     rootEl.style.setProperty("--qp-topbar-border", `rgba(${overlay},0.22)`);
-    rootEl.style.setProperty("--qp-chrome-text-main", textMain);
-    rootEl.style.setProperty("--qp-chrome-text-sub", textSub);
-    rootEl.style.setProperty("--qp-chrome-hover", `rgba(${overlay},0.12)`);
-    rootEl.style.setProperty("--qp-chrome-card", `rgba(${overlay},0.16)`);
-    rootEl.style.setProperty("--qp-chrome-border-soft", `rgba(${overlay},0.2)`);
-    rootEl.style.setProperty(
-      "--qp-chrome-accent",
-      contrastRatio(main, chrome) >= 3 ? main : textMain
-    );
   } else {
-    rootEl.style.setProperty("--qp-chrome-rail", pal.rail);
     rootEl.style.setProperty("--qp-topbar-bg-a", dark ? mixHex(tone, "#141619", 0.42) : mixHex(tone, "#e9edf2", 0.46));
     rootEl.style.setProperty("--qp-topbar-bg-b", dark ? mixHex(accent, "#141619", 0.16) : mixHex(accent, "#f4f6f9", 0.1));
     rootEl.style.setProperty("--qp-topbar-border", hexToRgba(main, dark ? 0.34 : 0.28));
-    rootEl.style.setProperty("--qp-chrome-text-main", pal.textMain);
-    rootEl.style.setProperty("--qp-chrome-text-sub", pal.textSub);
-    rootEl.style.setProperty("--qp-chrome-hover", pal.hover);
-    rootEl.style.setProperty("--qp-chrome-card", pal.card);
-    rootEl.style.setProperty("--qp-chrome-border-soft", pal.border);
-    rootEl.style.setProperty("--qp-chrome-accent", main);
   }
+  rootEl.style.setProperty("--qp-rail-bg", appearanceConfig.railColor ?? pal.rail);
   rootEl.style.setProperty("--qp-topbar-title", dark ? mixHex(main, "#f2f3f4", 0.55) : mixHex(accent, "#1f2124", 0.62));
   rootEl.style.setProperty("--qp-selected-bg", pal.selectedBg);
   rootEl.style.setProperty("--qp-selected-border", pal.selectedBorder);
@@ -4967,7 +4998,7 @@ function renderQpSidebar(state: ManagerSnapshot): string {
           ${updateState.result?.hasUpdate ? `<button id="check-update-btn" class="lg-topbar-chip qp-update active" title="${tHtml("发现新版本")}" type="button">${tHtml("更新")}</button>` : ""}
         </div>
         <div class="qp-footer-row qp-util-row">
-          <button id="rail-brain-btn" class="glass-icon-pill qp-util-btn ${modal.kind === "brain" ? "active" : ""}" title="${tHtml("内置大脑 · 接入第三方模型与控制电脑")}" type="button">${ICON_BRAIN}<span class="qp-nav-label">${tHtml("大脑")}</span>${state.settings.computerUse?.enabled ? `<span class="brain-rail-dot" aria-hidden="true"></span>` : ""}</button>
+          <button id="rail-brain-btn" class="glass-icon-pill qp-util-btn ${modal.kind === "brain" ? "active" : ""}" title="${tHtml("内置大脑 · 接入第三方模型与控制电脑")}" type="button">${ICON_NAV_BRAIN_CPU}<span class="qp-nav-label">${tHtml("大脑")}</span>${state.settings.computerUse?.enabled ? `<span class="brain-rail-dot" aria-hidden="true"></span>` : ""}</button>
           <button id="settings-btn" class="glass-icon-pill qp-util-btn ${state.globalShortcutError || updateState.result?.hasUpdate ? "has-warn" : ""}" title="${state.globalShortcutError ? escapeHtml(state.globalShortcutError) : t("设置与外观")}" type="button">${ICON_SETTINGS_GEAR}<span class="qp-nav-label">${tHtml("设置")}</span>${state.globalShortcutError || updateState.result?.hasUpdate ? `<span class="warn-dot" aria-hidden="true"></span>` : ""}</button>
         </div>
       </div>
@@ -9642,8 +9673,8 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         </div>
         <div class="appearance-swatches">
           ${ACCENT_PRESETS.map(
-            (p) =>
-              `<button class="appearance-swatch-chip ${appearanceConfig.accent.toLowerCase() === p.color.toLowerCase() ? "active" : ""}" title="${escapeHtml(t(p.label))}" data-appearance-accent="${p.color}" type="button"><span class="appearance-swatch-dot" style="background-color:${p.color} !important;">${appearanceConfig.accent.toLowerCase() === p.color.toLowerCase() ? "✓" : ""}</span><span>${escapeHtml(t(p.label))}</span></button>`
+            (p, i) =>
+              `<button class="appearance-swatch-chip ${appearanceConfig.accent.toLowerCase() === p.color.toLowerCase() ? "active" : ""}" title="${escapeHtml(t(p.label))}" data-appearance-accent="${p.color}" type="button"><span class="appearance-swatch-dot swatch-preset-${i}">${appearanceConfig.accent.toLowerCase() === p.color.toLowerCase() ? "✓" : ""}</span><span>${escapeHtml(t(p.label))}</span></button>`
           ).join("")}
           <label class="appearance-custom-color-label" title="${tHtml("自定义主题色")}">
             <input id="appearance-custom-accent" class="appearance-custom-color-input" type="color" value="${escapeHtml(appearanceConfig.accent)}" />
@@ -9654,22 +9685,26 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       <div class="appearance-section">
         <div>
           <div class="appearance-title">${tHtml("顶栏与左栏颜色")}</div>
-          <div class="appearance-sub">${tHtml("与主题色分开设置：默认跟随主题色，自定义后顶栏和左导航底色独立，文字自动适配明暗；账号栏与按钮仍用主题色")}</div>
+          <div class="appearance-sub">${tHtml("顶栏和左栏分开设置，与主题色独立：默认各自跟随主题色，自定义后底色独立，文字自动适配明暗；账号栏与按钮仍用主题色")}</div>
         </div>
-        ${(() => {
-          const chromeHex = appearanceConfig.chromeColor ?? chromeFollowHex();
-          const [cr, cg, cb] = hexToRgb(chromeHex);
+        ${([
+          { id: "topbar", label: "顶栏颜色", value: appearanceConfig.topbarColor },
+          { id: "rail", label: "左栏颜色", value: appearanceConfig.railColor },
+        ] as const).map((row) => {
+          const hex = row.value ?? chromeFollowHex();
+          const [cr, cg, cb] = hexToRgb(hex);
           return `
         <div class="chrome-color-row">
-          <input id="appearance-chrome-color" class="chrome-color-picker" type="color" value="${escapeHtml(chromeHex)}" title="${tHtml("选择顶栏与左栏颜色")}" />
-          <input id="appearance-chrome-hex" class="chrome-color-hex" type="text" value="${escapeHtml(chromeHex.toUpperCase())}" maxlength="7" spellcheck="false" title="Hex" aria-label="Hex" />
-          <span class="chrome-color-rgb">R<input id="appearance-chrome-r" type="number" min="0" max="255" step="1" value="${cr}" aria-label="R" /></span>
-          <span class="chrome-color-rgb">G<input id="appearance-chrome-g" type="number" min="0" max="255" step="1" value="${cg}" aria-label="G" /></span>
-          <span class="chrome-color-rgb">B<input id="appearance-chrome-b" type="number" min="0" max="255" step="1" value="${cb}" aria-label="B" /></span>
-          <button id="appearance-chrome-follow" class="btn mini-test-btn" type="button" ${appearanceConfig.chromeColor ? "" : "disabled"}>${tHtml("恢复跟随主题色")}</button>
-          <span id="appearance-chrome-status" class="chrome-color-status">${appearanceConfig.chromeColor ? tHtml("自定义中") : tHtml("跟随主题色中")}</span>
+          <span class="chrome-color-label">${tHtml(row.label)}</span>
+          <input id="appearance-${row.id}-color" class="chrome-color-picker" type="color" value="${escapeHtml(hex)}" title="${tHtml(row.label)}" />
+          <input id="appearance-${row.id}-hex" class="chrome-color-hex" type="text" value="${escapeHtml(hex.toUpperCase())}" maxlength="7" spellcheck="false" title="Hex" aria-label="Hex" />
+          <span class="chrome-color-rgb">R<input id="appearance-${row.id}-r" type="number" min="0" max="255" step="1" value="${cr}" aria-label="R" /></span>
+          <span class="chrome-color-rgb">G<input id="appearance-${row.id}-g" type="number" min="0" max="255" step="1" value="${cg}" aria-label="G" /></span>
+          <span class="chrome-color-rgb">B<input id="appearance-${row.id}-b" type="number" min="0" max="255" step="1" value="${cb}" aria-label="B" /></span>
+          <button id="appearance-${row.id}-follow" class="btn mini-test-btn" type="button" ${row.value ? "" : "disabled"}>${tHtml("恢复跟随主题色")}</button>
+          <span id="appearance-${row.id}-status" class="chrome-color-status">${row.value ? tHtml("自定义中") : tHtml("跟随主题色中")}</span>
         </div>`;
-        })()}
+        }).join("")}
       </div>` : ""}
       <div class="appearance-section">
         <div class="appearance-row-head">
@@ -10004,7 +10039,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                   ${accountModal.batchResult.results
                     .filter((r) => !r.ok)
                     .slice(0, 6)
-                    .map((r) => `<div style="font-size:11px;">#${r.index + 1} ${escapeHtml(r.alias)}：${escapeHtml(tBackend(r.error || "导入失败"))}</div>`)
+                    .map((r) => `<div style="font-size:12px;">#${r.index + 1} ${escapeHtml(r.alias)}：${escapeHtml(tBackend(r.error || "导入失败"))}</div>`)
                     .join("")}
                 </div>
               ` : ""}
@@ -27580,44 +27615,47 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       });
     }
   });
-  // 顶栏与左栏独立颜色：取色器 / Hex / RGB 三方同步，输入即生效不重渲染
-  // （保住输入焦点），恢复按钮回到跟随主题色。
-  {
-    const picker = document.querySelector<HTMLInputElement>("#appearance-chrome-color");
-    const hexInput = document.querySelector<HTMLInputElement>("#appearance-chrome-hex");
+  // 顶栏 / 左栏独立颜色：各自取色器 / Hex / RGB 三方同步，输入即生效
+  // 不重渲染（保住输入焦点），恢复按钮各自回到跟随主题色。
+  for (const scope of [
+    { id: "topbar", field: "topbarColor" },
+    { id: "rail", field: "railColor" },
+  ] as const) {
+    const picker = document.querySelector<HTMLInputElement>(`#appearance-${scope.id}-color`);
+    if (!picker) continue;
+    const hexInput = document.querySelector<HTMLInputElement>(`#appearance-${scope.id}-hex`);
     const rgbInputs = ["r", "g", "b"].map((c) =>
-      document.querySelector<HTMLInputElement>(`#appearance-chrome-${c}`)
+      document.querySelector<HTMLInputElement>(`#appearance-${scope.id}-${c}`)
     );
-    const followBtn = document.querySelector<HTMLButtonElement>("#appearance-chrome-follow");
-    const statusEl = document.querySelector<HTMLElement>("#appearance-chrome-status");
-    const syncChromeInputs = (hex: string) => {
+    const followBtn = document.querySelector<HTMLButtonElement>(`#appearance-${scope.id}-follow`);
+    const statusEl = document.querySelector<HTMLElement>(`#appearance-${scope.id}-status`);
+    const syncInputs = (hex: string) => {
       const [r, g, b] = hexToRgb(hex);
-      if (picker) picker.value = hex;
+      picker.value = hex;
       if (hexInput && document.activeElement !== hexInput) hexInput.value = hex.toUpperCase();
       [r, g, b].forEach((v, i) => {
         const el = rgbInputs[i];
         if (el && document.activeElement !== el) el.value = String(v);
       });
     };
-    const setChrome = (hex: string) => {
-      updateAppearanceConfig({ chromeColor: hex.toLowerCase() }, false);
-      syncChromeInputs(hex);
+    const setColor = (hex: string) => {
+      updateAppearanceConfig({ [scope.field]: hex.toLowerCase() }, false);
+      syncInputs(hex);
       if (followBtn) followBtn.disabled = false;
       if (statusEl) statusEl.textContent = t("自定义中");
     };
-    picker?.addEventListener("input", () => {
-      if (/^#[0-9a-fA-F]{6}$/.test(picker.value)) setChrome(picker.value);
+    picker.addEventListener("input", () => {
+      if (/^#[0-9a-fA-F]{6}$/.test(picker.value)) setColor(picker.value);
     });
     const commitHex = () => {
       if (!hexInput) return;
       let val = hexInput.value.trim();
       if (val && !val.startsWith("#")) val = `#${val}`;
       if (/^#[0-9a-fA-F]{6}$/.test(val)) {
-        setChrome(val);
+        setColor(val);
         hexInput.value = val.toUpperCase();
       } else {
-        // 无效输入回退到当前生效值，不改颜色
-        hexInput.value = (appearanceConfig.chromeColor ?? chromeFollowHex()).toUpperCase();
+        hexInput.value = (appearanceConfig[scope.field] ?? chromeFollowHex()).toUpperCase();
       }
     };
     hexInput?.addEventListener("change", commitHex);
@@ -27627,12 +27665,12 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     rgbInputs.forEach((el) =>
       el?.addEventListener("input", () => {
         const vals = rgbInputs.map((x) => Number(x?.value));
-        if (vals.every((v) => Number.isFinite(v))) setChrome(rgbToHex(vals[0], vals[1], vals[2]));
+        if (vals.every((v) => Number.isFinite(v))) setColor(rgbToHex(vals[0], vals[1], vals[2]));
       })
     );
     followBtn?.addEventListener("click", () => {
-      updateAppearanceConfig({ chromeColor: null }, false);
-      syncChromeInputs(chromeFollowHex());
+      updateAppearanceConfig({ [scope.field]: null }, false);
+      syncInputs(chromeFollowHex());
       followBtn.disabled = true;
       if (statusEl) statusEl.textContent = t("跟随主题色中");
     });
@@ -27778,11 +27816,11 @@ function renderFatalBootstrapError(error: unknown): void {
   root.innerHTML = `
     <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;">
       <div style="max-width:520px;width:100%;background:var(--wx-panel-bg,#fff);border:1px solid var(--wx-border,rgba(0,0,0,0.12));border-radius:14px;padding:22px 24px;box-shadow:0 12px 32px rgba(0,0,0,0.08);">
-        <div style="font-size:15px;font-weight:600;margin-bottom:8px;">${tHtml("本地账号数据加载失败")}</div>
-        <div style="font-size:12px;color:var(--wx-text-sub,#666);line-height:1.55;margin-bottom:12px;">
+        <div style="font-size:16px;font-weight:600;margin-bottom:8px;">${tHtml("本地账号数据加载失败")}</div>
+        <div style="font-size:13px;color:var(--wx-text-sub,#666);line-height:1.55;margin-bottom:12px;">
           ${tHtml("为防止数据被覆盖，应用已停止写入并保留原有 accounts.db / accounts.json.bak 文件。请确认没有其他进程占用或检查磁盘权限后重试。")}
         </div>
-        <pre style="margin:0 0 14px;padding:10px 12px;border-radius:8px;background:rgba(220,38,38,0.08);color:#b91c1c;font-size:11px;white-space:pre-wrap;word-break:break-word;">${escapeHtml(errText)}</pre>
+        <pre style="margin:0 0 14px;padding:10px 12px;border-radius:8px;background:rgba(220,38,38,0.08);color:#b91c1c;font-size:12px;white-space:pre-wrap;word-break:break-word;">${escapeHtml(errText)}</pre>
         <div style="display:flex;gap:8px;justify-content:flex-end;">
           <button id="boot-copy-err-btn" class="btn" type="button">${tHtml("复制错误信息")}</button>
           <button id="boot-retry-btn" class="btn primary" type="button">${tHtml("重试加载")}</button>
