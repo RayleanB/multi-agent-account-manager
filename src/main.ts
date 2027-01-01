@@ -2754,15 +2754,9 @@ const SYNC_INCLUDE_FULL_CONFIG_KEY = "maam_sync_include_full_config_v1";
 // 0.9.6.1 重新架构：左导航侧栏（品牌/主导航/平台/账户设置）展开 212px，
 // 折叠为 64px 图标栏。railVisible 语义变为「侧栏展开」，railWidth 为展开宽。
 const DESKTOP_RAIL_DEFAULT_W = 196;
-const DESKTOP_RAIL_MIN_W = 176;
-const DESKTOP_RAIL_MAX_W = 240;
-const DESKTOP_SIDEBAR_COLLAPSED_W = 68;
+const DESKTOP_SIDEBAR_COLLAPSED_W = 80;
 const DESKTOP_LIST_MINI_W = 64;
-const DESKTOP_RAIL_COLLAPSE_THRESHOLD = 120;
 const DESKTOP_LIST_DEFAULT_W = 324;
-const DESKTOP_LIST_MIN_W = 180;
-const DESKTOP_LIST_MAX_W = 400;
-const DESKTOP_LIST_COLLAPSE_THRESHOLD = 130;
 
 const REPLY_SOUND_PRESETS = [
   { id: "crystal", label: "清脆琉璃", src: "/sounds/crystal.mp3" },
@@ -2956,20 +2950,11 @@ function loadDesktopSidebarLayout(): DesktopSidebarLayout {
           : true
         : true,
       listVisible: typeof p.listVisible === "boolean" ? p.listVisible : true,
-      railWidth: !p.qpSidebarV2
-        ? DESKTOP_RAIL_DEFAULT_W
-        : typeof p.railWidth === "number" && Number.isFinite(p.railWidth) && p.railWidth >= DESKTOP_RAIL_MIN_W
-          ? Math.min(DESKTOP_RAIL_MAX_W, Math.round(p.railWidth))
-          : DESKTOP_RAIL_DEFAULT_W,
-      listWidth: (() => {
-        const stored =
-          typeof p.listWidth === "number" && Number.isFinite(p.listWidth)
-            ? Math.max(DESKTOP_LIST_MIN_W, Math.min(DESKTOP_LIST_MAX_W, Math.round(p.listWidth)))
-            : DESKTOP_LIST_DEFAULT_W;
-        // 旧默认 268 下额度行「已用%·+额外 / 重置」被截断；未迁移过的
-        // 窄宽度一次性升到 324（详情完整显示），已拖宽的保持不变。
-        return p.listWidthV2 ? stored : Math.max(stored, DESKTOP_LIST_DEFAULT_W);
-      })(),
+      // 0.9.6.16：栏宽拖拽调整已删除（易误点），左导航固定默认宽，
+      // 历史存档宽度不再生效。
+      railWidth: DESKTOP_RAIL_DEFAULT_W,
+      // 账号栏同样固定 324，历史拖拽宽度不再生效。
+      listWidth: DESKTOP_LIST_DEFAULT_W,
       listWidthV2: true,
       qpSidebarV2: true,
     };
@@ -3222,19 +3207,11 @@ function applyDesktopSidebarDom(animate = false): void {
     rail.classList.toggle("is-compact", !desktopSidebarLayout.railVisible);
     rail.classList.toggle("is-wide", desktopSidebarLayout.railVisible);
   }
-  const railResizer = shell.querySelector<HTMLElement>("#wx-rail-resizer");
-  if (railResizer) {
-    railResizer.style.display = "";
-  }
 
   const listCol = shell.querySelector<HTMLElement>(".wx-middle-col");
   if (listCol) {
     listCol.classList.toggle("is-collapsed", !desktopSidebarLayout.listVisible);
     listCol.classList.toggle("is-narrow", lw > 0 && lw < 215);
-  }
-  const listResizer = shell.querySelector<HTMLElement>("#wx-list-resizer");
-  if (listResizer) {
-    listResizer.style.display = desktopSidebarLayout.listVisible ? "" : "none";
   }
 
   shell.querySelectorAll<HTMLElement>("[data-toggle-desktop-pane='rail']").forEach((btn) => {
@@ -4929,7 +4906,6 @@ function renderQpSidebar(state: ManagerSnapshot): string {
           <button id="settings-btn" class="glass-icon-pill qp-util-btn ${state.globalShortcutError || updateState.result?.hasUpdate ? "has-warn" : ""}" title="${state.globalShortcutError ? escapeHtml(state.globalShortcutError) : t("设置与外观")}" type="button">${ICON_SETTINGS}<span class="qp-nav-label">${tHtml("设置")}</span>${state.globalShortcutError || updateState.result?.hasUpdate ? `<span class="warn-dot" aria-hidden="true"></span>` : ""}</button>
         </div>
       </div>
-      <div id="wx-rail-resizer" class="wx-col-resizer wx-rail-resizer" title="${tHtml("拖拽缩放左导航宽度（双击恢复默认，拖至最左折叠）")}"></div>
     </aside>
   `;
 }
@@ -5830,7 +5806,7 @@ function renderDesktopNotesTab(state: ManagerSnapshot, query: string): string {
 function renderRailToggleButton(extraClass: string, iconOnly = false): string {
   const visible = desktopSidebarLayout.railVisible;
   const label = visible ? "折叠左导航" : "展开左导航";
-  return `<button class="${extraClass} wx-rail-toggle-btn ${visible ? "active" : ""}" data-toggle-desktop-pane="rail" title="${tHtml(label)}" aria-label="${tHtml(label)}" aria-pressed="${visible}" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="9.5" y1="4" x2="9.5" y2="20"/><polyline points="${visible ? "16.5 9.5 14 12 16.5 14.5" : "14 9.5 16.5 12 14 14.5"}"/></svg>${iconOnly ? "" : `<span class="qp-nav-label">${tHtml(visible ? "折叠" : "展开")}</span>`}</button>`;
+  return `<button class="${extraClass} wx-rail-toggle-btn ${visible ? "active" : ""}" data-toggle-desktop-pane="rail" title="${tHtml(label)}" aria-label="${tHtml(label)}" aria-pressed="${visible}" type="button"><svg class="qp-collapse-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" fill="currentColor" opacity="0.08"/><path d="M6 4h3.5v16H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z" fill="currentColor" opacity="0.22"/><rect x="3" y="4" width="18" height="16" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M9.5 4v16" stroke="currentColor" stroke-width="1.7"/><path d="${visible ? "M16.8 9.2 14.2 12l2.6 2.8M13.4 9.2 10.8 12l2.6 2.8" : "M13.2 9.2 15.8 12l-2.6 2.8M16.6 9.2l2.6 2.8-2.6 2.8"}" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>${iconOnly ? "" : `<span class="qp-nav-label">${tHtml(visible ? "折叠" : "展开")}</span>`}</button>`;
 }
 
 function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInfo): string {
@@ -6026,8 +6002,6 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
       <div class="wx-list-scroll account-list">
         ${bodyHtml}
       </div>
-      
-      <div id="wx-list-resizer" class="wx-col-resizer wx-list-resizer" title="${tHtml("拖拽缩放账号列表宽度（双击恢复默认，拖至最左收起）")}"></div>
     </section>
   `;
 }
@@ -18616,118 +18590,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       syncDrawerIfNeeded();
     });
   });
-
-  const attachColResizer = (
-    el: HTMLElement | null,
-    onMove: (dx: number, startRail: number, startList: number) => void,
-    onReset: () => void
-  ) => {
-    if (!el) return;
-    el.addEventListener("dblclick", (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const wasRailVisible = desktopSidebarLayout.railVisible;
-      const wasListVisible = desktopSidebarLayout.listVisible;
-      onReset();
-      desktopListAutoExpandedForTab = false;
-      saveDesktopSidebarLayout();
-      if (
-        desktopSidebarLayout.railVisible !== wasRailVisible ||
-        desktopSidebarLayout.listVisible !== wasListVisible
-      ) {
-        rerenderPreservingScroll();
-      }
-      applyDesktopSidebarDom(false);
-      lastSyncedDesktopLayoutKey = "";
-      syncDesktopLeftPaneWidthToBackend(true);
-      requestAnimationFrame(() => {
-        lastSyncedDesktopLayoutKey = "";
-        syncDesktopLeftPaneWidthToBackend(true);
-      });
-      syncDrawerIfNeeded();
-    });
-    el.addEventListener("pointerdown", (ev) => {
-      if (ev.button !== 0 || modal.kind !== "none") return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      el.setPointerCapture(ev.pointerId);
-      el.classList.add("dragging");
-      document.body.classList.add("wx-col-resizing");
-      const startX = ev.clientX;
-      const startRail = desktopSidebarLayout.railWidth;
-      const startList = desktopSidebarLayout.listWidth;
-      const startRailVisible = desktopSidebarLayout.railVisible;
-      const startListVisible = desktopSidebarLayout.listVisible;
-      const handleMove = (mv: PointerEvent) => {
-        onMove(mv.clientX - startX, startRail, startList);
-        applyDesktopSidebarDom(false);
-        syncDesktopLeftPaneWidthToBackend(false);
-      };
-      const handleUp = () => {
-        el.classList.remove("dragging");
-        document.body.classList.remove("wx-col-resizing");
-        el.removeEventListener("pointermove", handleMove);
-        el.removeEventListener("pointerup", handleUp);
-        el.removeEventListener("pointercancel", handleUp);
-        desktopListAutoExpandedForTab = false;
-        saveDesktopSidebarLayout();
-        // 拖过折叠阈值后松手必须重绘：窄条/完整列表是两套 DOM，只改宽度会挤压旧内容。
-        // 不在拖动中途重绘，避免被拖元素被替换后 pointer capture 丢失、拖不回来。
-        if (
-          desktopSidebarLayout.railVisible !== startRailVisible ||
-          desktopSidebarLayout.listVisible !== startListVisible
-        ) {
-          rerenderPreservingScroll();
-        }
-        applyDesktopSidebarDom(false);
-        syncDesktopLeftPaneWidthToBackend(true);
-        syncDrawerIfNeeded();
-      };
-      el.addEventListener("pointermove", handleMove);
-      el.addEventListener("pointerup", handleUp);
-      el.addEventListener("pointercancel", handleUp);
-    });
-  };
-
-  attachColResizer(
-    document.querySelector<HTMLElement>("#wx-rail-resizer"),
-    (dx, startRail) => {
-      const raw = startRail + dx;
-      if (raw < DESKTOP_RAIL_COLLAPSE_THRESHOLD) {
-        desktopSidebarLayout.railVisible = false;
-      } else {
-        desktopSidebarLayout.railVisible = true;
-        desktopSidebarLayout.railWidth = Math.max(
-          DESKTOP_RAIL_MIN_W,
-          Math.min(DESKTOP_RAIL_MAX_W, Math.round(raw))
-        );
-      }
-    },
-    () => {
-      desktopSidebarLayout.railVisible = true;
-      desktopSidebarLayout.railWidth = DESKTOP_RAIL_DEFAULT_W;
-    }
-  );
-
-  attachColResizer(
-    document.querySelector<HTMLElement>("#wx-list-resizer"),
-    (dx, _startRail, startList) => {
-      const raw = startList + dx;
-      if (raw < DESKTOP_LIST_COLLAPSE_THRESHOLD) {
-        desktopSidebarLayout.listVisible = false;
-      } else {
-        desktopSidebarLayout.listVisible = true;
-        desktopSidebarLayout.listWidth = Math.max(
-          DESKTOP_LIST_MIN_W,
-          Math.min(DESKTOP_LIST_MAX_W, Math.round(raw))
-        );
-      }
-    },
-    () => {
-      desktopSidebarLayout.listVisible = true;
-      desktopSidebarLayout.listWidth = DESKTOP_LIST_DEFAULT_W;
-    }
-  );
 
   document.querySelector("#drawer-group-edit-btn")?.addEventListener("click", async () => {
     const g =

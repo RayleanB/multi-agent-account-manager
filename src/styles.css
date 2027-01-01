@@ -18718,3 +18718,34 @@ code, pre, kbd, samp { font-family: var(--font-mono); }
 .mobile-select-row:disabled { opacity: 0.45; }
 .mobile-select-row-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mobile-select-check { color: var(--primary); font-size: 18px; flex-shrink: 0; }
+
+/* 0.9.6.16：左导航折叠钮放品牌标题行右侧（展开时位置）+ 栏宽拖拽删除。
+   两态都在顶部品牌行、纵坐标一致；折叠栏加宽至 80px、logo 缩小，
+   logo 与折叠钮同排，不再落到 logo 下方。 */
+.wx-desktop.qp-shell .qp-brand {
+  display: flex; flex-direction: row; align-items: center; gap: 9px;
+  padding: 2px 4px 10px; min-height: 48px;
+}
+.wx-desktop.qp-shell .qp-brand .glass-topbar-brand-img {
+  width: 34px; height: 34px; border-radius: 10px;
+}
+.wx-desktop.qp-shell .qp-brand-collapse-btn {
+  margin-left: auto; flex: 0 0 32px; width: 32px; height: 32px;
+  border-radius: 10px;
+  transition: background .15s ease, color .15s ease, border-color .15s ease, transform .15s ease;
+}
+.wx-desktop.qp-shell .qp-brand-collapse-btn:active { transform: scale(.94); }
+.wx-desktop.qp-shell .qp-brand-collapse-btn .qp-collapse-icon { display: block; }
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed { padding-left: 6px; padding-right: 6px; }
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-brand {
+  flex-direction: row; align-items: center; justify-content: flex-start;
+  gap: 4px; width: 100%; padding: 2px 0 10px;
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-brand .glass-topbar-brand-img {
+  width: 30px; height: 30px; border-radius: 9px;
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-brand-collapse-btn {
+  margin-left: auto; flex-basis: 32px; width: 32px; height: 32px; border-radius: 10px;
+}
+/* 栏宽拖拽手柄已删除，残留样式不再命中任何元素 */
+.wx-desktop.qp-shell .wx-col-resizer { display: none !important; }
