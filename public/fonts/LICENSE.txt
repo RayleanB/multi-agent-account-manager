@@ -1,0 +1,5 @@
+Twemoji Country Flags font
+Subset of "Twemoji Mozilla" via country-flag-emoji-polyfill (TalkJS).
+Twemoji graphics: Copyright Twitter, Inc. and other contributors,
+licensed under CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+country-flag-emoji-polyfill: MIT License.
