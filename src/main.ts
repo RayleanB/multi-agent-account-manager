@@ -2082,10 +2082,6 @@ const ICON_NOTEBOOK_SM = `<svg width="18" height="18" viewBox="0 0 24 24" fill="
    不影响移动端/徽标处原图标；颜色随主题色/选中态变化。 */
 // 舞台头药丸图标（协议 ⚡ 式）：无背景圆片，彩色实心图形+深色细描边，
 // 直接排在文字前，与「⚡ 协议」的黄色闪电同一种显示方式，不会被药丸裁切。
-const ICON_STAGE_GAUGE = `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 19.2a9.2 9.2 0 0 1 17.6 0h-3.4a5.8 5.8 0 0 0-10.8 0Z" fill="currentColor" stroke="rgba(0,0,0,.28)" stroke-width="1.1" stroke-linejoin="round"/><path d="M12 17.6 16.8 9.4l1.7 1.1-4.9 7.9Z" fill="#f59e0b" stroke="rgba(0,0,0,.28)" stroke-width="1" stroke-linejoin="round"/><circle cx="12" cy="17.8" r="1.9" fill="#334155"/></svg>`;
-const ICON_STAGE_EXTRA = `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 2.8c.5 4.9 2.6 7 7.5 7.5-4.9.5-7 2.6-7.5 7.5-.5-4.9-2.6-7-7.5-7.5 4.9-.5 7-2.6 7.5-7.5Z" fill="currentColor" stroke="rgba(0,0,0,.25)" stroke-width="1.1" stroke-linejoin="round"/><path d="M18.6 14.2c.3 2.6 1.4 3.7 4 4-2.6.3-3.7 1.4-4 4-.3-2.6-1.4-3.7-4-4 2.6-.3 3.7-1.4 4-4Z" fill="#fbbf24" stroke="rgba(0,0,0,.25)" stroke-width="1" stroke-linejoin="round"/></svg>`;
-const ICON_STAGE_GLOBE = `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="rgba(0,0,0,.28)" stroke-width="1.1"/><g fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="1.7"><path d="M12 3.2c2.4 2.4 3.6 5.3 3.6 8.8s-1.2 6.4-3.6 8.8c-2.4-2.4-3.6-5.3-3.6-8.8S9.6 5.6 12 3.2Z"/><path d="M3.4 9.4h17.2M3.4 14.6h17.2"/></g></svg>`;
-const ICON_STAGE_CLOCK = `<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="rgba(0,0,0,.25)" stroke-width="1.1"/><path d="M12 7.2V12l3.4 2" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ICON_NAV_CHAT = `<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><mask id="qp-nav-chat-mask"><rect width="24" height="24" fill="#fff"/><circle cx="8.2" cy="10.8" r="1.35" fill="#000"/><circle cx="12" cy="10.8" r="1.35" fill="#000"/><circle cx="15.8" cy="10.8" r="1.35" fill="#000"/></mask><path mask="url(#qp-nav-chat-mask)" d="M8 3.8h8a4.7 4.7 0 0 1 4.7 4.7v4.3a4.7 4.7 0 0 1-4.7 4.7H9.6l-4.3 3.3c-.6.45-1.5.05-1.5-.7V8.5A4.7 4.7 0 0 1 8 3.8Z"/></svg>`;
 const ICON_NAV_CONTACTS = `<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g fill-opacity="0.45"><circle cx="16.6" cy="8.6" r="3"/><path d="M15.2 13.4c2.8.2 4.8 1.9 5.3 4.7.1.7-.4 1.3-1.1 1.3h-2.2c-.4-2.6-1-4.6-2-6Z"/></g><circle cx="9.6" cy="8.2" r="3.6"/><path d="M3.6 19.6c.7-3.4 3-5.1 6-5.1s5.3 1.7 6 5.1c.1.8-.5 1.4-1.3 1.4H4.9c-.8 0-1.4-.6-1.3-1.4Z"/></svg>`;
 const ICON_NAV_POOL = `<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><mask id="qp-nav-pool-mask"><rect width="24" height="24" fill="#fff"/><g fill="none" stroke="#000" stroke-width="1.6"><path d="M12 3.4c2.5 2.4 3.8 5.3 3.8 8.6s-1.3 6.2-3.8 8.6c-2.5-2.4-3.8-5.3-3.8-8.6s1.3-6.2 3.8-8.6Z"/><path d="M3.4 9.2h17.2M3.4 14.8h17.2"/></g></mask><circle mask="url(#qp-nav-pool-mask)" cx="12" cy="12" r="8.6"/></svg>`;
@@ -2576,6 +2572,12 @@ function applyAppearance(): void {
   rootEl.style.setProperty("--text-main", pal.textMain);
   rootEl.style.setProperty("--text-sub", pal.textSub);
   rootEl.style.setProperty("--text-muted", pal.textMuted);
+  // 全宽顶栏主题色彩：比左导航 rail 再深一档的同色系渐变 + 主题色
+  // 细底线，应用名用主题色与主文字混合，12 预设与自定义色自动跟随。
+  rootEl.style.setProperty("--qp-topbar-bg-a", dark ? mixHex(tone, "#141619", 0.42) : mixHex(tone, "#e9edf2", 0.46));
+  rootEl.style.setProperty("--qp-topbar-bg-b", dark ? mixHex(accent, "#141619", 0.16) : mixHex(accent, "#f4f6f9", 0.1));
+  rootEl.style.setProperty("--qp-topbar-border", hexToRgba(main, dark ? 0.34 : 0.28));
+  rootEl.style.setProperty("--qp-topbar-title", dark ? mixHex(main, "#f2f3f4", 0.55) : mixHex(accent, "#1f2124", 0.62));
   rootEl.style.setProperty("--qp-selected-bg", pal.selectedBg);
   rootEl.style.setProperty("--qp-selected-border", pal.selectedBorder);
   rootEl.style.setProperty("--glass-blur", `${appearanceConfig.glassBlurPx}px`);
@@ -2751,10 +2753,12 @@ const DESKTOP_SOCIAL_SWITCH_MODE_KEY = "maam_desktop_social_switch_mode_v1";
 const DESKTOP_SOCIAL_ENABLED_KEY = "maam_desktop_social_enabled_v1";
 const SYNC_INCLUDE_PROXY_KEY = "maam_sync_include_proxy";
 const SYNC_INCLUDE_FULL_CONFIG_KEY = "maam_sync_include_full_config_v1";
-// 0.9.6.1 重新架构：左导航侧栏（品牌/主导航/平台/账户设置）展开 212px，
-// 折叠为 64px 图标栏。railVisible 语义变为「侧栏展开」，railWidth 为展开宽。
-const DESKTOP_RAIL_DEFAULT_W = 196;
-const DESKTOP_SIDEBAR_COLLAPSED_W = 80;
+// 左导航固定 52px 图标窄条（Nora 2027-01-02 定：logo 已移入
+// 全宽顶栏，左导航不再预留 logo 宽度；不再展开、删折叠钮；
+// 账号栏 324 仍可折叠为 64 窄条）。
+// railVisible 保留字段兼容存档，恒为 false（图标态）。
+const DESKTOP_RAIL_DEFAULT_W = 52;
+const DESKTOP_SIDEBAR_COLLAPSED_W = 52;
 const DESKTOP_LIST_MINI_W = 64;
 const DESKTOP_LIST_DEFAULT_W = 324;
 
@@ -2934,7 +2938,7 @@ type DesktopSidebarLayout = {
 
 function loadDesktopSidebarLayout(): DesktopSidebarLayout {
   const def: DesktopSidebarLayout = {
-    railVisible: true,
+    railVisible: false,
     listVisible: true,
     railWidth: DESKTOP_RAIL_DEFAULT_W,
     listWidth: DESKTOP_LIST_DEFAULT_W,
@@ -2944,11 +2948,8 @@ function loadDesktopSidebarLayout(): DesktopSidebarLayout {
     if (!raw) return def;
     const p = JSON.parse(raw) as Partial<DesktopSidebarLayout>;
     return {
-      railVisible: p.qpSidebarV2
-        ? typeof p.railVisible === "boolean"
-          ? p.railVisible
-          : true
-        : true,
+      // 左导航已固定图标窄条，历史展开状态不再生效。
+      railVisible: false,
       listVisible: typeof p.listVisible === "boolean" ? p.listVisible : true,
       // 0.9.6.16：栏宽拖拽调整已删除（易误点），左导航固定默认宽，
       // 历史存档宽度不再生效。
@@ -3004,9 +3005,7 @@ function saveDesktopSidebarLayout(): void {
 }
 
 function getEffectiveRailWidth(): number {
-  return desktopSidebarLayout.railVisible
-    ? desktopSidebarLayout.railWidth
-    : DESKTOP_SIDEBAR_COLLAPSED_W;
+  return DESKTOP_SIDEBAR_COLLAPSED_W;
 }
 
 function getEffectiveListWidth(): number {
@@ -3086,6 +3085,7 @@ function syncDesktopLeftPaneWidthToBackend(immediate = false, force = false): vo
       document.querySelector<HTMLElement>(".glass-split-stage > .wx-stage") ??
       document.querySelector<HTMLElement>(".wx-stage");
     const headerEl =
+      document.querySelector<HTMLElement>(".qp-topbar") ??
       stageEl?.querySelector<HTMLElement>(".wx-stage-header") ??
       document.querySelector<HTMLElement>(".wx-stage-header") ??
       document.querySelector<HTMLElement>(".glass-topbar");
@@ -3203,9 +3203,8 @@ function applyDesktopSidebarDom(animate = false): void {
 
   const rail = shell.querySelector<HTMLElement>(".qp-sidebar");
   if (rail) {
-    rail.classList.toggle("is-collapsed", !desktopSidebarLayout.railVisible);
-    rail.classList.toggle("is-compact", !desktopSidebarLayout.railVisible);
-    rail.classList.toggle("is-wide", desktopSidebarLayout.railVisible);
+    rail.classList.add("is-collapsed", "is-compact");
+    rail.classList.remove("is-wide");
   }
 
   const listCol = shell.querySelector<HTMLElement>(".wx-middle-col");
@@ -3214,12 +3213,9 @@ function applyDesktopSidebarDom(animate = false): void {
     listCol.classList.toggle("is-narrow", lw > 0 && lw < 215);
   }
 
-  shell.querySelectorAll<HTMLElement>("[data-toggle-desktop-pane='rail']").forEach((btn) => {
-    btn.classList.toggle("active", desktopSidebarLayout.railVisible);
-  });
   shell.querySelectorAll<HTMLElement>("[data-toggle-desktop-pane='list']").forEach((btn) => {
     const visible = desktopSidebarLayout.listVisible;
-    const label = visible ? t("收起左侧列表") : t("展开左侧列表");
+    const label = visible ? t("收起账号栏") : t("展开账号栏");
     btn.classList.toggle("active", visible);
     btn.setAttribute("aria-expanded", String(visible));
     btn.setAttribute("aria-label", label);
@@ -4458,8 +4454,8 @@ function renderGroupAvatarGrid(
 }
 
 function renderAppLogoSvg(className: string): string {
-  // 叠号 logo：同心层叠C铺满——蓝/橙/红/绿四卡同角阶梯层叠铺满画布，蓝前卡双人头像 + 绿色加号角标（2027-01-01 Nora 定版）。
-  return `<svg class="${className}" viewBox="0 0 512 512" aria-label="${tHtml("叠号")}" role="img"><defs><clipPath id="r"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#r)"><rect width="512" height="512" fill="#34a853"/><path d="M0 72h386a54 54 0 0 1 54 54v386H0z" fill="#ea4335"/><path d="M0 144h314a54 54 0 0 1 54 54v314H0z" fill="#fbbc04"/><path d="M0 216h242a54 54 0 0 1 54 54v242H0z" fill="#4285f4"/><circle cx="192" cy="322" r="33" fill="#a8c7fa"/><path d="M143 427V414a49 49 0 0 1 98 0V427z" fill="#a8c7fa"/><circle cx="122" cy="356" r="40" fill="#ffffff"/><path d="M62 484V468a60 60 0 0 1 120 0V484z" fill="#ffffff"/><circle cx="292" cy="452" r="46" fill="#ffffff"/><circle cx="292" cy="452" r="38" fill="#34a853"/><path d="M273 452h38M292 433v38" stroke="#ffffff" stroke-width="13" stroke-linecap="round"/></g></svg>`;
+  // 叠号 logo：D 满幅斜折层叠——蓝/红/黄斜折带 + 绿底，人物加号星光（2027-01-02 Nora 定版）。
+  return `<svg class="${className}" viewBox="0 0 512 512" aria-label="${tHtml("叠号")}" role="img"><defs><clipPath id="r"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#r)"><rect width="512" height="512" fill="#34a853"/><polygon points="0,0 245,0 150,512 0,512" fill="#fbbc04"/><polygon points="0,0 170,0 75,512 0,512" fill="#ea4335"/><polygon points="0,0 95,0 0,512" fill="#4285f4"/><polygon points="245,0 263,0 168,512 150,512" fill="#000000" opacity="0.15"/><circle cx="368" cy="300" r="44" fill="#ffffff"/><path d="M302 440V424a66 66 0 0 1 132 0v16z" fill="#ffffff"/><polygon points="448.0,152.0 453.9,172.1 474.0,178.0 453.9,183.9 448.0,204.0 442.1,183.9 422.0,178.0 442.1,172.1" fill="#ffffff"/><polygon points="300.0,106.0 303.2,116.8 314.0,120.0 303.2,123.2 300.0,134.0 296.8,123.2 286.0,120.0 296.8,116.8" fill="#ffffff"/><circle cx="438" cy="438" r="40" fill="#ffffff"/><path d="M420 438h36M438 420v36" stroke="#34a853" stroke-width="13" stroke-linecap="round"/></g></svg>`;
 }
 
 function normalizeCloudProviderUi(provider?: CloudSyncProvider | null): "self_hosted" | "webdav" {
@@ -4858,7 +4854,7 @@ function renderQpSidebar(state: ManagerSnapshot): string {
   const extTabsHtml = extTabs
     .map(
       (tab) =>
-        `<button class="lg-topbar-chip qp-nav-item ${desktopTab === tab.id ? "active" : ""}" data-desktop-tab="${escapeHtml(tab.id)}" title="${escapeHtml(t(tab.label(extCtx)))}" aria-label="${escapeHtml(t(tab.label(extCtx)))}" type="button"><span class="qp-nav-label">${escapeHtml(t(tab.label(extCtx)))}</span></button>`
+        `<button class="lg-topbar-chip qp-nav-item ${desktopTab === tab.id ? "active" : ""}" data-desktop-tab="${escapeHtml(tab.id)}" title="${escapeHtml(t(tab.label(extCtx)))}" aria-label="${escapeHtml(t(tab.label(extCtx)))}" type="button"><span class="qp-nav-ext-icon" aria-hidden="true">${escapeHtml(t(tab.label(extCtx)).slice(0, 1))}</span><span class="qp-nav-label">${escapeHtml(t(tab.label(extCtx)))}</span></button>`
     )
     .join("");
   const acct = state.cloudAccount;
@@ -4870,15 +4866,7 @@ function renderQpSidebar(state: ManagerSnapshot): string {
     ? `<button id="open-account-btn" class="glass-account-pill qp-account" title="${tHtml("登录或注册叠号账号")}" type="button"><span class="glass-account-icon">${ICON_ME}</span><span class="qp-nav-label">${tHtml("登录")}</span></button>`
     : `<button id="open-account-btn" class="glass-account-pill qp-account is-logged-in" title="${tHtml("管理叠号账号：{0}", acctName)}" type="button"><span class="glass-account-avatar">${escapeHtml(initial)}</span><span class="glass-account-name qp-nav-label">${escapeHtml(acctName)}</span>${isPro ? `<span class="account-pro-badge qp-nav-label">PRO</span>` : ""}</button>`;
   return `
-    <aside class="qp-sidebar" data-wx-drag="1" aria-label="${tHtml("主导航")}">
-      <div class="qp-brand" data-wx-drag="1">
-        <span class="glass-topbar-brand" title="${tHtml("叠号")}">${renderAppLogoSvg("glass-topbar-brand-img")}</span>
-        <span class="qp-brand-text qp-nav-label">
-          <span class="qp-brand-name">${tHtml("叠号")}</span>
-          <span class="qp-brand-sub">${tHtml("多账号工作台")}</span>
-        </span>
-        ${renderRailToggleButton("qp-brand-collapse-btn", true)}
-      </div>
+    <aside class="qp-sidebar is-collapsed is-compact" data-wx-drag="1" aria-label="${tHtml("主导航")}">
       <button id="glass-cmd-palette-btn" class="glass-cmd-pill qp-command" title="${tHtml("打开快速命令与搜索")}" type="button">
         <span class="qp-command-icon">${ICON_SEARCH}</span>
         <span class="qp-nav-label qp-command-label">${tHtml("命令与搜索")}</span>
@@ -5800,15 +5788,6 @@ function renderDesktopNotesTab(state: ManagerSnapshot, query: string): string {
   `;
 }
 
-// 平台栏折叠/展开：展开时在平台栏底部，隐藏时在账号栏底部
-// （账号栏折叠窄条时在窄条底部）。图标用侧栏面板形，与账号栏自身的
-// chevron 折叠钮区分；箭头/title 随平台栏显隐变化。
-function renderRailToggleButton(extraClass: string, iconOnly = false): string {
-  const visible = desktopSidebarLayout.railVisible;
-  const label = visible ? "折叠左导航" : "展开左导航";
-  return `<button class="${extraClass} wx-rail-toggle-btn ${visible ? "active" : ""}" data-toggle-desktop-pane="rail" title="${tHtml(label)}" aria-label="${tHtml(label)}" aria-pressed="${visible}" type="button"><svg class="qp-collapse-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" fill="currentColor" opacity="0.08"/><path d="M6 4h3.5v16H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z" fill="currentColor" opacity="0.22"/><rect x="3" y="4" width="18" height="16" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M9.5 4v16" stroke="currentColor" stroke-width="1.7"/><path d="${visible ? "M16.8 9.2 14.2 12l2.6 2.8M13.4 9.2 10.8 12l2.6 2.8" : "M13.2 9.2 15.8 12l-2.6 2.8M16.6 9.2l2.6 2.8-2.6 2.8"}" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>${iconOnly ? "" : `<span class="qp-nav-label">${tHtml(visible ? "折叠" : "展开")}</span>`}</button>`;
-}
-
 function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInfo): string {
   if (!desktopSidebarLayout.listVisible) {
     // 折叠窄条：顶部平台 logo 钮（点开菜单选平台）+ 头像/状态点/额度环，
@@ -5873,12 +5852,13 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
     }`;
     // 平台菜单向左浮出覆盖左导航（管理器 DOM 区），不伸到右侧原生
     // 账号 WebView 上方被盖住；菜单宽度按左导航+窄条可用宽自适应，
-    // 双折叠（左导航 68 + 窄条 64）时收窄为紧凑版（隐藏账号数）。
-    // 菜单只为选平台，不必铺满左导航+窄条：固定收窄到 112px，
-    // 双折叠（68+64=132）时左右都留边距，完整显示不贴窗边。
+    // 双折叠（左导航 52 + 窄条 64）时收窄为紧凑版（隐藏账号数）。
+    // 菜单只为选平台，不必铺满左导航+窄条：上限 104px。
+    // 双折叠（52+64=116）时右缘距网页 2px、左缘距窗边 10px，
+    // 完整显示且不伸到原生网页上方；短名比旧 96px 多 8px 可用宽。
     const miniMenuWidth = Math.min(
-      112,
-      getEffectiveRailWidth() + DESKTOP_LIST_MINI_W - 20
+      104,
+      getEffectiveRailWidth() + DESKTOP_LIST_MINI_W - 12
     );
     const miniChevronSvg = `<svg class="qp-mini-platform-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`;
     const miniCheckSvg = `<svg class="qp-platform-check" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
@@ -5920,9 +5900,9 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
         : "";
     return `
     <section class="middle-column wx-middle-col wx-mini-col">
-      <button class="wx-mini-expand" data-toggle-desktop-pane="list" title="${tHtml("展开左侧列表")}" aria-label="${tHtml("展开左侧列表")}" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
       ${miniPlatformHtml}
       <div class="wx-mini-list account-list">${entriesHtml}${items}<button class="wx-mini-acc wx-mini-add" data-mini-add-account="1" title="${tHtml("添加新账号")}" aria-label="${tHtml("添加新账号")}" type="button">${ICON_USER_PLUS}</button></div>
+      <div class="qp-list-footer qp-list-footer-mini"><button class="wx-mini-expand" data-toggle-desktop-pane="list" title="${tHtml("展开账号栏")}" aria-label="${tHtml("展开账号栏")}" type="button"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button></div>
       
     </section>`;
   }
@@ -5984,7 +5964,6 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
     <section class="middle-column wx-middle-col">
       ${showPlatformStrip ? renderDesktopLeftRail(state) : ""}
       <div class="wx-search-bar" data-wx-drag="1">
-        <button class="wx-plus-btn wx-list-collapse-btn" data-toggle-desktop-pane="list" title="${tHtml("收起左侧列表")}" aria-label="${tHtml("收起左侧列表")}" aria-expanded="true" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 6 9 12 15 18"/></svg></button>
         <div class="wx-search-box">
           <span class="wx-search-icon">${ICON_SEARCH}</span>
           <input id="desktop-search-input" class="wx-search-input" type="text" placeholder="${placeholder}" value="${escapeHtml(desktopSearchQuery)}" autocomplete="off" />
@@ -6002,6 +5981,7 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
       <div class="wx-list-scroll account-list">
         ${bodyHtml}
       </div>
+      <div class="qp-list-footer"><button class="wx-list-collapse-btn" data-toggle-desktop-pane="list" title="${tHtml("收起账号栏")}" aria-label="${tHtml("收起账号栏")}" aria-expanded="true" type="button"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 6 9 12 15 18"/></svg><span>${tHtml("收起账号栏")}</span></button></div>
     </section>
   `;
 }
@@ -6335,6 +6315,136 @@ function renderDesktopLeftStageSplitBtn(): string {
   return "";
 }
 
+// 顶栏数值高亮（Nora 2027-01-02）：只数字（含小数/日期/时刻/%）
+// 用主题色突出，标签等其他文字保持正常主/次色；节点名单独高亮。
+function highlightTopbarNumbers(text: string): string {
+  return escapeHtml(text).replace(
+    /[0-9０-９]+(?:[.,:/-][0-9０-９]+)*%?/g,
+    (m) => `<span class="qp-topbar-num">${m}</span>`
+  );
+}
+
+// 全宽顶栏（Nora 2027-01-02 选 A 精致文字行）：横贯窗口顶边，
+// 左 logo+应用名，中间当前账号信息居中（无药丸、圆点分隔；只数字
+// 与节点名主题色突出，其他文字正常主/次色），右操作钮+窗口钮；
+// 下方才是固定 52 左导航+账号栏+网页。
+// 顶栏空白区可拖拽窗口（data-wx-drag，按钮自动排除）；网页 bounds
+// 的 topOffset 实测顶栏底边，stage 左边不变。
+function renderQpTopbar(
+  state: ManagerSnapshot,
+  provider: ProviderInfo,
+  isGroupsView: boolean
+): string {
+  const extTab = findDesktopExtensionTab(desktopTab);
+  const switchingKey = effectiveSwitchingKey(state);
+  const activeAcc = !isGroupsView ? findAccountRecord(state, state.activeAccount) : undefined;
+  const isWebViewStage =
+    !extTab &&
+    !isGroupsView &&
+    Boolean(activeAcc) &&
+    !usesNativeDirectStage(activeAcc) &&
+    !switchingKey &&
+    state.conflicts.length === 0;
+  const drawerOpen = canShowDesktopDrawer();
+  let centerHtml = "";
+  let actionsHtml = "";
+  if (isWebViewStage && activeAcc) {
+    const quotaState = resolveQuotaState(activeAcc);
+    const presence = resolveAccountPresence(state, activeAcc);
+    const poolSummary = resolveAccountPoolSummary(state, activeAcc);
+    const accProvider =
+      state.providers.find((p) => p.id === activeAcc.providerId) ?? provider;
+    const usedText = activeAcc.quotaText ? tBackend(activeAcc.quotaText) : "";
+    const extraText = activeAcc.quotaDetail
+      ? (formatShortExtraText(activeAcc.quotaDetail, quotaState.extraDepleted) ?? "")
+      : "";
+    const resetText = activeAcc.quotaDetail
+      ? formatShortResetText(activeAcc.quotaDetail.planSubtext ?? null)
+      : "";
+    const routeText = poolSummary
+      ? poolSummary.pinnedNodeName
+        ? `${poolSummary.poolName} · ${poolSummary.pinnedNodeName}`
+        : poolSummary.poolName
+      : activeAcc.proxyUrl
+        ? t("独立代理")
+        : t("直连");
+    const supportsLightweight =
+      activeAcc.providerId === "xiaodou" ||
+      ((activeAcc.providerId === "hark" || activeAcc.providerId === "muse") &&
+        (activeAcc.authState === "authenticated" || Boolean(activeAcc.lightweightChat)));
+    const modeHtml = supportsLightweight
+      ? `<span class="wx-mode-seg qp-topbar-mode" role="group" aria-label="${tHtml("对话模式切换")}"><button class="wx-mode-opt" data-provider-id="${escapeHtml(activeAcc.providerId)}" data-toggle-lightweight-uuid="${escapeHtml(activeAcc.uuid)}" data-lightweight-enabled="0" title="${tHtml("切换到轻量原生协议对话")}" type="button">${tHtml("⚡ 协议")}</button><span class="wx-mode-opt active">${tHtml("网页")}</span></span>`
+      : "";
+    const sep = `<span class="qp-topbar-sep" aria-hidden="true">·</span>`;
+    const parts: string[] = [
+      `<span class="wx-hdr-presence ${presence.state}" title="${escapeHtml(presence.label)}"></span><span class="qp-topbar-account">${escapeHtml(localizeAccountAlias(activeAcc.alias))}</span><span class="qp-topbar-platform">${escapeHtml(localizeProviderShortName(accProvider))}</span>`,
+    ];
+    if (presence.state === "limited") {
+      parts.push(
+        `<button class="wx-limit-switch-btn" data-smart-switch-provider="${escapeHtml(activeAcc.providerId)}" type="button" title="${tHtml("当前账号已达限额，点击智能切到有余量的账号")}">${tHtml("已限额{0} · 智能切号", presence.resetText ? ` · ${escapeHtml(presence.resetText)}` : "")}</button>`
+      );
+    } else if (usedText) {
+      parts.push(
+        `<span class="qp-topbar-used ${quotaState.status}" title="${escapeHtml([usedText, resetText].filter(Boolean).join(" · "))}">${highlightTopbarNumbers(usedText)}</span>`
+      );
+    }
+    if (resetText && presence.state !== "limited") {
+      parts.push(`<span class="qp-topbar-dim qp-topbar-reset">${highlightTopbarNumbers(resetText)}</span>`);
+    }
+    if (extraText) {
+      parts.push(
+        `<span id="wx-quota-topbar-detail" class="qp-topbar-extra${quotaState.extraDepleted ? " is-depleted" : ""}" aria-live="polite" title="${escapeHtml(extraText)}">${highlightTopbarNumbers(extraText)}</span>`
+      );
+    } else {
+      parts.push(`<span id="wx-quota-topbar-detail" class="qp-topbar-extra" aria-live="polite"></span>`);
+    }
+    const routeHtml = poolSummary?.pinnedNodeName
+      ? `${escapeHtml(poolSummary.poolName)} · <span class="qp-topbar-node">${escapeHtml(poolSummary.pinnedNodeName)}</span>`
+      : escapeHtml(routeText);
+    parts.push(`<span class="qp-topbar-dim qp-topbar-route" title="${escapeHtml(routeText)}">${routeHtml}</span>`);
+    if (modeHtml) parts.push(modeHtml);
+    centerHtml = parts.join(sep);
+    actionsHtml = `
+      ${presence.state === "offline" ? `<button class="wx-hdr-btn icon-only danger" data-provider-id="${escapeHtml(activeAcc.providerId)}" data-remove-uuid="${escapeHtml(activeAcc.uuid)}" type="button" title="${tHtml("移除该账号")}">${ICON_TRASH}</button>` : ""}
+      <button class="wx-hdr-btn icon-only" data-provider-id="${escapeHtml(activeAcc.providerId)}" data-reload-uuid="${escapeHtml(activeAcc.uuid)}" type="button" title="${tHtml("刷新网页")}">${ICON_REFRESH}</button>
+      <button id="desktop-drawer-toggle-btn" class="wx-hdr-btn icon-only ${drawerOpen ? "active" : ""}" type="button" title="${drawerOpen ? t("收起详情面板") : t("展开详情面板")}">${ICON_MORE_DOTS}</button>
+      ${renderDesktopLeftStageSplitBtn()}`;
+  } else {
+    const extCtx = extTab ? buildDesktopExtensionContext(state) : null;
+    const group = isGroupsView
+      ? (state.groupChats.find((g) => g.id === state.activeGroupId) ?? state.groupChats[0])
+      : undefined;
+    const contextTitle = extTab && extCtx
+      ? t(extTab.label(extCtx))
+      : group
+        ? group.name || t("多 AI 群聊")
+        : activeAcc
+          ? localizeAccountAlias(activeAcc.alias)
+          : desktopTab === "contacts"
+            ? t("通讯录")
+            : desktopTab === "pools"
+              ? t("代理池")
+              : desktopTab === "notes"
+                ? t("笔记本")
+                : t("聊天");
+    centerHtml = `<span class="qp-topbar-context">${escapeHtml(contextTitle)}</span>`;
+    actionsHtml = renderDesktopLeftStageSplitBtn();
+  }
+  return `
+    <header class="qp-topbar" data-wx-drag="1">
+      <div class="qp-topbar-brand" data-wx-drag="1">
+        <span class="glass-topbar-brand" title="${tHtml("叠号")}">${renderAppLogoSvg("glass-topbar-brand-img")}</span>
+        <span class="qp-topbar-appname">${tHtml("叠号")}</span>
+      </div>
+      <div class="qp-topbar-center" data-wx-drag="1">${centerHtml}</div>
+      <div class="qp-topbar-actions">
+        ${actionsHtml}
+        ${renderWindowsCaptionControls(state.platform)}
+      </div>
+    </header>
+  `;
+}
+
 function renderDesktopStageArea(
   state: ManagerSnapshot,
   provider: ProviderInfo,
@@ -6348,7 +6458,6 @@ function renderDesktopStageArea(
         <div class="wx-stage-split">
           <div class="wx-stage-primary">
             ${extTab.renderStage(extCtx)}
-            ${renderWindowsCaptionControls(state.platform)}
           </div>
         </div>
       </main>
@@ -6369,112 +6478,10 @@ function renderDesktopStageArea(
     !usesNativeDirectStage(activeAcc) &&
     !switchingKey &&
     state.conflicts.length === 0;
-  const winControls = renderWindowsCaptionControls(state.platform);
-
   if (isWebViewStage && activeAcc) {
-    const quotaState = resolveQuotaState(activeAcc);
-    const presence = resolveAccountPresence(state, activeAcc);
-    const poolSummary = resolveAccountPoolSummary(state, activeAcc);
-    const routeLabel = poolSummary
-      ? poolSummary.pinnedNodeName
-        ? t("代理池: {0} · {1}", poolSummary.poolName, poolSummary.pinnedNodeName)
-        : t("代理池: {0}", poolSummary.poolName)
-      : activeAcc.proxyUrl
-        ? t("独立代理")
-        : "";
-    const supportsLightweight =
-      activeAcc.providerId === "xiaodou" ||
-      ((activeAcc.providerId === "hark" || activeAcc.providerId === "muse") &&
-        (activeAcc.authState === "authenticated" || Boolean(activeAcc.lightweightChat)));
-    const modeHtml = supportsLightweight
-      ? `
-        <div class="wx-mode-seg" role="group" aria-label="${tHtml("对话模式切换")}">
-          <button class="wx-mode-opt" data-provider-id="${escapeHtml(activeAcc.providerId)}" data-toggle-lightweight-uuid="${escapeHtml(activeAcc.uuid)}" data-lightweight-enabled="0" title="${tHtml("切换到轻量原生协议对话")}" type="button">${tHtml("⚡ 协议")}</button>
-          <span class="wx-mode-opt active">${tHtml("网页")}</span>
-        </div>
-      `
-      : `<span class="wx-stage-mode-pill webview">${tHtml("网页隔离")}</span>`;
-    // 舞台头信息排序：重要信息靠前突出（账号名 → 已使用 → 额外额度），
-    // 次要信息弱化靠后（重置时间 · 代理池）；数据来源与原先一致，只重排。
-    const usedText = activeAcc.quotaText ? tBackend(activeAcc.quotaText) : "";
-    const extraText = activeAcc.quotaDetail
-      ? (formatShortExtraText(activeAcc.quotaDetail, quotaState.extraDepleted) ?? "")
-      : "";
-    const resetText = activeAcc.quotaDetail
-      ? formatShortResetText(activeAcc.quotaDetail.planSubtext ?? null)
-      : "";
-    // 0.9.6.5 舞台头与账号卡片同逻辑：已使用+重置强相关同药丸。
-    // 0.9.6.7 代理信息从额外药丸里拆出，单独成药丸分组：
-    // [已使用 · 重置] [额外词元] [池名 · 节点高亮]（0.9.6.10 去掉“代理池”三字），不再用方括号。
-    const usedWithResetText = [usedText, resetText].filter(Boolean).join(" · ");
-    const routePillInner = poolSummary
-      ? `<span class="wx-stage-proxy-pool">${escapeHtml(poolSummary.poolName)}</span>${
-          poolSummary.pinnedNodeName
-            ? `<span class="wx-stage-proxy-sep" aria-hidden="true">·</span><span class="wx-stage-node-name">${escapeHtml(poolSummary.pinnedNodeName)}</span>`
-            : ""
-        }`
-      : `<span class="wx-stage-proxy-pool">${activeAcc.proxyUrl ? tHtml("独立代理") : tHtml("直连")}</span>`;
-    const routePillHtml = `<span class="wx-stage-proxy-pill" title="${escapeHtml(routeLabel || t("直连"))}"><span class="wx-stage-pill-glyph is-proxy" aria-hidden="true">${ICON_STAGE_GLOBE}</span>${routePillInner}</span>`;
-    // 舞台头直观化：已使用带迷你进度条（百分比来自额度详情，
-    // 无详情时从文案解析，再退到剩余百分比换算），一眼看用量。
-    const usedPctRaw =
-      typeof activeAcc.quotaDetail?.planUsedPercent === "number"
-        ? activeAcc.quotaDetail.planUsedPercent
-        : (() => {
-            const m = usedText.match(/(\d+(?:\.\d+)?)\s*%/);
-            if (m) return Number(m[1]);
-            return typeof activeAcc.quotaPercent === "number"
-              ? 100 - activeAcc.quotaPercent
-              : null;
-          })();
-    const usedPct =
-      usedPctRaw === null || !Number.isFinite(usedPctRaw)
-        ? null
-        : Math.max(0, Math.min(100, usedPctRaw));
-    const usedPillInner = `<span class="wx-stage-pill-glyph is-used" aria-hidden="true">${ICON_STAGE_GAUGE}</span><span class="wx-stage-pill-main">${escapeHtml(usedText)}</span>${
-      usedPct !== null
-        ? `<span class="wx-stage-used-track" aria-hidden="true"><span class="wx-stage-used-fill" style="width:${usedPct}%"></span></span>`
-        : ""
-    }${
-      resetText
-        ? `<span class="wx-stage-pill-sub"><span class="wx-stage-pill-glyph is-clock" aria-hidden="true">${ICON_STAGE_CLOCK}</span>${escapeHtml(resetText)}</span>`
-        : ""
-    }`;
+    // 账号信息/操作钮已迁全宽顶栏（renderQpTopbar），舞台只剩网页挂载区。
     return `
       <main class="wx-stage wx-stage-webview">
-        <header class="wx-stage-header" data-wx-drag="1">
-          <div class="wx-stage-header-spacer" aria-hidden="true"></div>
-          <div class="wx-stage-title-wrap" data-wx-drag="1">
-            ${renderDesktopPaneToggleGroup()}
-            <span class="wx-hdr-presence ${presence.state}" title="${escapeHtml(presence.label)}"></span>
-            <span class="wx-stage-title">${escapeHtml(localizeAccountAlias(activeAcc.alias))}</span>
-            ${
-              presence.state === "limited"
-                ? `<button class="wx-limit-switch-btn" data-smart-switch-provider="${escapeHtml(activeAcc.providerId)}" type="button" title="${tHtml("当前账号已达限额，点击智能切到有余量的账号")}">${tHtml("已限额{0} · 智能切号", presence.resetText ? ` · ${escapeHtml(presence.resetText)}` : "")}</button>`
-                : usedWithResetText
-                  ? `<span class="wx-stage-primary-info is-used ${quotaState.status}" title="${escapeHtml(usedWithResetText)}">${usedPillInner}</span>`
-                  : ""
-            }
-            <div id="wx-quota-topbar-detail" class="wx-quota-topbar-detail wx-stage-primary-info is-extra${quotaState.extraDepleted ? " is-depleted" : ""}" aria-live="polite">${
-              extraText
-                ? `<span class="wx-stage-pill-glyph is-extra" aria-hidden="true">${ICON_STAGE_EXTRA}</span><span class="wx-qtd-extra" title="${escapeHtml(extraText)}">${escapeHtml(extraText)}</span>`
-                : ""
-            }</div>
-            ${routePillHtml}
-            ${modeHtml}
-          </div>
-          <div class="wx-stage-actions">
-            ${
-              presence.state === "offline"
-                ? `<button class="wx-hdr-btn icon-only danger" data-provider-id="${escapeHtml(activeAcc.providerId)}" data-remove-uuid="${escapeHtml(activeAcc.uuid)}" type="button" title="${tHtml("移除该账号")}">${ICON_TRASH}</button>`
-                : ""
-            }
-            <button class="wx-hdr-btn icon-only" data-provider-id="${escapeHtml(activeAcc.providerId)}" data-reload-uuid="${escapeHtml(activeAcc.uuid)}" type="button" title="${tHtml("刷新网页")}">${ICON_REFRESH}</button>
-            <button id="desktop-drawer-toggle-btn" class="wx-hdr-btn icon-only ${drawerOpen ? "active" : ""}" type="button" title="${drawerOpen ? t("收起详情面板") : t("展开详情面板")}">${ICON_MORE_DOTS}</button>
-            ${renderDesktopLeftStageSplitBtn()}
-            ${winControls}
-          </div>
-        </header>
         <div class="wx-stage-split">
           <div class="wx-webview-mount-hole"></div>
           ${drawerOpen ? renderDesktopDetailDrawer(state, provider, false) : ""}
@@ -6482,7 +6489,6 @@ function renderDesktopStageArea(
       </main>
     `;
   }
-
   const hasTarget = isGroupsView ? Boolean(activeGroup) : Boolean(stageTargetAcc || stageTargetExt);
   const stageBodyHtml = isGroupsView ? renderGroupRightStage(state) : renderRightStage(state, provider);
   const splitCornerBtn = renderDesktopLeftStageSplitBtn();
@@ -6499,7 +6505,6 @@ function renderDesktopStageArea(
       <div class="wx-stage-split">
         <div class="wx-stage-primary ${drawerCornerBtn && splitCornerBtn ? "has-split-corner-btn" : ""}">
           ${stageBodyHtml}
-          ${winControls}
           ${cornerActionsHtml}
         </div>
         ${drawerOpen && hasTarget && state.conflicts.length === 0 ? renderDesktopDetailDrawer(state, provider, isGroupsView) : ""}
@@ -16784,10 +16789,10 @@ function renderNow(): void {
           <div class="lg-blob lg-blob-2"></div>
           <div class="lg-blob lg-blob-3"></div>
         </div>
-        <div class="wx-top-edge-drag" data-wx-drag="1" aria-hidden="true"></div>
+        ${renderQpTopbar(snapshot, provider, isGroupsView)}
+        <div class="qp-shell-body">
         ${renderQpSidebar(snapshot)}
         <div class="qp-workspace">
-        ${!splitLeftVisible ? `<div class="qp-win-overlay">${renderWindowsCaptionControls(snapshot.platform)}</div>` : ""}
         <div class="wx-workspace-body qp-workspace-body">
           ${!fullWidthExtStage && splitLeftVisible ? renderDesktopMiddleColumn(snapshot, provider) : ""}
           ${splitLeftVisible ? renderDesktopStageArea(snapshot, provider, isGroupsView) : ""}
@@ -16822,6 +16827,7 @@ function renderNow(): void {
                 })()
               : ""
           }
+        </div>
         </div>
         </div>
         ${renderDesktopControlFloatingBar()}
@@ -18570,9 +18576,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     btn.addEventListener("click", (ev) => {
       ev.stopPropagation();
       const pane = btn.dataset.toggleDesktopPane;
-      if (pane === "rail") {
-        desktopSidebarLayout.railVisible = !desktopSidebarLayout.railVisible;
-      } else if (pane === "list") {
+      if (pane === "list") {
         desktopSidebarLayout.listVisible = !desktopSidebarLayout.listVisible;
         desktopListAutoExpandedForTab = false;
       } else {

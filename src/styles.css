@@ -18749,3 +18749,208 @@ code, pre, kbd, samp { font-family: var(--font-mono); }
 }
 /* 栏宽拖拽手柄已删除，残留样式不再命中任何元素 */
 .wx-desktop.qp-shell .wx-col-resizer { display: none !important; }
+
+/* =====================================================================
+   左导航固定 68px 图标窄条（Nora 2027-01-02：只固定左导航）。
+   不再展开、删左导航折叠钮；账号栏 324 仍可折叠 64，
+   其折叠/展开钮统一移到账号栏底部（两态同处底部操作区，
+   与左导航底部主题/设置同节奏），顶部搜索栏不再放折叠钮。
+   ===================================================================== */
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed {
+  padding: 14px 12px 12px;
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-brand {
+  flex-direction: row; align-items: center; justify-content: center;
+  width: 100%; padding: 2px 0 10px; min-height: 48px;
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-brand .glass-topbar-brand-img {
+  width: 38px; height: 38px; border-radius: 11px;
+}
+.wx-desktop.qp-shell .qp-nav-ext-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 21px; height: 21px; flex: 0 0 auto;
+  font-size: 13px; font-weight: 750; line-height: 1;
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-update {
+  width: 44px; height: 36px; padding: 0; font-size: 11px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+/* 账号栏底部折叠/展开区：展开态右对齐带文字，窄条态居中图标 */
+.wx-desktop.qp-shell .qp-list-footer {
+  order: 4; flex: 0 0 44px; height: 44px;
+  display: flex; align-items: center; justify-content: flex-end;
+  padding: 0 10px; border-top: 1px solid var(--border);
+}
+.wx-desktop.qp-shell .qp-list-footer .wx-list-collapse-btn {
+  display: inline-flex !important; align-items: center; gap: 4px;
+  height: 32px; padding: 0 10px; flex: 0 0 auto !important;
+  border: 1px solid transparent; border-radius: 9px;
+  background: transparent; color: var(--text-sub);
+  font-size: 12.5px; cursor: pointer;
+}
+.wx-desktop.qp-shell .qp-list-footer .wx-list-collapse-btn:hover {
+  background: var(--nt-hover); color: var(--qp-accent);
+}
+.wx-desktop.qp-shell .qp-list-footer-mini {
+  width: 100%; justify-content: center; padding: 0;
+}
+.wx-desktop.qp-shell .qp-list-footer-mini .wx-mini-expand {
+  width: 40px; height: 32px; flex-basis: 32px; border-radius: 9px;
+}
+
+/* =====================================================================
+   全宽顶栏 A 精致文字行（Nora 2027-01-02）。
+   舞台头延伸到窗口顶边：左 logo+应用名，中间账号信息居中文字行
+   （无药丸、圆点分隔；只数字与节点名主题色突出，其他文字正常
+   主/次色），右操作钮+窗口钮。下方固定 52 左导航（品牌已移出）
+   + 账号栏（底部折叠钮）+ 网页。明暗共用变量，顶栏与栏位同色系。
+   ===================================================================== */
+.desktop-shell.wx-desktop.qp-shell { flex-direction: column; }
+.wx-desktop.qp-shell .qp-shell-body {
+  flex: 1 1 auto; min-height: 0; min-width: 0;
+  display: flex; flex-direction: row; align-items: stretch;
+}
+.wx-desktop.qp-shell .qp-topbar {
+  position: relative; z-index: 20;
+  flex: 0 0 52px; height: 52px;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  padding: 0 8px 0 14px;
+  background: linear-gradient(90deg, var(--qp-topbar-bg-a, var(--nt-rail)), var(--qp-topbar-bg-b, var(--nt-rail)) 55%, var(--qp-topbar-bg-a, var(--nt-rail)));
+  border-bottom: 1px solid var(--qp-topbar-border, var(--border));
+  user-select: none;
+}
+.wx-desktop.qp-shell .qp-topbar-brand {
+  display: flex; align-items: center; gap: 9px; min-width: 0;
+  justify-self: start;
+}
+.wx-desktop.qp-shell .qp-topbar-brand .glass-topbar-brand-img {
+  width: 30px; height: 30px; border-radius: 9px; display: block;
+}
+.wx-desktop.qp-shell .qp-topbar-appname {
+  font-size: 15px; font-weight: 750; letter-spacing: .04em;
+  color: var(--text-main); line-height: 1; white-space: nowrap;
+}
+.wx-desktop.qp-shell .qp-topbar-center {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  min-width: 0; max-width: 62vw; overflow: hidden; white-space: nowrap;
+  font-size: 12.5px; color: var(--text-sub);
+}
+.wx-desktop.qp-shell .qp-topbar-account {
+  font-size: 14.5px; font-weight: 700; color: var(--text-main);
+  letter-spacing: .01em; overflow: hidden; text-overflow: ellipsis;
+}
+.wx-desktop.qp-shell .qp-topbar-platform { font-size: 12px; color: var(--text-sub); }
+.wx-desktop.qp-shell .qp-topbar-sep { color: var(--border-strong); font-weight: 700; }
+.wx-desktop.qp-shell .qp-topbar-used,
+.wx-desktop.qp-shell .qp-topbar-extra { color: var(--text-sub); }
+.wx-desktop.qp-shell .qp-topbar-num,
+.wx-desktop.qp-shell .qp-topbar-node {
+  color: var(--qp-accent); font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.wx-desktop.qp-shell .qp-topbar-used.low .qp-topbar-num { color: #d98a1f; }
+.wx-desktop.qp-shell .qp-topbar-used.critical .qp-topbar-num,
+.wx-desktop.qp-shell .qp-topbar-extra.is-depleted .qp-topbar-num { color: var(--danger); }
+.wx-desktop.qp-shell .qp-topbar-mode .wx-mode-opt.active { color: var(--text-main); }
+.wx-desktop.qp-shell .qp-topbar-extra:empty { display: none; }
+.wx-desktop.qp-shell .qp-topbar-dim { color: var(--text-sub); }
+.wx-desktop.qp-shell .qp-topbar-route { max-width: 22vw; overflow: hidden; text-overflow: ellipsis; }
+.wx-desktop.qp-shell .qp-topbar-context {
+  font-size: 13.5px; font-weight: 650; color: var(--text-main);
+}
+.wx-desktop.qp-shell .qp-topbar-mode { flex: 0 0 auto; }
+.wx-desktop.qp-shell .qp-topbar-actions {
+  display: inline-flex; align-items: center; gap: 4px; justify-self: end;
+}
+.wx-desktop.qp-shell .qp-topbar-actions .wx-win-controls { margin-left: 8px; }
+.wx-desktop.qp-shell .qp-sidebar { padding-top: 12px; }
+.wx-desktop.qp-shell.is-windows .wx-stage-corner-actions { right: 10px; }
+@media (max-width: 1100px) {
+  .wx-desktop.qp-shell .qp-topbar-reset,
+  .wx-desktop.qp-shell .qp-topbar-route { display: none; }
+}
+@media (max-width: 860px) {
+  .wx-desktop.qp-shell .qp-topbar-platform,
+  .wx-desktop.qp-shell .qp-topbar-extra { display: none; }
+  .wx-desktop.qp-shell .qp-topbar-appname { display: none; }
+}
+
+/* =====================================================================
+   左导航再收窄至 52px（Nora 2027-01-02）。
+   logo 已移入全宽顶栏，左导航只承载图标入口：左 6px、右 5px+1px 边框，
+   命中区统一 40px，图标居中；账号栏与网页 bounds 仍实测同步，
+   左区总宽变为 52+324=376（账号折叠时 52+64=116），网页多 16px。
+   ===================================================================== */
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed {
+  padding: 12px 5px 10px 6px;
+  align-items: center;
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-primary-nav,
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-sidebar-footer,
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-footer-row {
+  width: 100%;
+  align-items: center;
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-command,
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-nav-item,
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-platform-nav .wx-rail-btn,
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-util-row .qp-util-btn,
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-theme-cycle {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  justify-content: center;
+  padding: 0;
+  border-radius: 11px;
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-sync {
+  width: 40px;
+  height: 36px;
+  flex: 0 0 36px;
+  justify-content: center;
+  padding: 0;
+  border-radius: 11px;
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-account {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  justify-content: center;
+  padding: 0;
+  border-radius: 11px;
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-update {
+  width: 40px;
+  height: 36px;
+  flex: 0 0 36px;
+  padding: 0;
+  border-radius: 11px;
+}
+.wx-desktop.qp-shell .qp-sidebar.is-collapsed .qp-nav-item .wx-chip-unread {
+  top: -4px;
+  right: -4px;
+}
+
+/* 平台下拉宽度随 52px 左导航复核：
+   展开态菜单只占账号栏内触发钮宽度并内收 2px，右缘距网页至少
+   12px（有分类配置钮时约 50px）；折叠窄条菜单 104px、右距网页
+   2px、左距窗边 10px。两态都不溢出管理器区、不盖原生网页。 */
+.wx-desktop.qp-shell .qp-platform-dropdown { min-width: 0; }
+.wx-desktop.qp-shell .qp-platform-dropdown .qp-platform-menu {
+  box-sizing: border-box;
+  width: calc(100% - 2px);
+  max-width: calc(100% - 2px);
+  left: 0;
+  right: auto;
+}
+.wx-desktop.qp-shell .qp-platform-menu .qp-platform-item.wx-rail-btn {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+.wx-desktop.qp-shell .qp-mini-platform-menu {
+  box-sizing: border-box;
+  width: min(var(--qp-mini-menu-w, 104px), 104px);
+  max-width: 104px;
+  right: 1px;
+  left: auto;
+}
