@@ -2351,6 +2351,7 @@ function applyTheme(): void {
   void invoke("set_app_theme", {
     mode: themeMode,
     effectiveDark: effective === "dark",
+    accent: (() => { try { return appearanceConfig.accent; } catch { return null; } })(),
   }).catch(() => {});
 }
 
@@ -2601,12 +2602,14 @@ function updateAppearanceConfig(patch: Partial<AppearanceConfig>, rerender = tru
     // ignore storage errors
   }
   applyAppearance();
+  applyTheme();
   if (rerender && snapshot) {
     rerenderPreservingScroll();
   }
 }
 
 applyAppearance();
+applyTheme();
 
 // 0.9.6.5：明暗两态，不再跟随系统变化。
 
@@ -16487,6 +16490,101 @@ function renderGroupRightStage(state: ManagerSnapshot): string {
 
 let renderInProgress = false;
 let renderPendingAgain = false;
+
+
+// 上次聊天记录（0.9.6.12 底栏「聊天」直达）：网页账号返回列表后后端清
+// activeAccount，故前端专用记录，打开成功后写入。
+type MobileLastChat =
+  | { kind: "group"; groupId: string }
+  | { kind: "account"; providerId: string; uuid: string };
+const MOBILE_LAST_CHAT_KEY = "maam.mobile.lastChat.v1";
+function saveMobileLastChat(v: MobileLastChat): void {
+  try { localStorage.setItem(MOBILE_LAST_CHAT_KEY, JSON.stringify(v)); } catch {}
+}
+function loadMobileLastChat(): MobileLastChat | null {
+  try {
+    const raw = localStorage.getItem(MOBILE_LAST_CHAT_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as MobileLastChat;
+    if (v.kind === "group" && v.groupId) return v;
+    if (v.kind === "account" && v.providerId && v.uuid) return v;
+  } catch {}
+  return null;
+}
+
+// 移动端原生下拉替换（0.9.6.12）：接管 .wx-mobile 内所有 select，
+// 点击弹出贴合主题的底部选择抽屉；原 select 留在 DOM 作数据源，
+// 选中写回 value 并派发 input/change，现有监听零改动。桌面不启用。
+let mobileSelectSheetEl: HTMLElement | null = null;
+function closeMobileSelectSheet(): void {
+  mobileSelectSheetEl?.remove();
+  mobileSelectSheetEl = null;
+}
+function openMobileSelectSheet(select: HTMLSelectElement): void {
+  closeMobileSelectSheet();
+  const overlay = document.createElement("div");
+  overlay.className = "mobile-select-overlay";
+  const panel = document.createElement("div");
+  panel.className = "mobile-select-panel";
+  panel.innerHTML = `<div class="mobile-select-handle"></div>`;
+  const list = document.createElement("div");
+  list.className = "mobile-select-list";
+  Array.from(select.options).forEach((opt) => {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "mobile-select-row" + (opt.selected ? " selected" : "");
+    row.disabled = opt.disabled;
+    row.innerHTML = `<span class="mobile-select-row-label"></span>${opt.selected ? '<span class="mobile-select-check">✓</span>' : ""}`;
+    row.querySelector(".mobile-select-row-label")!.textContent = opt.textContent ?? opt.value;
+    row.addEventListener("click", () => {
+      select.value = opt.value;
+      select.dispatchEvent(new Event("input", { bubbles: true }));
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      closeMobileSelectSheet();
+      syncMobileSelectTrigger(select);
+    });
+    list.appendChild(row);
+  });
+  panel.appendChild(list);
+  overlay.appendChild(panel);
+  overlay.addEventListener("click", (ev) => {
+    if (ev.target === overlay) closeMobileSelectSheet();
+  });
+  document.body.appendChild(overlay);
+  mobileSelectSheetEl = overlay;
+  list.querySelector(".mobile-select-row.selected")?.scrollIntoView({ block: "center" });
+}
+function syncMobileSelectTrigger(select: HTMLSelectElement): void {
+  const btn = select.nextElementSibling as HTMLElement | null;
+  if (!btn?.classList.contains("mobile-select-trigger")) return;
+  const label = btn.querySelector(".mobile-select-trigger-label");
+  if (label) label.textContent = select.selectedOptions[0]?.textContent ?? select.value;
+  (btn as HTMLButtonElement).disabled = select.disabled;
+}
+function enhanceMobileSelects(): void {
+  if (!snapshot || !isMobilePlatform(snapshot.platform)) return;
+  document.querySelectorAll<HTMLSelectElement>(".wx-mobile select").forEach((select) => {
+    if (select.dataset.mobileEnhanced === "1") {
+      syncMobileSelectTrigger(select);
+      return;
+    }
+    select.dataset.mobileEnhanced = "1";
+    select.classList.add("mobile-select-hidden");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `mobile-select-trigger ${select.className.replace("mobile-select-hidden", "")}`;
+    btn.innerHTML = `<span class="mobile-select-trigger-label"></span><span class="mobile-select-chevron">▾</span>`;
+    select.after(btn);
+    syncMobileSelectTrigger(select);
+    btn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (!select.disabled) openMobileSelectSheet(select);
+    });
+  });
+}
+
+
 function render(): void {
   // 防同步重入：render 过程中被事件再次触发时只合并为一次补渲染，
   // 避免主线程被 render→事件→render 循环占满导致界面卡死。
@@ -16671,8 +16769,12 @@ function renderNow(): void {
           <div class="mobile-im-body">${mobileBodyHtml}</div>
           <nav class="mobile-bottom-nav" data-lg-lens-axis="x" aria-label="${tHtml("主导航")}">
             <button class="mobile-nav-item ${mobileTab === "messages" ? "active" : ""}" data-mobile-tab="messages" type="button">
-              <span class="mobile-nav-icon">${ICON_CHAT_BUBBLE}${unreadTotal > 0 ? renderUnreadBadgeHtml(unreadTotal, "wx-unread-badge mobile-nav-badge") : anyGroupNeedsAuth ? `<span class="warn-dot" aria-hidden="true"></span>` : ""}</span>
-              <span class="mobile-nav-label">${tHtml("消息")}</span>
+              <span class="mobile-nav-icon">${ICON_CONTACTS}${unreadTotal > 0 ? renderUnreadBadgeHtml(unreadTotal, "wx-unread-badge mobile-nav-badge") : anyGroupNeedsAuth ? `<span class="warn-dot" aria-hidden="true"></span>` : ""}</span>
+              <span class="mobile-nav-label">${tHtml("账号")}</span>
+            </button>
+            <button class="mobile-nav-item" data-mobile-continue-chat="1" type="button">
+              <span class="mobile-nav-icon">${ICON_CHAT_BUBBLE}</span>
+              <span class="mobile-nav-label">${tHtml("聊天")}</span>
             </button>
             <button class="mobile-nav-item ${mobileTab === "contacts" ? "active" : ""}" data-mobile-tab="contacts" type="button">
               <span class="mobile-nav-icon">${ICON_CONTACTS}</span>
@@ -16759,6 +16861,7 @@ function renderNow(): void {
   }
 
   bindEvents(snapshot, provider);
+  enhanceMobileSelects();
   if (!isMobilePlatform(snapshot.platform) && modal.kind !== "none") {
     // 弹窗打开期间停掉液态透镜弹簧动画与 goo 滤镜重绘，降低 CPU 占用。
     detachAllLiquidLens();
@@ -16795,7 +16898,7 @@ function renderNow(): void {
       {
         axis: "x",
         goo: false,
-        itemSelector: ".mobile-nav-item",
+        itemSelector: "[data-mobile-tab]",
         activeSelector: ".mobile-nav-item.active",
         iconSelector: ".mobile-nav-icon",
         onSelect: (el) => el.click(),
@@ -17576,6 +17679,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         : { providerId: targetPid, uuid }
     );
     if (ok && isMobilePlatform(state.platform)) {
+      saveMobileLastChat({ kind: "account", providerId: targetPid, uuid });
       const refreshed = snapshot?.accounts.find(
         (a) => a.providerId === targetPid && a.uuid === uuid
       );
@@ -17593,6 +17697,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     viewMode = "provider";
     const ok = await callCommand("switch_account", { providerId: pid, uuid: ext.id }, null);
     if (ok) {
+      saveMobileLastChat({ kind: "account", providerId: pid, uuid: ext.id });
       await setModal({ kind: "cue-auth", providerId: pid, uuid: ext.id });
     }
   };
@@ -17607,6 +17712,40 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       mobileGroupListOpen = true;
       render();
     });
+  });
+
+  document.querySelector<HTMLElement>("[data-mobile-continue-chat]")?.addEventListener("click", async () => {
+    if (modal.kind !== "none" || state.conflicts.length > 0) return;
+    const last = loadMobileLastChat();
+    if (last?.kind === "group" && state.groupChats.some((g) => g.id === last.groupId)) {
+      if (state.activeGroupId !== last.groupId) {
+        await callCommand("select_group_chat", { groupId: last.groupId }, null);
+      }
+      viewMode = "groups";
+      mobileGroupListOpen = false;
+      render();
+      return;
+    }
+    if (last?.kind === "account") {
+      const ext = findDirectExternalAgentById(state, last.uuid);
+      if (ext && (last.providerId === "api" || last.providerId === "cli")) {
+        await openExternalDirectSession(ext);
+        return;
+      }
+      if (state.accounts.some((a) => a.providerId === last.providerId && a.uuid === last.uuid)) {
+        await openAccountSession(last.providerId as ProviderId, last.uuid);
+        return;
+      }
+    }
+    // 回退：当前活跃群/账号
+    if (state.activeGroupId && state.groupChats.some((g) => g.id === state.activeGroupId)) {
+      viewMode = "groups";
+      mobileGroupListOpen = false;
+      render();
+      return;
+    }
+    const active = state.activeAccount;
+    if (active) await openAccountSession(active.providerId, active.uuid);
   });
 
   document.querySelectorAll<HTMLElement>("[data-toggle-qq-group]").forEach((head) => {
@@ -18912,6 +19051,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       if (!gid) return;
       clearUnreadForTarget(unreadKeyForGroup(gid));
       touchChatActivity(`group:${gid}`);
+      saveMobileLastChat({ kind: "group", groupId: gid });
       if (isMobilePlatform(state.platform)) {
         viewMode = "groups";
         mobileQuickMenuOpen = false;
@@ -29235,6 +29375,10 @@ function bindImChannelEvents(): void {
 
 (window as unknown as { __maamHandleAndroidBack?: () => boolean }).__maamHandleAndroidBack =
   (): boolean => {
+    if (mobileSelectSheetEl) {
+      closeMobileSelectSheet();
+      return true;
+    }
     if (mobileQuickMenuOpen) {
       mobileQuickMenuOpen = false;
       render();

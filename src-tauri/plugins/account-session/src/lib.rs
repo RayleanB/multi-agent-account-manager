@@ -14,6 +14,21 @@ tauri::ios_plugin_binding!(init_plugin_account_session);
 pub struct MobileSessionBridge<R: Runtime>(pub PluginHandle<R>);
 
 #[cfg(mobile)]
+#[derive(Debug, Clone, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct MobileSwitcherAccount {
+  pub provider_id: String,
+  pub provider_name: String,
+  pub uuid: String,
+  pub alias: String,
+  #[serde(default)]
+  pub quota_text: Option<String>,
+  #[serde(default)]
+  pub quota_percent: Option<u8>,
+  pub is_current: bool,
+}
+
+#[cfg(mobile)]
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenMobileAccountPayload {
@@ -32,6 +47,14 @@ pub struct OpenMobileAccountPayload {
   pub is_cold_start: bool,
   #[serde(default)]
   pub desktop_bridge_script: Option<String>,
+  #[serde(default)]
+  pub theme_dark: bool,
+  #[serde(default)]
+  pub theme_accent: Option<String>,
+  #[serde(default)]
+  pub switcher_accounts: Vec<MobileSwitcherAccount>,
+  #[serde(default)]
+  pub proxy_fingerprint: Option<String>,
 }
 
 #[cfg(mobile)]
@@ -124,6 +147,13 @@ pub enum MobileSessionEvent {
     raw_json: String,
     approved_by_user: bool,
   },
+  #[serde(rename_all = "camelCase")]
+  SwitchAccountRequested {
+    provider_id: String,
+    uuid: String,
+    switch_seq: u64,
+    view_instance_id: u64,
+  },
 }
 
 #[cfg(mobile)]
@@ -186,6 +216,24 @@ pub async fn set_ui_language(app: &AppHandle, english: bool) -> Result<(), Strin
     .await
     .map(|_| ())
     .map_err(|err| err.to_string())
+}
+
+#[cfg(target_os = "android")]
+pub async fn set_native_theme(
+  app: &AppHandle,
+  dark: bool,
+  accent: Option<String>,
+) -> Result<(), String> {
+  let bridge = app.state::<MobileSessionBridge<tauri::Wry>>();
+  bridge
+    .0
+    .run_mobile_plugin_async::<serde_json::Value>(
+      "setNativeTheme",
+      serde_json::json!({ "dark": dark, "accent": accent }),
+    )
+    .await
+    .map(|_| ())
+    .map_err(|e| e.to_string())
 }
 
 #[cfg(mobile)]

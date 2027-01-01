@@ -20,7 +20,7 @@ import androidx.webkit.WebViewCompat
 internal object RecentAccountPages : ComponentCallbacks2 {
     private const val MAX_ACCOUNT_PAGES = 2
     private const val IDLE_TIMEOUT_MS = 120_000L
-    private data class Entry(val view: WebView, val expiresAt: Long)
+    private data class Entry(val view: WebView, val expiresAt: Long, val fingerprint: String, val hasProxy: Boolean)
 
     private val pages = linkedMapOf<Pair<String, String>, Entry>()
     private val handler = Handler(Looper.getMainLooper())
@@ -56,16 +56,42 @@ internal object RecentAccountPages : ComponentCallbacks2 {
             runCatching { WebViewCompat.getProfile(view).name == spec.uuid }.getOrDefault(false)
     }
 
+    // 指纹由 Rust 按有效路由身份计算（代理配置/池候选/订阅 outbound/中转），
+    // 本地代理 URL 不变时上游换节点也能检出；为空一律不可复用。
+    fun fingerprint(spec: AndroidAccountSessionSpec): String = spec.proxyFingerprint.orEmpty()
+
+    // 停放的代理页被销毁后回调：全局代理 override 需随之清除。
+    var onProxyPageDiscarded: (() -> Unit)? = null
+
+    fun hasParkedProxyPage(): Boolean = pages.values.any { it.hasProxy }
+
+    // 打开新账号前销毁不匹配停放页（不同账号或指纹不同），
+    // 保证全局代理切换前旧代理页已销毁，不串出口。
+    fun discardMismatched(spec: AndroidAccountSessionSpec) {
+        val fp = fingerprint(spec)
+        val doomed = pages.entries.filter {
+            it.key != (spec.providerId to spec.uuid) || it.value.fingerprint != fp
+        }.map { it.key }
+        var proxyGone = false
+        for (key in doomed) {
+            val entry = pages.remove(key) ?: continue
+            if (entry.hasProxy) proxyGone = true
+            entry.view.destroy()
+        }
+        if (proxyGone && !hasParkedProxyPage()) onProxyPageDiscarded?.invoke()
+    }
+
     fun take(context: Context, spec: AndroidAccountSessionSpec): WebView? {
         if (!canRetain(context)) {
             trim(0)
             return null
         }
         trim(MAX_ACCOUNT_PAGES)
-        val view = pages.remove(spec.providerId to spec.uuid)?.view
+        val entry = pages.remove(spec.providerId to spec.uuid)
+        val view = entry?.view
         trim(MAX_ACCOUNT_PAGES - 1)
         if (view == null) return null
-        if (spec.isColdStart || !isReusable(view, spec)) {
+        if (spec.isColdStart || fingerprint(spec).isEmpty() || entry.fingerprint != fingerprint(spec) || !isReusable(view, spec)) {
             view.destroy()
             return null
         }
@@ -78,7 +104,7 @@ internal object RecentAccountPages : ComponentCallbacks2 {
             view.destroy()
             return
         }
-        if (!isReusable(view, spec)) {
+        if (fingerprint(spec).isEmpty() || !isReusable(view, spec)) {
             view.destroy()
             return
         }
@@ -91,20 +117,28 @@ internal object RecentAccountPages : ComponentCallbacks2 {
         context.baseContext = context.applicationContext
         val key = spec.providerId to spec.uuid
         pages.remove(key)?.view?.destroy()
-        pages[key] = Entry(view, SystemClock.elapsedRealtime() + IDLE_TIMEOUT_MS)
+        val idleMs = if (spec.proxyUrl.isNullOrBlank()) IDLE_TIMEOUT_MS else 300_000L
+        pages[key] = Entry(view, SystemClock.elapsedRealtime() + idleMs, fingerprint(spec), !spec.proxyUrl.isNullOrBlank())
         trim(MAX_ACCOUNT_PAGES)
     }
 
     fun discardProfile(uuid: String) {
-        pages.keys.filter { it.second == uuid }.forEach { pages.remove(it)?.view?.destroy() }
+        var proxyGone = false
+        pages.keys.filter { it.second == uuid }.forEach {
+            val entry = pages.remove(it) ?: return@forEach
+            if (entry.hasProxy) proxyGone = true
+            entry.view.destroy()
+        }
+        if (proxyGone && !hasParkedProxyPage()) onProxyPageDiscarded?.invoke()
     }
 
     fun discardAll() = trim(0)
 
     private fun discardView(view: WebView) {
         val key = pages.entries.firstOrNull { it.value.view === view }?.key ?: return
-        pages.remove(key)
+        val entry = pages.remove(key)
         view.destroy()
+        if (entry?.hasProxy == true && !hasParkedProxyPage()) onProxyPageDiscarded?.invoke()
     }
 
     private fun trim(limit: Int) {
@@ -117,7 +151,9 @@ internal object RecentAccountPages : ComponentCallbacks2 {
                 return
             }
             pages.remove(first.key)
+            val wasProxy = first.value.hasProxy
             first.value.view.destroy()
+            if (wasProxy && !hasParkedProxyPage()) onProxyPageDiscarded?.invoke()
         }
     }
 

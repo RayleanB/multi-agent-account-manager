@@ -1311,11 +1311,12 @@ async fn set_app_theme(
   webview: tauri::Webview,
   mode: String,
   effective_dark: bool,
+  accent: Option<String>,
 ) -> Result<(), String> {
   if webview.label() != "manager" {
     return Err("仅账号管理页可以切换应用主题".to_string());
   }
-  mgr.set_app_theme(&app, &mode, effective_dark).await
+  mgr.set_app_theme(&app, &mode, effective_dark, accent).await
 }
 
 #[tauri::command]

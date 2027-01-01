@@ -90,6 +90,23 @@ class SubscribeEventsArgs {
 }
 
 @InvokeArg
+class SwitcherAccountArg {
+    var providerId: String = ""
+    var providerName: String = ""
+    var uuid: String = ""
+    var alias: String = ""
+    var quotaText: String? = null
+    var quotaPercent: Int? = null
+    var isCurrent: Boolean = false
+}
+
+@InvokeArg
+class NativeThemeArgs {
+    var dark: Boolean = false
+    var accent: String? = null
+}
+
+@InvokeArg
 class OpenSessionArgs {
     var providerId: String = ""
     var providerName: String = ""
@@ -105,6 +122,10 @@ class OpenSessionArgs {
     var viewInstanceId: Long = 0L
     var isColdStart: Boolean = false
     var desktopBridgeScript: String? = null
+    var themeDark: Boolean = false
+    var themeAccent: String? = null
+    var switcherAccounts: Array<SwitcherAccountArg> = emptyArray()
+    var proxyFingerprint: String? = null
 }
 
 @InvokeArg
@@ -259,6 +280,13 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     @Command
+    fun setNativeTheme(invoke: Invoke) {
+        val args = invoke.parseArgs(NativeThemeArgs::class.java)
+        AccountSessionCoordinator.applyNativeTheme(args.dark, args.accent)
+        invoke.resolve(JSObject())
+    }
+
+    @Command
     fun subscribeEvents(invoke: Invoke) {
         val args = invoke.parseArgs(SubscribeEventsArgs::class.java)
         AccountSessionCoordinator.setEventChannel(activity.applicationContext, args.channel)
@@ -329,6 +357,12 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                         viewInstanceId = args.viewInstanceId,
                         isColdStart = args.isColdStart,
                         desktopBridgeScript = args.desktopBridgeScript,
+                        themeDark = args.themeDark,
+                        themeAccent = args.themeAccent,
+                        proxyFingerprint = args.proxyFingerprint,
+                        switcherAccounts = args.switcherAccounts.map {
+                            SwitcherAccount(it.providerId, it.providerName, it.uuid, it.alias, it.quotaText, it.quotaPercent, it.isCurrent)
+                        },
                     )
 
                     val existing = AccountSessionCoordinator.beginSession(spec)

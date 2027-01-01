@@ -375,8 +375,19 @@ impl SessionManager {
     app: &AppHandle,
     mode: &str,
     effective_dark: bool,
+    accent: Option<String>,
   ) -> Result<(), String> {
-    let _ = effective_dark;
+    self.ui_dark.store(effective_dark, Ordering::Relaxed);
+    if let Some(a) = accent.as_ref().map(|v| v.trim().to_string()).filter(|v| !v.is_empty()) {
+      if let Ok(mut slot) = self.ui_accent.lock() {
+        *slot = Some(a);
+      }
+    }
+    #[cfg(target_os = "android")]
+    {
+      let accent_now = self.ui_accent.lock().ok().and_then(|g| g.clone());
+      let _ = crate::platform::mobile::set_native_theme(app, effective_dark, accent_now).await;
+    }
     #[cfg(desktop)]
     {
       let theme = match mode.trim() {
@@ -389,7 +400,7 @@ impl SessionManager {
       }
     }
     #[cfg(not(desktop))]
-    let _ = (app, mode);
+    let _ = mode;
     Ok(())
   }
 
@@ -3440,7 +3451,7 @@ impl SessionManager {
       uuid: account.uuid.clone(),
     };
 
-    let (spec, target_entry_url, resolved_mobile_proxy, desktop_bridge_script) = {
+    let (spec, target_entry_url, resolved_mobile_proxy, desktop_bridge_script, switcher_accounts, proxy_fingerprint) = {
       let mut locked = self.inner.lock().await;
       if self.current_seq.load(Ordering::SeqCst) != expected_seq {
         return Ok(Self::snapshot_from_locked(&locked));
@@ -3472,7 +3483,25 @@ impl SessionManager {
       } else {
         Some(crate::desktop_tools::build_mobile_webview_desktop_bridge_js(&remote_hosts))
       };
-      (spec, target_entry_url, resolved_mobile_proxy, desktop_bridge_script)
+      let switcher_accounts = locked
+        .store
+        .accounts
+        .iter()
+        .filter(|a| resolve_provider(&a.provider_id).is_some())
+        .map(|a| crate::platform::mobile::MobileSwitcherAccount {
+          provider_id: a.provider_id.as_str().to_string(),
+          provider_name: resolve_provider(&a.provider_id)
+            .map(|sp| sp.info.short_name)
+            .unwrap_or_else(|| a.provider_id.as_str().to_string()),
+          uuid: a.uuid.clone(),
+          alias: a.alias.clone(),
+          quota_text: a.quota_text.clone(),
+          quota_percent: a.quota_percent.map(|rem| 100u8.saturating_sub(rem.min(100))),
+          is_current: a.provider_id == account.provider_id && a.uuid == account.uuid,
+        })
+        .collect::<Vec<_>>();
+      let proxy_fingerprint = Self::account_route_fingerprint(&locked.store, &account, &spec.allowed_hosts);
+      (spec, target_entry_url, resolved_mobile_proxy, desktop_bridge_script, switcher_accounts, proxy_fingerprint)
     };
 
     let timezone_init_script = self.build_mobile_session_init_script(
@@ -3494,6 +3523,10 @@ impl SessionManager {
       switch_seq: expected_seq,
       view_instance_id,
       is_cold_start,
+      theme_dark: self.ui_dark.load(Ordering::Relaxed),
+      theme_accent: self.ui_accent.lock().ok().and_then(|g| g.clone()),
+      switcher_accounts,
+      proxy_fingerprint: Some(proxy_fingerprint),
     };
 
     if let Err(err) = crate::platform::mobile::open_account_session(app, payload).await {
@@ -3712,6 +3745,17 @@ impl SessionManager {
   ) {
     use crate::platform::mobile::MobileSessionEvent;
     match event {
+      MobileSessionEvent::SwitchAccountRequested {
+        provider_id,
+        uuid,
+        switch_seq,
+        ..
+      } => {
+        if switch_seq != self.current_seq.load(Ordering::SeqCst) {
+          return;
+        }
+        let _ = self.switch_account(app, &provider_id, &uuid).await;
+      }
       MobileSessionEvent::PageCommitVisible {
         provider_id,
         uuid,

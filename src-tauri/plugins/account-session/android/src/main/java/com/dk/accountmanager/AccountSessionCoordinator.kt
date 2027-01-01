@@ -7,6 +7,16 @@ import app.tauri.plugin.JSObject
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicLong
 
+data class SwitcherAccount(
+    val providerId: String,
+    val providerName: String,
+    val uuid: String,
+    val alias: String,
+    val quotaText: String? = null,
+    val quotaPercent: Int? = null,
+    val isCurrent: Boolean = false,
+)
+
 data class AndroidAccountSessionSpec(
     val providerId: String,
     val providerName: String,
@@ -22,6 +32,10 @@ data class AndroidAccountSessionSpec(
     val viewInstanceId: Long,
     val isColdStart: Boolean,
     val desktopBridgeScript: String? = null,
+    val themeDark: Boolean = false,
+    val themeAccent: String? = null,
+    val switcherAccounts: List<SwitcherAccount> = emptyList(),
+    val proxyFingerprint: String? = null,
 )
 
 object AccountSessionCoordinator {
@@ -427,6 +441,26 @@ object AccountSessionCoordinator {
             put("viewInstanceId", spec.viewInstanceId)
         }
         ch.send(obj)
+    }
+
+    fun emitSwitchAccountRequested(spec: AndroidAccountSessionSpec, providerId: String, uuid: String) {
+        val ch = synchronized(lock) {
+            if (!isCurrent(spec.switchSeq, spec.viewInstanceId)) return
+            eventChannel
+        } ?: return
+        val obj = JSObject().apply {
+            put("kind", "switchAccountRequested")
+            put("providerId", providerId)
+            put("uuid", uuid)
+            put("switchSeq", spec.switchSeq)
+            put("viewInstanceId", spec.viewInstanceId)
+        }
+        ch.send(obj)
+    }
+
+    fun applyNativeTheme(dark: Boolean, accent: String?) {
+        val act = synchronized(lock) { activityRef?.get() } ?: return
+        act.runOnUiThread { act.applyNativeTheme(dark, accent) }
     }
 
     fun emitDesktopActionRequested(

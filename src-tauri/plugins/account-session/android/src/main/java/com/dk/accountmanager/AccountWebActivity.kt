@@ -42,6 +42,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
@@ -91,6 +92,15 @@ class AccountWebActivity : AppCompatActivity() {
     private lateinit var downloadOpenBtn: Button
     private lateinit var downloadDirBtn: Button
     private lateinit var fullscreenContainer: FrameLayout
+    private lateinit var rootView: FrameLayout
+    private lateinit var topBarView: LinearLayout
+    private lateinit var popupHeaderView: LinearLayout
+    private lateinit var switcherOverlay: FrameLayout
+    private lateinit var switcherPanel: LinearLayout
+    private lateinit var switcherList: LinearLayout
+    private var themeDark: Boolean = false
+    private var themeAccent: String? = null
+    private var switcherOpen: Boolean = false
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
 
@@ -183,6 +193,13 @@ class AccountWebActivity : AppCompatActivity() {
 
     companion object {
         private var proxyOwner: java.lang.ref.WeakReference<AccountWebActivity>? = null
+
+        fun clearParkedProxyOverride() {
+            proxyOwner = null
+            runCatching {
+                ProxyController.getInstance().clearProxyOverride({ it.run() }, {})
+            }
+        }
 
         private const val QUOTA_HOOK_INIT_SCRIPT = """
             (() => {
@@ -1215,6 +1232,7 @@ class AccountWebActivity : AppCompatActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         AccountSessionCoordinator.attachActivity(this)
+        RecentAccountPages.onProxyPageDiscarded = { clearParkedProxyOverride() }
         buildNativeHierarchy()
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = true
@@ -1225,6 +1243,10 @@ class AccountWebActivity : AppCompatActivity() {
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
+                    if (switcherOpen) {
+                        hideSwitcher()
+                        return
+                    }
                     if (customView != null) {
                         hideFullscreenCustomView()
                         return
@@ -1282,7 +1304,7 @@ class AccountWebActivity : AppCompatActivity() {
         cancelDownloadBannerTimer()
         cancelPendingWebPermissionRequest()
         releaseSessionViews()
-        clearAndroidProxyOverride()
+        if (!RecentAccountPages.hasParkedProxyPage()) clearAndroidProxyOverride()
         downloadExecutor.shutdownNow()
         probeExecutor.shutdownNow()
         AccountSessionCoordinator.detachActivity(this)
@@ -1339,6 +1361,7 @@ class AccountWebActivity : AppCompatActivity() {
             )
         }
 
+        rootView = root
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = FrameLayout.LayoutParams(
@@ -1361,6 +1384,7 @@ class AccountWebActivity : AppCompatActivity() {
             )
         }
 
+        topBarView = topBar
         backBtn = Button(this).apply {
             textSize = 13f
             isAllCaps = false
@@ -1386,7 +1410,7 @@ class AccountWebActivity : AppCompatActivity() {
                 if (popupWebView != null) {
                     destroyPopupWebView()
                 } else {
-                    returnToAccountList()
+                    showSwitcher()
                 }
             }
         }
@@ -1529,6 +1553,7 @@ class AccountWebActivity : AppCompatActivity() {
             )
         }
 
+        popupHeaderView = popupHeader
         popupDomainLabel = TextView(this).apply {
             text = ""
             setTextColor(Color.parseColor("#111827"))
@@ -1641,7 +1666,67 @@ class AccountWebActivity : AppCompatActivity() {
             )
         }
 
+        // 账号快速切换底部抽屉：覆盖层浮于网页上方，不改 WebView 尺寸、
+        // 不暂停网页；遮罩点击/返回键关闭。
+        switcherList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        switcherPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(10), dp(16), dp(16))
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadii = floatArrayOf(dp(24).toFloat(), dp(24).toFloat(), dp(24).toFloat(), dp(24).toFloat(), 0f, 0f, 0f, 0f)
+            }
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM,
+            )
+            val handle = View(this@AccountWebActivity).apply {
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#C9CDD2"))
+                    cornerRadius = dp(2).toFloat()
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(40), dp(4)).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    bottomMargin = dp(12)
+                }
+            }
+            addView(handle)
+            val title = TextView(this@AccountWebActivity).apply {
+                text = AccountSessionLanguage.text("切换账号", "Switch account")
+                textSize = 16f
+                setTypeface(typeface, Typeface.BOLD)
+                tag = "switcher-title"
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = dp(8) }
+            }
+            addView(title)
+            val scroll = ScrollView(this@AccountWebActivity).apply {
+                isFillViewport = false
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                addView(switcherList)
+            }
+            addView(scroll)
+        }
+        switcherOverlay = FrameLayout(this).apply {
+            visibility = View.GONE
+            setBackgroundColor(Color.argb(102, 0, 0, 0))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            setOnClickListener { hideSwitcher() }
+            switcherPanel.setOnClickListener { }
+            addView(switcherPanel)
+        }
+
         root.addView(column)
+        root.addView(switcherOverlay)
         root.addView(popupOverlayRoot)
         root.addView(downloadBannerRoot)
         root.addView(fullscreenContainer)
@@ -1670,6 +1755,7 @@ class AccountWebActivity : AppCompatActivity() {
             )
             contentFrame.setPadding(sysBars.left, 0, sysBars.right, bottomInset)
             popupWebContainer.setPadding(sysBars.left, 0, sysBars.right, bottomInset)
+            switcherPanel.setPadding(dp(16) + sysBars.left, dp(10), dp(16) + sysBars.right, dp(16) + bottomInset)
             val lp = downloadBannerRoot.layoutParams as FrameLayout.LayoutParams
             lp.setMargins(sysBars.left + dp(10), 0, sysBars.right + dp(10), bottomInset + dp(10))
             downloadBannerRoot.layoutParams = lp
@@ -1677,6 +1763,149 @@ class AccountWebActivity : AppCompatActivity() {
         }
         setContentView(root)
         ViewCompat.requestApplyInsets(root)
+    }
+
+
+    private fun accentColor(): Int {
+        val raw = themeAccent?.trim().orEmpty()
+        return runCatching { Color.parseColor(raw) }.getOrDefault(Color.parseColor("#2563EB"))
+    }
+
+    private fun pillBackground(fill: Int, stroke: Int): GradientDrawable =
+        GradientDrawable().apply {
+            cornerRadius = dp(19).toFloat()
+            setColor(fill)
+            setStroke(dp(1), stroke)
+        }
+
+    // 顶栏/抽屉/弹窗头跟随明暗与主题色（前端 applyAppearance 同系色板简化版）。
+    fun applyNativeTheme(dark: Boolean, accent: String?) {
+        themeDark = dark
+        if (!accent.isNullOrBlank()) themeAccent = accent
+        if (!::rootView.isInitialized) return
+        val bg = if (dark) Color.parseColor("#111214") else Color.parseColor("#F7F7F7")
+        val bar = if (dark) Color.parseColor("#1B1D1F") else Color.parseColor("#F1F3F4")
+        val pill = if (dark) Color.parseColor("#2A2C2E") else Color.parseColor("#E8EAED")
+        val border = if (dark) Color.parseColor("#33373B") else Color.parseColor("#DADCE0")
+        val text = if (dark) Color.parseColor("#F2F3F4") else Color.parseColor("#202124")
+        val sub = if (dark) Color.parseColor("#C2C6CA") else Color.parseColor("#5F6368")
+        rootView.setBackgroundColor(bg)
+        topBarView.setBackgroundColor(bar)
+        popupHeaderView.setBackgroundColor(bar)
+        popupOverlayRoot.setBackgroundColor(bg)
+        for (btn in listOf(backBtn, refreshBtn)) {
+            btn.setTextColor(text)
+            btn.background = pillBackground(pill, border)
+        }
+        headerTitleView.setTextColor(if (dark) text else Color.parseColor("#3C4043"))
+        headerDetailView.setTextColor(sub)
+        popupDomainLabel.setTextColor(text)
+        (switcherPanel.background as? GradientDrawable)?.setColor(
+            if (dark) Color.parseColor("#232527") else Color.WHITE
+        )
+        for (i in 0 until switcherPanel.childCount) {
+            val child = switcherPanel.getChildAt(i)
+            if (child.tag == "switcher-title") (child as TextView).setTextColor(text)
+        }
+        downloadBannerText.setTextColor(text)
+        (downloadBannerRoot.background as? GradientDrawable)?.apply {
+            setColor(if (dark) Color.parseColor("#232527") else Color.WHITE)
+            setStroke(dp(1), border)
+        }
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+        if (switcherOpen) rebuildSwitcherList()
+    }
+
+    private fun hideSwitcher() {
+        switcherOpen = false
+        if (::switcherOverlay.isInitialized) switcherOverlay.visibility = View.GONE
+    }
+
+    private fun showSwitcher() {
+        val spec = currentSpec ?: return
+        if (popupWebView != null || customView != null) return
+        if (spec.switcherAccounts.isEmpty()) return
+        rebuildSwitcherList()
+        switcherOpen = true
+        switcherOverlay.visibility = View.VISIBLE
+        switcherOverlay.bringToFront()
+    }
+
+    private fun rebuildSwitcherList() {
+        val spec = currentSpec ?: return
+        switcherList.removeAllViews()
+        val dark = themeDark
+        val text = if (dark) Color.parseColor("#F2F3F4") else Color.parseColor("#202124")
+        val sub = if (dark) Color.parseColor("#969CA3") else Color.parseColor("#5F6368")
+        val accent = accentColor()
+        val selectedBg = Color.argb(if (dark) 46 else 31, Color.red(accent), Color.green(accent), Color.blue(accent))
+        var lastProvider: String? = null
+        for (acc in spec.switcherAccounts) {
+            if (acc.providerName != lastProvider) {
+                lastProvider = acc.providerName
+                switcherList.addView(TextView(this).apply {
+                    text = acc.providerName
+                    textSize = 12f
+                    setTextColor(sub)
+                    setPadding(dp(4), dp(10), dp(4), dp(4))
+                })
+            }
+            val isCurrent = acc.isCurrent || (acc.providerId == spec.providerId && acc.uuid == spec.uuid)
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(56)
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(14).toFloat()
+                    setColor(if (isCurrent) selectedBg else Color.TRANSPARENT)
+                }
+                isClickable = !isCurrent
+                isFocusable = !isCurrent
+                setOnClickListener {
+                    hideSwitcher()
+                    AccountSessionCoordinator.emitSwitchAccountRequested(spec, acc.providerId, acc.uuid)
+                }
+            }
+            val texts = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            texts.addView(TextView(this).apply {
+                text = acc.alias.ifBlank { acc.providerName }
+                textSize = 15f
+                setTextColor(text)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                if (isCurrent) setTypeface(typeface, Typeface.BOLD)
+            })
+            val detail = listOfNotNull(
+                acc.quotaPercent?.let { AccountSessionLanguage.text("已使用 $it%", "Used $it%") },
+                acc.quotaText?.takeIf { it.isNotBlank() },
+            ).joinToString(" · ")
+            if (detail.isNotEmpty()) {
+                texts.addView(TextView(this).apply {
+                    this.text = detail
+                    textSize = 12f
+                    setTextColor(sub)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                })
+            }
+            row.addView(texts)
+            if (isCurrent) {
+                row.addView(TextView(this).apply {
+                    text = "✓"
+                    textSize = 18f
+                    setTextColor(accent)
+                    setPadding(dp(8), 0, dp(4), 0)
+                })
+            }
+            switcherList.addView(row)
+        }
     }
 
     private fun supportsMultiProfile(): Boolean =
@@ -1705,12 +1934,14 @@ class AccountWebActivity : AppCompatActivity() {
     fun bindSessionSpec(spec: AndroidAccountSessionSpec) {
         val hasMultiProfile = supportsMultiProfile()
         releaseSessionViews(keepPage = hasMultiProfile)
-        if (!spec.proxyUrl.isNullOrBlank()) RecentAccountPages.discardAll()
+        RecentAccountPages.discardMismatched(spec)
+        hideSwitcher()
+        applyNativeTheme(spec.themeDark, spec.themeAccent)
 
         currentSpec = spec
         activeSessionGeneration.incrementAndGet()
         mainInputEnabled = false
-        backBtn.text = AccountSessionLanguage.text("← 账号", "← Accounts")
+        backBtn.text = AccountSessionLanguage.text("⇄ 账号", "⇄ Accounts")
         refreshBtn.text = AccountSessionLanguage.text("刷新", "Refresh")
         closePopupBtn.text = AccountSessionLanguage.text("关闭认证", "Close")
         downloadOpenBtn.text = AccountSessionLanguage.text("打开", "Open")
@@ -2338,7 +2569,9 @@ class AccountWebActivity : AppCompatActivity() {
     fun closeAndFinishFromManager(keepPage: Boolean = false) {
         closingFromManager = true
         releaseSessionViews(keepPage)
-        clearAndroidProxyOverride()
+        // 停放代理页存续期间全局代理继续指向其代理，后台请求不串出口/不直连；
+        // 停放页过期销毁时经 onProxyPageDiscarded 清除。
+        if (!RecentAccountPages.hasParkedProxyPage()) clearAndroidProxyOverride()
         if (!isFinishing) {
             finish()
         }
@@ -2348,7 +2581,7 @@ class AccountWebActivity : AppCompatActivity() {
         val spec = currentSpec
         closingFromManager = true
         releaseSessionViews(keepPage = true)
-        clearAndroidProxyOverride()
+        if (!RecentAccountPages.hasParkedProxyPage()) clearAndroidProxyOverride()
         if (spec != null) {
             AccountSessionCoordinator.emitActivityClosed(spec.switchSeq, spec.viewInstanceId)
         }
@@ -2394,7 +2627,7 @@ class AccountWebActivity : AppCompatActivity() {
         val spec = currentSpec
         val view = mainWebView
         snapshotLegacyVaultIfNeeded(spec, view?.url)
-        val retain = keepPage && supportsMultiProfile() && spec?.proxyUrl.isNullOrBlank() && mainInputEnabled &&
+        val retain = keepPage && supportsMultiProfile() && mainInputEnabled &&
             popupWebView == null && committedAuthority != null &&
             view?.url?.let(Uri::parse)?.encodedAuthority == committedAuthority
         activeSessionGeneration.incrementAndGet()

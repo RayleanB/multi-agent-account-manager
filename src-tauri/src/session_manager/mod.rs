@@ -1364,6 +1364,8 @@ pub struct SessionManager {
   protocol_capture: AtomicBool,
   main_window_focused: AtomicBool,
   ui_english: AtomicBool,
+  pub(crate) ui_dark: AtomicBool,
+  pub(crate) ui_accent: std::sync::Mutex<Option<String>>,
   notification_seq: std::sync::atomic::AtomicI32,
   notification_targets: std::sync::Mutex<HashMap<i32, NotificationClickTarget>>,
   alerted_account_states: std::sync::Mutex<HashSet<(AccountKey, String)>>,
@@ -1554,6 +1556,8 @@ impl SessionManager {
       protocol_capture: AtomicBool::new(false),
       main_window_focused: AtomicBool::new(true),
       ui_english: AtomicBool::new(false),
+      ui_dark: AtomicBool::new(false),
+      ui_accent: std::sync::Mutex::new(None),
       notification_seq: std::sync::atomic::AtomicI32::new(100),
       notification_targets: std::sync::Mutex::new(HashMap::new()),
       alerted_account_states: std::sync::Mutex::new(HashSet::new()),
@@ -2976,6 +2980,52 @@ impl SessionManager {
       return platform::parse_account_proxy(&expanded);
     }
     Ok(None)
+  }
+
+  // 有效路由指纹（0.9.6.12 保活校验）：本地代理 URL 不变时上游节点可能已换，
+  // 故基于账号代理配置+代理池候选/订阅 outbound+中转配置计算不透明哈希下发，
+  // Kotlin 只做相等比较，不下发明文凭据。
+  pub(crate) fn account_route_fingerprint(
+    store: &AccountsStoreFile,
+    account: &AccountRecord,
+    allowed_hosts: &[String],
+  ) -> String {
+    use sha2::{Digest, Sha256};
+    let pool = account
+      .proxy_pool_id
+      .as_deref()
+      .and_then(|id| store.proxy_pools.iter().find(|p| p.id == id));
+    let relay_pool = store
+      .settings
+      .relay_proxy
+      .pool_id
+      .as_deref()
+      .and_then(|id| store.proxy_pools.iter().find(|p| p.id == id));
+    let material = serde_json::json!({
+      "proxyUrl": account.proxy_url,
+      "proxyViaRelay": account.proxy_via_relay,
+      "proxyPoolId": account.proxy_pool_id,
+      "proxyPoolNodeId": account.proxy_pool_node_id,
+      "proxySessionNonce": account.proxy_session_nonce,
+      "timezone": account.timezone,
+      "allowedHosts": allowed_hosts,
+      "pool": pool.map(|p| serde_json::json!({
+        "proxies": p.proxies,
+        "dynamicRotating": p.dynamic_rotating,
+        "nodes": p.subscription_nodes.iter().filter(|n| n.enabled).map(|n| serde_json::json!({
+          "id": n.id, "outbound": n.outbound,
+        })).collect::<Vec<_>>(),
+      })),
+      "relay": store.settings.relay_proxy,
+      "relayPool": relay_pool.map(|p| serde_json::json!({
+        "proxies": p.proxies,
+        "nodes": p.subscription_nodes.iter().filter(|n| n.enabled).map(|n| serde_json::json!({
+          "id": n.id, "outbound": n.outbound,
+        })).collect::<Vec<_>>(),
+      })),
+    });
+    let digest = Sha256::digest(material.to_string().as_bytes());
+    digest.iter().map(|b| format!("{b:02x}")).collect()
   }
 
   pub(crate) fn resolve_account_effective_proxy(

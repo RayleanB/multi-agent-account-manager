@@ -2541,6 +2541,10 @@ impl SessionManager {
         switch_seq: expected_seq,
         view_instance_id,
         is_cold_start: false,
+        theme_dark: self.ui_dark.load(Ordering::Relaxed),
+        theme_accent: self.ui_accent.lock().ok().and_then(|g| g.clone()),
+        switcher_accounts: Vec::new(),
+        proxy_fingerprint: None,
       };
       if let Err(err) = crate::platform::mobile::open_account_session(app, payload).await {
         let mut locked = self.inner.lock().await;
