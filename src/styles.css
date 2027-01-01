@@ -18832,7 +18832,7 @@ code, pre, kbd, samp { font-family: var(--font-mono); }
 }
 .wx-desktop.qp-shell .qp-topbar {
   position: relative; z-index: 20;
-  flex: 0 0 44px; height: 44px;
+  flex: 0 0 40px; height: 40px;
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
   padding: 0 8px 0 0;
   background: linear-gradient(90deg, var(--qp-topbar-bg-a, var(--nt-rail)), var(--qp-topbar-bg-b, var(--nt-rail)) 55%, var(--qp-topbar-bg-a, var(--nt-rail)));
@@ -18844,12 +18844,12 @@ code, pre, kbd, samp { font-family: var(--font-mono); }
   width: 48px; min-width: 48px; justify-self: start;
 }
 .wx-desktop.qp-shell .qp-topbar-brand .glass-topbar-brand-img {
-  width: 22px; height: 22px; border-radius: 7px; display: block;
+  width: 20px; height: 20px; border-radius: 6px; display: block;
 }
 .wx-desktop.qp-shell .qp-topbar-center {
-  display: flex; align-items: center; justify-content: center; gap: 6px;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
   min-width: 0; max-width: 62vw; overflow: hidden; white-space: nowrap;
-  font-size: 12px; color: var(--text-sub);
+  font-size: 12px; line-height: 1; color: var(--text-sub);
 }
 .wx-desktop.qp-shell .qp-topbar-account {
   font-size: 14px; font-weight: 600; color: var(--text-main);
@@ -18874,10 +18874,18 @@ code, pre, kbd, samp { font-family: var(--font-mono); }
   font-size: 13px; font-weight: 600; color: var(--text-main);
 }
 .wx-desktop.qp-shell .qp-topbar-mode { flex: 0 0 auto; }
+.wx-desktop.qp-shell .qp-topbar-mode .wx-mode-opt { height: 19px; padding: 0 6px; }
+.wx-desktop.qp-shell .qp-topbar-center .wx-hdr-presence { width: 7px; height: 7px; }
 .wx-desktop.qp-shell .qp-topbar-actions {
   display: inline-flex; align-items: center; gap: 4px; justify-self: end;
 }
 .wx-desktop.qp-shell .qp-topbar-actions .wx-win-controls { margin-left: 8px; }
+/* 顶栏 40px：操作钮与窗口钮统一 28px，上下各留 6px 呼吸与命中余量 */
+.wx-desktop.qp-shell .qp-topbar-actions .wx-hdr-btn.icon-only,
+.wx-desktop.qp-shell .qp-topbar-actions .wx-win-btn {
+  width: 28px; height: 28px; border-radius: 7px;
+}
+.wx-desktop.qp-shell .qp-topbar-actions .wx-hdr-btn svg { width: 16px; height: 16px; }
 .wx-desktop.qp-shell .qp-sidebar { padding-top: 12px; }
 .wx-desktop.qp-shell.is-windows .wx-stage-corner-actions { right: 10px; }
 @media (max-width: 1100px) {
