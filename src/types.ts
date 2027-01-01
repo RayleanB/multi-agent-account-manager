@@ -807,6 +807,11 @@ export interface ManagerSnapshot {
   groupChats: GroupChatRecord[];
   historyStarts?: Record<string, number>;
   activeGroupId: string | null;
+  // 上次聊天（后端 last-view）：冷启动停主界面，底栏「聊天」据此直达。
+  lastView?:
+    | { kind: "account"; key: AccountKey }
+    | { kind: "group"; groupId: string }
+    | null;
   externalAgents: ExternalAgentRecord[];
   cueDirectChats?: CueDirectChatRecord[];
   proxyPools?: ProxyPool[];

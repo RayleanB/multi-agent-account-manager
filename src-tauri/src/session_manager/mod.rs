@@ -145,6 +145,10 @@ pub struct ManagerSnapshot {
   pub group_chats: Vec<GroupChatRecord>,
   pub history_starts: HashMap<String, usize>,
   pub active_group_id: Option<String>,
+  /// 上次聊天（网页账号/原生直聊/群聊）：移动端冷启动不再据此自动打开，
+  /// 仅供底栏「聊天」直达；桌面端仍按旧行为启动恢复。
+  #[serde(default)]
+  pub last_view: Option<LastViewState>,
   pub external_agents: Vec<ExternalAgentRecord>,
   pub cue_direct_chats: Vec<CueDirectChatRecord>,
   pub proxy_pools: Vec<ProxyPool>,
@@ -685,27 +689,31 @@ impl InnerState {
     }
   }
 
-  /// 记录当前界面（网页账号/原生直聊/群聊），供冷启动恢复。仅本地文件，
-  /// 不进账号 store、不参与同步，避免跨设备串界面。None 表示回到管理页。
-  pub(crate) fn record_last_view(&self, view: Option<LastViewState>) {
+  /// 记录上次聊天（网页账号/原生直聊/群聊）。仅本地文件，不进账号
+  /// store、不参与同步，避免跨设备串界面。移动端冷启动停在主界面，
+  /// 该记录只供底栏「聊天」直达；桌面端仍供启动恢复。返回管理页
+  /// 不清除（见各调用点），仅账号/群被删或记录失效时清。
+  pub(crate) fn record_last_view(&mut self, view: Option<LastViewState>) {
     save_last_view(&self.app_data_dir, view.as_ref());
+    self.last_view = view;
   }
 
-  pub(crate) fn clear_last_view_if_account(&self, key: &AccountKey) {
+  pub(crate) fn clear_last_view_if_account(&mut self, key: &AccountKey) {
     if matches!(
-      load_last_view(&self.app_data_dir),
-      Some(LastViewState::Account { key: ref k }) if k == key
+      &self.last_view,
+      Some(LastViewState::Account { key: k }) if k == key
     ) {
-      save_last_view(&self.app_data_dir, None);
+      self.record_last_view(None);
     }
   }
 }
 
-/// 上次停留的界面。移动端冷启动据此恢复（此前移动端启动恢复被整体禁用，
-/// 非最近任务切回会回到首页）；桌面端群聊仍按旧行为恢复上次账号。
+/// 上次聊天界面。移动端冷启动停在默认主界面、不自动打开，底栏
+/// 「聊天」据此直达；后台切回不走恢复逻辑，界面原样保留。桌面端
+/// 群聊仍按旧行为恢复上次账号。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub(crate) enum LastViewState {
+pub enum LastViewState {
   Account { key: AccountKey },
   Group { group_id: String },
 }
@@ -808,6 +816,7 @@ pub(crate) struct InnerState {
   global_shortcut_active: bool,
   global_shortcut_error: Option<String>,
   active_group_id: Option<String>,
+  last_view: Option<LastViewState>,
   lan_sync_cancel: Option<tokio::sync::oneshot::Sender<()>>,
   active_relay_drop: Option<crate::sync_bundle::ActiveRelayDrop>,
   pending_open_urls: HashMap<AccountKey, String>,
@@ -1610,7 +1619,7 @@ impl SessionManager {
       in_flight_protocol_muse: std::sync::Mutex::new(HashMap::new()),
       inner: Mutex::new(InnerState {
         storage: loaded.storage,
-        app_data_dir,
+        app_data_dir: app_data_dir.clone(),
         store: loaded.store,
         conflicts: loaded.conflicts,
         selected_provider_id: initial_provider,
@@ -1662,6 +1671,7 @@ impl SessionManager {
         global_shortcut_active: false,
         global_shortcut_error: None,
         active_group_id: None,
+        last_view: load_last_view(&app_data_dir),
         lan_sync_cancel: None,
         active_relay_drop: None,
         pending_open_urls: HashMap::new(),
@@ -2818,6 +2828,7 @@ impl SessionManager {
       group_chats: locked.store.group_chats.clone(),
       history_starts: locked.storage.history_starts(),
       active_group_id: locked.active_group_id.clone(),
+      last_view: locked.last_view.clone(),
       external_agents: locked.store.external_agents.clone(),
       cue_direct_chats: locked.store.cue_direct_chats.clone(),
       proxy_pools: locked.store.proxy_pools.clone(),
@@ -3544,9 +3555,10 @@ impl SessionManager {
       });
     }
 
-    // 冷启动恢复上次界面：移动端含网页账号/原生直聊/群聊（此前移动端
-    // 整体禁用恢复，非最近任务切回会回到首页）；桌面端群聊保持旧行为，
-    // 仍恢复上次账号。last_view 缺失（旧版本升级）时回退 last_committed。
+    // 冷启动：移动端停在默认主界面，不再自动打开上次聊天（桌面图标
+    // 进入与冷启动一致）；last_view 保留供底栏「聊天」直达，后台切回
+    // 不走此处、当前界面原样保留。桌面端保持旧行为恢复上次账号
+    // （群聊回退 last_committed）。
     enum StartupRestore {
       Account(AccountKey),
       Group(String),
@@ -3554,10 +3566,39 @@ impl SessionManager {
     }
     let restore = {
       let mut locked = self.inner.lock().await;
-      if !locked.conflicts.is_empty() || locked.notice.is_some() {
+      #[cfg(mobile)]
+      let restore = {
+        // 仅校验并清理失效记录（账号/群已删），不自动打开任何聊天。
+        let stale = match &locked.last_view {
+          Some(LastViewState::Group { group_id }) => {
+            !locked.store.group_chats.iter().any(|g| &g.id == group_id)
+          }
+          Some(LastViewState::Account { key }) => {
+            locked.store.pending_cleanup.contains(key)
+              || !(locked
+                .store
+                .accounts
+                .iter()
+                .any(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
+                || (key.provider_id.is_external()
+                  && locked
+                    .store
+                    .external_agents
+                    .iter()
+                    .any(|e| e.account_key() == *key)))
+          }
+          None => false,
+        };
+        if stale {
+          locked.record_last_view(None);
+        }
+        StartupRestore::None
+      };
+      #[cfg(not(mobile))]
+      let restore = if !locked.conflicts.is_empty() || locked.notice.is_some() {
         StartupRestore::None
       } else {
-        let last_view = load_last_view(&locked.app_data_dir);
+        let last_view = locked.last_view.clone();
         let group_candidate = match &last_view {
           #[cfg(mobile)]
           Some(LastViewState::Group { group_id }) => Some(group_id.clone()),
@@ -3614,7 +3655,8 @@ impl SessionManager {
             }
           }
         }
-      }
+      };
+      restore
     };
 
     let had_startup_candidate = !matches!(restore, StartupRestore::None);

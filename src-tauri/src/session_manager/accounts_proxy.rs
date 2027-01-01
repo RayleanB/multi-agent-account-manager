@@ -51,8 +51,8 @@ impl SessionManager {
         .ok_or_else(|| "未找到对应的服务配置".to_string())?;
       locked.active_group_id = None;
       locked.selected_provider_id = provider_id;
-      // 移动端切回平台/账号列表即离开当前界面，冷启动停在列表。
-      locked.record_last_view(None);
+      // 切回平台/账号列表不清除上次聊天记录：冷启动本就停在主界面，
+      // 记录保留供底栏「聊天」直达。
       self.hide_foreground_slot(app, next_seq, &mut locked).await;
       return Ok(Self::snapshot_from_locked(&locked));
     }

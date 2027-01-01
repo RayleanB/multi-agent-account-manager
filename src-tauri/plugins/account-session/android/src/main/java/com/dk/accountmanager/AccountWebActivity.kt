@@ -1847,7 +1847,7 @@ class AccountWebActivity : AppCompatActivity() {
             if (acc.providerName != lastProvider) {
                 lastProvider = acc.providerName
                 switcherList.addView(TextView(this).apply {
-                    text = acc.providerName
+                    this.text = acc.providerName
                     textSize = 12f
                     setTextColor(sub)
                     setPadding(dp(4), dp(10), dp(4), dp(4))
@@ -1875,7 +1875,7 @@ class AccountWebActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
             texts.addView(TextView(this).apply {
-                text = acc.alias.ifBlank { acc.providerName }
+                this.text = acc.alias.ifBlank { acc.providerName }
                 textSize = 15f
                 setTextColor(text)
                 maxLines = 1
@@ -1898,7 +1898,7 @@ class AccountWebActivity : AppCompatActivity() {
             row.addView(texts)
             if (isCurrent) {
                 row.addView(TextView(this).apply {
-                    text = "✓"
+                    this.text = "✓"
                     textSize = 18f
                     setTextColor(accent)
                     setPadding(dp(8), 0, dp(4), 0)

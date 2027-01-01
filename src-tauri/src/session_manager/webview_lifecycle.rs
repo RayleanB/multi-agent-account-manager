@@ -3842,8 +3842,8 @@ impl SessionManager {
             return;
           }
           locked.active_slot = None;
-          // 打开失败已回管理页，清恢复记录避免冷启动反复重开失败页。
-          locked.record_last_view(None);
+          // 打开失败已回管理页；上次聊天记录保留（冷启动不自动重开，
+          // 底栏「聊天」可由用户主动重试）。
           locked.notice = Some(reason);
           Self::snapshot_from_locked(&locked)
         };
@@ -3864,9 +3864,8 @@ impl SessionManager {
             return;
           };
           locked.active_slot = None;
-          // 用户主动返回管理页：冷启动停在管理页，不再自动重开该账号。
-          // 进程被杀时不会收到此事件，恢复记录保留。
-          locked.record_last_view(None);
+          // 用户主动返回管理页：上次聊天记录保留，供底栏「聊天」
+          // 直达；冷启动停在主界面，不自动重开。
           let xd_key = if active_key.provider_id.is_xiaodou() {
             Some(active_key)
           } else {

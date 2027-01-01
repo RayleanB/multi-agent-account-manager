@@ -16492,8 +16492,8 @@ let renderInProgress = false;
 let renderPendingAgain = false;
 
 
-// 上次聊天记录（0.9.6.12 底栏「聊天」直达）：网页账号返回列表后后端清
-// activeAccount，故前端专用记录，打开成功后写入。
+// 上次聊天记录（底栏「聊天」直达）：后端 last-view 为准，此为前端
+// 兜底记录，打开成功后写入。冷启动停主界面，不自动打开。
 type MobileLastChat =
   | { kind: "group"; groupId: string }
   | { kind: "account"; providerId: string; uuid: string };
@@ -17716,7 +17716,19 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
 
   document.querySelector<HTMLElement>("[data-mobile-continue-chat]")?.addEventListener("click", async () => {
     if (modal.kind !== "none" || state.conflicts.length > 0) return;
-    const last = loadMobileLastChat();
+    // 后端 last-view 为准（覆盖群聊/原生直聊/旧版本记录），
+    // 前端本地记录兜底（后端记录被清时仍可直达）。
+    const backendLast = state.lastView;
+    const last: MobileLastChat | null =
+      backendLast?.kind === "group"
+        ? { kind: "group", groupId: backendLast.groupId }
+        : backendLast?.kind === "account"
+          ? {
+              kind: "account",
+              providerId: backendLast.key.providerId,
+              uuid: backendLast.key.uuid,
+            }
+          : loadMobileLastChat();
     if (last?.kind === "group" && state.groupChats.some((g) => g.id === last.groupId)) {
       if (state.activeGroupId !== last.groupId) {
         await callCommand("select_group_chat", { groupId: last.groupId }, null);
@@ -17744,7 +17756,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       render();
       return;
     }
-    const active = state.activeAccount;
+    const active = state.activeAccount ?? state.lastCommitted;
     if (active) await openAccountSession(active.providerId, active.uuid);
   });
 
