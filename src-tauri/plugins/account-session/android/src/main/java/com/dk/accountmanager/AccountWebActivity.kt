@@ -1414,20 +1414,20 @@ class AccountWebActivity : AppCompatActivity() {
             elevation = 0f
             stateListAnimator = null
             background = GradientDrawable().apply {
-                // 圆角=按钮高(38dp)一半，真药丸形；此前24dp超过半高导致边缘变形不平滑
-                cornerRadius = dp(19).toFloat()
+                // 圆角=按钮高(34dp)一半，真药丸形；按钮不再占满顶栏高，与中间两行信息比例协调
+                cornerRadius = dp(17).toFloat()
                 setColor(Color.parseColor("#E8EAED"))
                 setStroke(dp(1), Color.parseColor("#DADCE0"))
             }
-            setPadding(dp(14), 0, dp(14), 0)
+            setPadding(dp(12), 0, dp(12), 0)
             minWidth = 0
             minimumWidth = 0
             minHeight = 0
             minimumHeight = 0
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            )
+                dp(34),
+            ).apply { gravity = Gravity.CENTER_VERTICAL }
             setOnClickListener {
                 if (popupWebView != null) {
                     destroyPopupWebView()
@@ -1501,20 +1501,20 @@ class AccountWebActivity : AppCompatActivity() {
             elevation = 0f
             stateListAnimator = null
             background = GradientDrawable().apply {
-                // 圆角=按钮高(38dp)一半，真药丸形；此前24dp超过半高导致边缘变形不平滑
-                cornerRadius = dp(19).toFloat()
+                // 圆角=按钮高(34dp)一半，真药丸形；按钮不再占满顶栏高，与中间两行信息比例协调
+                cornerRadius = dp(17).toFloat()
                 setColor(Color.parseColor("#E8EAED"))
                 setStroke(dp(1), Color.parseColor("#DADCE0"))
             }
-            setPadding(dp(14), 0, dp(14), 0)
+            setPadding(dp(12), 0, dp(12), 0)
             minWidth = 0
             minimumWidth = 0
             minHeight = 0
             minimumHeight = 0
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            )
+                dp(34),
+            ).apply { gravity = Gravity.CENTER_VERTICAL }
             setOnClickListener {
                 val target = popupWebView ?: mainWebView
                 if (target != null) {
@@ -1801,7 +1801,7 @@ class AccountWebActivity : AppCompatActivity() {
 
     private fun pillBackground(fill: Int, stroke: Int): GradientDrawable =
         GradientDrawable().apply {
-            cornerRadius = dp(19).toFloat()
+            cornerRadius = dp(17).toFloat()
             setColor(fill)
             setStroke(dp(1), stroke)
         }

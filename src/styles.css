@@ -19156,3 +19156,393 @@ code, pre, kbd, samp { font-family: var(--font-mono); }
   margin-left: auto;
   flex-shrink: 0;
 }
+
+/* =====================================================================
+   手机应用设置比例全面收紧（2027-01-02）：原 .wx-mobile .btn 全局
+   min-height:40px 覆盖了 .mini-test-btn 的 36px，设置内次要按钮与
+   页脚主按钮同高、输入框 42px、卡片圆角 14px，整页显大。仅在
+   .settings-modal-card 作用域内统一一档：次要按钮 34、普通按钮 36、
+   页脚 38、输入/下拉 38（字号仍 16 防 iOS 聚焦缩放）、页签/分段
+   34、色卡 32、卡片圆角 12/内边距 9px 11px、设置行 44。
+   触控命中仍 >=34px，桌面与其它弹窗不受影响。
+   ===================================================================== */
+.wx-mobile .settings-modal-card {
+  border-radius: 20px 20px 0 0;
+  padding: 18px 12px calc(env(safe-area-inset-bottom, 0px) + 10px);
+  gap: 7px;
+}
+.wx-mobile .settings-modal-card .modal-title { font-size: 16px; }
+.wx-mobile .settings-modal-card .modal-close-x { width: 34px; height: 34px; }
+.wx-mobile .settings-modal-card .settings-tabs { padding: 3px; gap: 2px; border-radius: 11px; }
+.wx-mobile .settings-modal-card .settings-tab-btn {
+  min-height: 34px; padding: 6px 2px; font-size: 13px; border-radius: 8px;
+}
+.wx-mobile .settings-modal-card .settings-tab-body { padding: 2px 0 6px; }
+.wx-mobile .settings-modal-card .settings-tab-body > * { margin-bottom: 7px; }
+.wx-mobile .settings-modal-card .appearance-section,
+.wx-mobile .settings-modal-card .notify-sound-panel,
+.wx-mobile .settings-modal-card .setting-field {
+  padding: 9px 11px; border-radius: 12px;
+}
+.wx-mobile .settings-modal-card .settings-tab-body .setting-row {
+  min-height: 44px; padding: 8px 0;
+}
+.wx-mobile .settings-modal-card .setting-label { font-size: 14px; }
+.wx-mobile .settings-modal-card .appearance-title { font-size: 14px; }
+.wx-mobile .settings-modal-card .modal-desc,
+.wx-mobile .settings-modal-card .modal-hint,
+.wx-mobile .settings-modal-card .appearance-sub { font-size: 12px; line-height: 1.5; }
+.wx-mobile .settings-modal-card .appearance-row-head { padding: 2px 0; gap: 6px; }
+.wx-mobile .settings-modal-card .appearance-seg { padding: 2px; border-radius: 9px; }
+.wx-mobile .settings-modal-card .appearance-seg-btn {
+  min-height: 34px; padding: 5px 8px; font-size: 13px; border-radius: 7px;
+}
+.wx-mobile .settings-modal-card .appearance-swatches { gap: 6px; padding: 6px 0 2px; }
+.wx-mobile .settings-modal-card .appearance-swatch-chip { min-height: 32px; padding: 4px 9px; font-size: 12px; }
+.wx-mobile .settings-modal-card .appearance-custom-color-label { width: 32px; height: 32px; }
+.wx-mobile .settings-modal-card .btn {
+  min-height: 36px; height: 36px; padding: 0 12px; font-size: 13px; border-radius: 9px;
+}
+.wx-mobile .settings-modal-card .btn.mini-test-btn {
+  min-height: 34px; height: 34px; padding: 0 11px; font-size: 13px;
+}
+.wx-mobile .settings-modal-card .mini-btn,
+.wx-mobile .settings-modal-card .preset-chip,
+.wx-mobile .settings-modal-card .notify-preset-btn {
+  min-height: 32px; padding: 4px 10px; font-size: 12px; border-radius: 8px;
+}
+.wx-mobile .settings-modal-card .modal-input,
+.wx-mobile .settings-modal-card select.modal-input,
+.wx-mobile .settings-modal-card .mobile-select-trigger {
+  min-height: 38px; height: 38px; padding: 0 10px; border-radius: 9px;
+}
+.wx-mobile .settings-modal-card textarea.modal-input { min-height: 64px; height: auto; padding: 8px 10px; }
+.wx-mobile .settings-modal-card .setting-checkbox { width: 18px; height: 18px; }
+.wx-mobile .settings-modal-card .preset-chips { gap: 6px; }
+.wx-mobile .settings-modal-card .modal-footer { padding: 8px 0 calc(env(safe-area-inset-bottom, 0px) + 2px); gap: 7px; }
+.wx-mobile .settings-modal-card .modal-footer .btn { min-height: 38px; height: 38px; padding: 0 14px; }
+.wx-mobile .settings-modal-card .settings-mobile-footer #settings-update-btn { padding: 0 11px; }
+
+/* 手机弹窗关闭钮/标题边距统一（2027-01-02）：通用关闭钮 36px 圆圈
+   相对 17px 标题偏大，浮动 × 字号 18px 更显大；统一收至 32px
+   （设置弹窗原 34px 同步 32px），× 字号 16px。标题左裁观感源于
+   通用弹窗水平内边距仅 14px 且标题与卡片齐平贴边，水平内边距
+   增至 16px 给标题/卡片留安全边距；标题允许收缩换行防长标题溢出。
+   仅手机端，桌面关闭钮 28px 不受影响。 */
+.wx-mobile .inline-modal:not(.direct-fullscreen-overlay) .modal-card {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+.wx-mobile .settings-modal-card {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.wx-mobile .modal-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wx-mobile .settings-mobile-head .modal-title { flex: 1 1 auto; }
+.wx-mobile .modal-close-x { width: 32px; height: 32px; }
+.wx-mobile .modal-close-x svg { width: 11px; height: 11px; }
+.wx-mobile .modal-close-x-floating { font-size: 16px; }
+.wx-mobile .settings-modal-card .modal-close-x { width: 32px; height: 32px; }
+
+/* 手机代理池页按原版 v0.9.5 紧凑比例收紧（2027-01-02 对照原版截图）：
+   修改版手机全局放大（.btn min-height:40、输入 42px/16px、说明 13px）
+   叠加代理池专属放大（池页签 40、节点/账号行 40、mini-link 34、
+   sync-inline-row 输入占满整行致「拉取解析/过滤链接」被挤到下一行），
+   整页比原版大一档。原版基线：按钮 33/mini 36、输入 36px/13px、
+   池页签 padding 5px 10px/11.5px、节点行 padding 4px 6px/12px、
+   说明 12px/提示 11px、内联行输入与按钮同行。仅 .proxy-pool-modal
+   作用域内回落到原版量级（输入字号取 14px 略大于原版 13px 保可读），
+   桌面与其它弹窗不受影响。 */
+.wx-mobile .proxy-pool-modal { gap: 8px; }
+.wx-mobile .proxy-pool-modal .modal-title { font-size: 16px; }
+.wx-mobile .proxy-pool-modal .modal-desc { font-size: 12px; line-height: 1.45; }
+.wx-mobile .proxy-pool-modal .modal-hint { font-size: 11.5px; line-height: 1.45; }
+.wx-mobile .proxy-pool-modal .pool-tabs-row { gap: 6px; padding-bottom: 0; }
+.wx-mobile .proxy-pool-modal .pool-tab-btn {
+  min-height: 28px; padding: 4px 10px; font-size: 12px;
+}
+.wx-mobile .proxy-pool-modal .relay-proxy-card {
+  padding: 8px 10px; gap: 6px; border-radius: 10px;
+}
+.wx-mobile .proxy-pool-modal .relay-proxy-title-row {
+  min-height: 28px; font-size: 12.5px; line-height: 1.35;
+}
+.wx-mobile .proxy-pool-modal .relay-proxy-grid { gap: 6px; }
+.wx-mobile .proxy-pool-modal .modal-input,
+.wx-mobile .proxy-pool-modal select.modal-input {
+  height: 36px; min-height: 36px; padding: 0 10px;
+  font-size: 14px; border-radius: 8px;
+}
+.wx-mobile .proxy-pool-modal textarea.modal-input {
+  height: auto; min-height: 64px; padding: 8px 10px;
+}
+.wx-mobile .proxy-pool-modal .btn {
+  height: 34px; min-height: 34px; padding: 0 11px;
+  font-size: 13px; border-radius: 8px;
+}
+.wx-mobile .proxy-pool-modal #relay-save-btn {
+  min-height: 32px; height: 32px; padding: 0 10px; font-size: 12.5px;
+}
+.wx-mobile .proxy-pool-modal .pool-bypass-tun-row {
+  min-height: 28px; margin-top: 0; font-size: 12px; line-height: 1.4;
+}
+.wx-mobile .proxy-pool-modal input[type="checkbox"] {
+  width: 16px; height: 16px; flex-shrink: 0;
+}
+.wx-mobile .proxy-pool-modal .proxy-pool-grid { gap: 10px; }
+.wx-mobile .proxy-pool-modal .proxy-pool-col { gap: 7px; }
+.wx-mobile .proxy-pool-modal .pool-source-box {
+  padding: 8px; gap: 7px; border-radius: 10px;
+}
+.wx-mobile .proxy-pool-modal .pool-source-header { gap: 6px; }
+.wx-mobile .proxy-pool-modal .pool-source-tab {
+  padding: 4px 9px; font-size: 12px;
+}
+.wx-mobile .proxy-pool-modal .sync-inline-row {
+  flex-wrap: nowrap; gap: 6px;
+}
+.wx-mobile .proxy-pool-modal .sync-inline-row .modal-input {
+  flex: 1 1 auto; min-width: 0;
+}
+.wx-mobile .proxy-pool-modal .sync-inline-row .btn { flex: 0 0 auto; }
+.wx-mobile .proxy-pool-modal .pool-sub-filter-row { flex-wrap: nowrap; }
+.wx-mobile .proxy-pool-modal .pool-sub-filter-row .modal-input {
+  flex: 1 1 auto; min-width: 0;
+}
+.wx-mobile .proxy-pool-modal .mini-link-btn {
+  min-height: 28px; padding: 2px; font-size: 12px; white-space: nowrap;
+}
+.wx-mobile .proxy-pool-modal .pool-sub-list {
+  max-height: 210px; padding: 4px; gap: 2px; border-radius: 8px;
+}
+.wx-mobile .proxy-pool-modal .pool-sub-item {
+  min-height: 30px; padding: 4px 6px; gap: 6px; font-size: 12px;
+}
+.wx-mobile .proxy-pool-modal .pool-proto-tag { font-size: 10px; padding: 1px 5px; }
+.wx-mobile .proxy-pool-modal .preset-chip {
+  min-height: 28px; padding: 4px 10px; font-size: 12px;
+}
+.wx-mobile .proxy-pool-modal .pool-account-list {
+  max-height: 220px; padding: 6px; gap: 4px; border-radius: 10px;
+}
+.wx-mobile .proxy-pool-modal .pool-account-item {
+  min-height: 32px; padding: 5px 8px; gap: 7px; font-size: 12.5px;
+}
+.wx-mobile .proxy-pool-modal .modal-footer {
+  padding: 8px 0 calc(env(safe-area-inset-bottom, 0px) + 2px); gap: 7px;
+}
+.wx-mobile .proxy-pool-modal .modal-footer .btn {
+  height: 36px; min-height: 36px; padding: 0 14px; font-size: 13px;
+}
+
+/* 手机全部弹窗控件按原版 v0.9.5 紧凑比例统一（2027-01-02）：
+   修改版手机全局放大层（按钮 min-height:40、输入/下拉 42px/16px、
+   标题 17px、说明/提示 13px、页脚按钮 42、preset-chip 34/13px、
+   mini-btn 34、mini-link 34/13px、复选框 19、同步页签 40/14px、
+   内联行输入 flex:1 1 100% 强制换行）使所有弹窗比原版大一档、
+   操作按钮被挤到下一行整行拉伸。原版基线：按钮 33/mini 36/12.5px、
+   输入 36px/13px、标题 14.5、说明 12/提示 11、复选框 16、
+   内联行输入 flex:1 1 180px 与按钮同行。以下回落到原版量级
+   （标题 16、输入字号 14 略大于原版保可读），设置弹窗已有专属
+   收紧段、代理池已有专属段，故通用段排除 settings-modal-card，
+   桌面与非弹窗页面不受影响。 */
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) { gap: 8px; }
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .modal-title {
+  font-size: 16px;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .modal-desc {
+  font-size: 12px; line-height: 1.45;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .modal-hint {
+  font-size: 11.5px; line-height: 1.45;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .btn {
+  height: 34px; min-height: 34px; padding: 0 12px;
+  font-size: 13px; border-radius: 8px;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .btn.mini-test-btn {
+  height: 34px; min-height: 34px; padding: 0 11px;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .mini-btn {
+  min-height: 28px; padding: 4px 9px; font-size: 12px; border-radius: 7px;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .mini-link-btn {
+  min-height: 28px; padding: 2px 3px; font-size: 12px; white-space: nowrap;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .modal-input,
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) select.modal-input,
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .mobile-select-trigger {
+  height: 36px; min-height: 36px; padding: 0 10px;
+  font-size: 14px; border-radius: 8px;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) textarea.modal-input {
+  height: auto; min-height: 64px; padding: 8px 10px; font-size: 13px;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .preset-chip {
+  min-height: 28px; padding: 4px 10px; font-size: 12px;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) input[type="checkbox"] {
+  width: 16px; height: 16px; flex-shrink: 0;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .modal-check-row {
+  min-height: 34px; gap: 7px;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .setting-row {
+  padding: 7px 9px; gap: 8px; border-radius: 8px;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .setting-label {
+  font-size: 13px; line-height: 1.4;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .setting-field { gap: 6px; }
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .sync-inline-row,
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .proxy-input-row {
+  flex-wrap: wrap; gap: 6px;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .sync-inline-row .modal-input,
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .proxy-input-row .modal-input {
+  flex: 1 1 160px; min-width: 0;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .sync-inline-row .btn,
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .proxy-input-row .btn {
+  flex: 0 0 auto;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .sync-tab-btn,
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .cloud-provider-tab {
+  min-height: 34px; padding: 5px 10px; font-size: 13px;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .sync-tabs,
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .cloud-provider-tabs {
+  border-radius: 10px;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .self-hosted-status-card,
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .self-hosted-auth-card {
+  padding: 9px 11px; border-radius: 12px;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .workflow-mode-btn,
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .group-target-chip,
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .group-member-chip {
+  min-height: 30px; padding: 4px 10px; font-size: 12px;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .modal-footer {
+  padding: 8px 0 calc(env(safe-area-inset-bottom, 0px) + 2px);
+  margin-top: 2px; gap: 7px;
+}
+.wx-mobile .inline-modal .modal-card:not(.settings-modal-card) .modal-footer .btn {
+  height: 36px; min-height: 36px; padding: 0 14px; font-size: 13px;
+}
+
+/* 手机全部界面按钮档位+毛玻璃恢复（2027-01-02 全面审计）：
+   按钮遵循手机 App 档位：主按钮36/页脚38/次要32/小片28-30/
+   图标钮36（命中区靠::after扩到44）/搜索38/筛选32/底栏50，
+   同级等高、主实心次描边、圆角8-12统一。原 0.9.6.11 层把
+   .btn 顶到40、plus/sort 40、搜索42、筛选36、群聊头38，
+   且 background:var(--nt-bg)/卡片 var(--nt-card) 实色盖掉原版
+   渐变背景+半透明卡片，底栏/弹窗 blur 还在但背景实色看不出
+   毛玻璃——不是错觉。恢复：主题色微染渐变背景、卡片半透明、
+   浮层（底栏/筛选/顶栏钮/输入栏/弹窗/快捷菜单）backdrop blur；
+   列表行不加 blur 保性能，省电模式全关回实色。 */
+.wx-mobile {
+  background: linear-gradient(155deg,
+    color-mix(in srgb, var(--primary) 9%, var(--nt-bg)) 0%,
+    var(--nt-bg) 48%,
+    color-mix(in srgb, var(--primary) 6%, var(--nt-bg)) 100%);
+}
+.wx-mobile .direct-fullscreen-overlay,
+.wx-mobile .direct-fullscreen-overlay .cue-direct-modal {
+  background: linear-gradient(155deg,
+    color-mix(in srgb, var(--primary) 9%, var(--nt-bg)) 0%,
+    var(--nt-bg) 48%,
+    color-mix(in srgb, var(--primary) 6%, var(--nt-bg)) 100%);
+}
+.wx-mobile .wx-mob-chat-row,
+.wx-mobile .qq-section,
+.wx-mobile .me-profile-card,
+.wx-mobile .me-section {
+  background: color-mix(in srgb, var(--nt-card) 66%, transparent);
+  border: 1px solid var(--glass-border, var(--border));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 16px rgba(15,23,42,.05);
+}
+:root[data-theme="dark"] .wx-mobile .wx-mob-chat-row,
+:root[data-theme="dark"] .wx-mobile .qq-section,
+:root[data-theme="dark"] .wx-mobile .me-profile-card,
+:root[data-theme="dark"] .wx-mobile .me-section {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 4px 16px rgba(0,0,0,.25);
+}
+.wx-mobile .mobile-bottom-nav,
+.wx-mobile .wx-chat-filter-bar.is-mobile,
+.wx-mobile .mobile-plus-btn,
+.wx-mobile .mobile-sort-btn,
+.wx-mobile .wx-mob-group-header,
+.wx-mobile .wx-mob-chat-header,
+.wx-mobile .group-composer,
+.wx-mobile .mobile-quick-menu {
+  background: color-mix(in srgb, var(--nt-card) 58%, transparent);
+  border: 1px solid var(--glass-border, var(--border));
+  backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+}
+.wx-mobile .inline-modal:not(.direct-fullscreen-overlay) .modal-card {
+  background: color-mix(in srgb, var(--nt-card) 86%, transparent);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+}
+.wx-mobile .wx-mob-search-bar {
+  background: color-mix(in srgb, var(--nt-card) 55%, transparent);
+  border: 1px solid var(--glass-border, var(--border));
+}
+:root[data-perf-mode="true"] .wx-mobile { background: var(--nt-bg); }
+:root[data-perf-mode="true"] .wx-mobile .mobile-bottom-nav,
+:root[data-perf-mode="true"] .wx-mobile .wx-chat-filter-bar.is-mobile,
+:root[data-perf-mode="true"] .wx-mobile .mobile-plus-btn,
+:root[data-perf-mode="true"] .wx-mobile .mobile-sort-btn,
+:root[data-perf-mode="true"] .wx-mobile .wx-mob-group-header,
+:root[data-perf-mode="true"] .wx-mobile .wx-mob-chat-header,
+:root[data-perf-mode="true"] .wx-mobile .group-composer,
+:root[data-perf-mode="true"] .wx-mobile .mobile-quick-menu,
+:root[data-perf-mode="true"] .wx-mobile .inline-modal:not(.direct-fullscreen-overlay) .modal-card {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--nt-card);
+}
+:root[data-perf-mode="true"] .wx-mobile .wx-mob-chat-row,
+:root[data-perf-mode="true"] .wx-mobile .qq-section,
+:root[data-perf-mode="true"] .wx-mobile .me-profile-card,
+:root[data-perf-mode="true"] .wx-mobile .me-section { background: var(--nt-card); }
+
+/* 按钮档位统一 */
+.wx-mobile .btn { min-height: 36px; height: 36px; padding: 0 13px; font-size: 13.5px; border-radius: 9px; }
+.wx-mobile .mini-btn { min-height: 32px; height: 32px; padding: 0 10px; font-size: 12.5px; border-radius: 8px; }
+.wx-mobile .mini-link-btn { min-height: 30px; padding: 3px 6px; font-size: 12.5px; }
+.wx-mobile .preset-chip { min-height: 30px; padding: 4px 11px; font-size: 12.5px; }
+.wx-mobile .wx-mob-header { min-height: 46px; padding: 4px 12px 5px; }
+.wx-mobile .mobile-im-title { font-size: 18px; }
+.wx-mobile .mobile-plus-btn { width: 36px; height: 36px; border-radius: 12px; }
+.wx-mobile .mobile-sort-btn { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 12px; }
+.wx-mobile .wx-mob-search-bar { height: 38px; border-radius: 12px; }
+.wx-mobile .mobile-search-input { font-size: 15px; }
+.wx-mobile .wx-chat-filter-bar.is-mobile .wx-chat-filter-pill { min-height: 32px; font-size: 13px; }
+.wx-mobile .wx-chat-filter-bar.is-mobile .wx-chat-filter-config-btn { width: 32px; height: 32px; }
+.wx-mobile .mobile-quick-item { min-height: 42px; font-size: 14px; }
+.wx-mobile .wx-mob-chat-row { padding: 9px 10px 9px 12px; }
+.wx-mobile .qq-head-add-btn { width: 32px; height: 32px; }
+.wx-mobile .qq-head-manage-btn { min-height: 32px; padding: 0 10px; font-size: 12.5px; }
+.wx-mobile .action-icon-btn { width: 32px; height: 32px; }
+.wx-mobile .me-cell { min-height: 50px; padding: 6px 12px; }
+.wx-mobile .me-cell-label { font-size: 14.5px; }
+.wx-mobile .mobile-bottom-nav { padding: 5px; border-radius: 22px; }
+.wx-mobile .mobile-nav-item { min-height: 50px; }
+.wx-mobile .wx-hdr-btn,
+.wx-mobile .cue-direct-actions .btn,
+.wx-mobile .mobile-chat-back-btn { height: 34px; min-height: 34px; font-size: 13px; }
+.wx-mobile .wx-hdr-btn.icon-only,
+.wx-mobile .mobile-chat-back-btn { width: 34px; }
+.wx-mobile .direct-attach-btn { width: 38px; height: 38px; }
+.wx-mobile .group-send-btn { height: 38px; min-height: 38px; min-width: 52px; padding: 0 13px; font-size: 13.5px; }
+.wx-mobile .workflow-mode-btn,
+.wx-mobile .group-target-chip,
+.wx-mobile .group-member-chip { min-height: 30px; padding: 4px 10px; font-size: 12.5px; }
+.wx-mobile .group-composer .group-chat-input { font-size: 15px; }
+.wx-mobile .conflict-box .btn { min-height: 34px; height: 34px; }
