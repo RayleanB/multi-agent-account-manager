@@ -19546,3 +19546,149 @@ code, pre, kbd, samp { font-family: var(--font-mono); }
 .wx-mobile .group-member-chip { min-height: 30px; padding: 4px 10px; font-size: 12.5px; }
 .wx-mobile .group-composer .group-chat-input { font-size: 15px; }
 .wx-mobile .conflict-box .btn { min-height: 34px; height: 34px; }
+
+/* 手机剩余按钮比例再收一档（2027-01-02 七张截图复核）：
+   26 版高度已生效（次要34/下拉38），但字号13-16+内边距仍比原版
+   v0.9.5（按钮33/12.5、输入36/13）显大，且漏网类未统一：笔记本
+   新建(.btn.primary 在 ext-form-head)、额度看板 wx-tool-chip 与
+   表格 mini-btn 被列宽挤成竖排换行、同步浮动关闭钮、设置
+   mini-test-btn/notify-preset/setting-select、提醒试听/选择音频、
+   外观重置/档位、常规语言/翻译下拉。统一档位：主32/次要30/
+   小片28/下拉34/页脚34/关闭28，字号12.5-13，表格操作钮不换行。 */
+.wx-mobile .inline-modal .modal-card .btn { height: 32px; min-height: 32px; padding: 0 11px; font-size: 12.5px; border-radius: 8px; }
+.wx-mobile .inline-modal .modal-card .btn.mini-test-btn { height: 30px; min-height: 30px; padding: 0 10px; font-size: 12.5px; }
+.wx-mobile .inline-modal .modal-card .modal-footer .btn { height: 34px; min-height: 34px; padding: 0 13px; font-size: 13px; }
+.wx-mobile .inline-modal .modal-card .modal-input,
+.wx-mobile .inline-modal .modal-card select.modal-input,
+.wx-mobile .inline-modal .modal-card .mobile-select-trigger,
+.wx-mobile .inline-modal .modal-card .setting-select { height: 34px; min-height: 34px; padding: 0 9px; font-size: 13.5px; border-radius: 8px; }
+.wx-mobile .inline-modal .modal-card textarea.modal-input { height: auto; min-height: 56px; padding: 7px 9px; font-size: 13px; }
+.wx-mobile .inline-modal .modal-card .preset-chip,
+.wx-mobile .inline-modal .modal-card .notify-preset-btn,
+.wx-mobile .inline-modal .modal-card .skill-preset-chip,
+.wx-mobile .inline-modal .modal-card .tz-pill,
+.wx-mobile .inline-modal .modal-card .adapter-chip,
+.wx-mobile .inline-modal .modal-card .group-round-chip,
+.wx-mobile .inline-modal .modal-card .wx-tool-chip,
+.wx-mobile .inline-modal .modal-card .knowledge-tab,
+.wx-mobile .inline-modal .modal-card .account-auth-tab,
+.wx-mobile .inline-modal .modal-card .xiaodou-login-tab { min-height: 28px; height: 28px; padding: 0 9px; font-size: 12px; border-radius: 7px; white-space: nowrap; }
+.wx-mobile .inline-modal .modal-card .mini-btn,
+.wx-mobile .inline-modal .modal-card .knowledge-btn,
+.wx-mobile .inline-modal .modal-card .sync-scan-btn,
+.wx-mobile .inline-modal .modal-card .copy-cookie-btn,
+.wx-mobile .inline-modal .modal-card .inline-relogin-btn,
+.wx-mobile .inline-modal .modal-card .lightweight-toggle-btn,
+.wx-mobile .inline-modal .modal-card .wx-pill-btn { min-height: 28px; height: 28px; padding: 0 9px; font-size: 12px; border-radius: 7px; white-space: nowrap; }
+.wx-mobile .inline-modal .modal-card .mini-link-btn { min-height: 26px; font-size: 12px; }
+.wx-mobile .inline-modal .modal-card .appearance-seg-btn,
+.wx-mobile .inline-modal .modal-card .settings-tab-btn,
+.wx-mobile .inline-modal .modal-card .sync-tab-btn,
+.wx-mobile .inline-modal .modal-card .cloud-provider-tab,
+.wx-mobile .inline-modal .modal-card .pool-tab-btn,
+.wx-mobile .inline-modal .modal-card .pool-source-tab { min-height: 30px; height: 30px; padding: 0 8px; font-size: 12.5px; }
+.wx-mobile .inline-modal .modal-card .appearance-swatch-chip { min-height: 28px; height: 28px; padding: 0 8px; font-size: 11.5px; }
+.wx-mobile .inline-modal .modal-card .appearance-custom-color-label { width: 28px; height: 28px; }
+.wx-mobile .modal-close-x { width: 28px; height: 28px; }
+.wx-mobile .modal-close-x svg { width: 10px; height: 10px; }
+.wx-mobile .modal-close-x-floating { font-size: 14px; }
+.wx-mobile .ext-form-head { gap: 8px; align-items: center; }
+.wx-mobile .ext-form-head .btn { flex: 0 0 auto; }
+.wx-mobile .ai-note-toggle-row { padding: 8px 10px; border-radius: 10px; }
+.wx-mobile .dash-head-row { gap: 8px; align-items: flex-start; }
+.wx-mobile .dash-head-row .btn { flex: 0 0 auto; }
+.wx-mobile .dash-kpi-grid { gap: 6px; }
+.wx-mobile .dash-kpi-card { padding: 7px 9px; border-radius: 9px; }
+.wx-mobile .dash-kpi-val { font-size: 18px; }
+.wx-mobile .dash-filters-row, .wx-mobile .dash-filter-group { gap: 5px; }
+.wx-mobile .dash-table { font-size: 12px; }
+.wx-mobile .dash-table th, .wx-mobile .dash-table td { padding: 6px 5px; }
+.wx-mobile .dash-ops-cell { display: flex; gap: 4px; flex-wrap: nowrap; }
+.wx-mobile .dash-ops-cell .mini-btn { flex: 0 0 auto; }
+.wx-mobile .dash-status-pill, .wx-mobile .dash-cookie-pill { font-size: 11px; padding: 2px 6px; white-space: nowrap; }
+.wx-mobile .notify-sound-row { gap: 6px; }
+.wx-mobile .notify-sound-label { font-size: 12.5px; }
+.wx-mobile .notify-sound-presets { gap: 5px; }
+.wx-mobile .setting-row .setting-select { max-width: 56%; flex: 0 1 auto; }
+.wx-mobile .inline-modal .modal-card .setting-label { font-size: 13px; }
+.wx-mobile .inline-modal .modal-card .modal-title { font-size: 15px; }
+
+/* PC 顶栏 36px + 账号信息分段胶囊（Nora 2027-01-02）：
+   高度 40→36、字号不变（账号名 14/正文 12/平台 11）；
+   账号信息按协议/网页分段控件同款分组：账号·平台 / 已使用·重置 /
+   额外额度 / 代理路由 / 协议·网页，各组 seg 底+边框+圆角，
+   组内子项留白分隔、账号名 raised 高亮；只数字与节点名主题色。 */
+.wx-desktop.qp-shell .qp-topbar { flex-basis: 36px; height: 36px; }
+.wx-desktop.qp-shell .qp-topbar-actions .wx-hdr-btn.icon-only,
+.wx-desktop.qp-shell .qp-topbar-actions .wx-win-btn { width: 26px; height: 26px; }
+.wx-desktop.qp-shell .qp-topbar-center { gap: 6px; max-width: 70vw; }
+.wx-desktop.qp-shell .qp-topbar-seg {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 24px; padding: 2px 8px; box-sizing: border-box;
+  border-radius: 7px; background: var(--nt-seg-bg);
+  border: 1px solid var(--border); flex: 0 0 auto; min-width: 0;
+}
+.wx-desktop.qp-shell .qp-topbar-seg:has(> .qp-topbar-extra:empty) { display: none; }
+.wx-desktop.qp-shell .qp-topbar-seg:has(> .qp-topbar-mode) {
+  padding: 0; background: transparent; border: none; height: auto;
+}
+.wx-desktop.qp-shell .qp-topbar-seg .qp-topbar-account {
+  padding: 0; border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-weight: 700;
+}
+.wx-desktop.qp-shell .qp-topbar-seg .qp-topbar-route { max-width: 20vw; }
+.wx-desktop.qp-shell .qp-topbar-mode .wx-mode-opt { height: 20px; padding: 0 7px; }
+@media (max-width: 1100px) {
+  .wx-desktop.qp-shell .qp-topbar-seg:has(> .qp-topbar-route) { display: none; }
+}
+@media (max-width: 860px) {
+  .wx-desktop.qp-shell .qp-topbar-seg:has(> .qp-topbar-extra) { display: none; }
+}
+/* 分段胶囊和谐化：浅底淡边框不抢眼，账号加粗、百分比与节点主题色，
+   其余标签弱化（次色再降一档）。 */
+.wx-desktop.qp-shell .qp-topbar-seg {
+  background: color-mix(in srgb, var(--nt-seg-bg) 52%, transparent);
+  border-color: color-mix(in srgb, var(--border) 55%, transparent);
+  color: color-mix(in srgb, var(--text-sub) 82%, transparent);
+}
+.wx-desktop.qp-shell .qp-topbar-seg .qp-topbar-account {
+  background: transparent;
+  color: var(--text-main);
+}
+.wx-desktop.qp-shell .qp-topbar-seg .qp-topbar-num,
+.wx-desktop.qp-shell .qp-topbar-seg .qp-topbar-node { color: var(--qp-chrome-accent); font-weight: 700; }
+
+/* PC 顶栏内胶囊撤销（Nora 2027-01-02）：只保留大类胶囊，
+   组间间隔 12px；账号、数字与节点名仅靠颜色/字重突出，
+   不再套 raised 内胶囊。协议/网页为既有分段控件，保持原样。 */
+.wx-desktop.qp-shell .qp-topbar-center { gap: 12px; }
+.wx-desktop.qp-shell .qp-topbar-seg { gap: 6px; padding: 2px 8px; }
+.wx-desktop.qp-shell .qp-topbar-seg .qp-topbar-num,
+.wx-desktop.qp-shell .qp-topbar-seg .qp-topbar-node {
+  display: inline; height: auto; padding: 0; margin: 0;
+  border-radius: 0; background: transparent; box-shadow: none;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+
+/* PC 顶栏右侧五钮尺寸统一（Nora 2027-01-02）：刷新 / … 与
+   最小化 / 最大化 / 关闭此前按钮框同为 26px，但字形 16px vs 10px
+   视觉一大一小。统一按钮框 28×28（36px 顶栏上下各留 4px），
+   五个图标字形同为 15px；窗口图标 viewBox 12 放大到 15 时
+   描边按比例收至 0.95，与刷新图标实际线宽一致；
+   两组间距收至 2px、组间 6px 分隔。 */
+.wx-desktop.qp-shell .qp-topbar-actions { gap: 2px; }
+.wx-desktop.qp-shell .qp-topbar-actions .wx-win-controls { margin-left: 6px; gap: 2px; }
+.wx-desktop.qp-shell .qp-topbar-actions .wx-hdr-btn.icon-only,
+.wx-desktop.qp-shell .qp-topbar-actions .wx-win-btn {
+  width: 28px; height: 28px; flex: 0 0 28px;
+  padding: 0; box-sizing: border-box; border-radius: 7px;
+}
+.wx-desktop.qp-shell .qp-topbar-actions .wx-hdr-btn svg { width: 15px; height: 15px; }
+.wx-desktop.qp-shell .qp-topbar-actions .wx-win-btn svg { width: 15px; height: 15px; stroke-width: 0.95; }
+
+/* PC 顶栏刷新回右侧（Nora 2027-01-02）：刷新与 … 之间在
+   actions gap 2px 之外再加 8px，实际间距 10px 防误点；
+   五钮仍同为 28×28、图标 15px，窗口钮组分隔不变。 */
+.wx-desktop.qp-shell .qp-topbar-actions .qp-topbar-refresh { margin-right: 8px; }

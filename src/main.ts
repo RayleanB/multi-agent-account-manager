@@ -6432,10 +6432,23 @@ function renderDesktopLeftStageSplitBtn(): string {
 
 // 顶栏数值高亮（Nora 2027-01-02）：只数字（含小数/日期/时刻/%）
 // 用主题色突出，标签等其他文字保持正常主/次色；节点名单独高亮。
+// 顶栏额度文案（Nora 2027-01-02）：百分比前置，
+// “已使用 50%”显示为“50%已使用”，重置文案保持不变。
+function formatTopbarUsedText(text: string): string {
+  return text
+    .replace(/(已使用|已用)\s*([0-9０-９]+(?:\.[0-9０-９]+)?%)/g, "$2$1")
+    .replace(/\bUsed\s*([0-9]+(?:\.[0-9]+)?%)/g, "$1 used");
+}
+
 function highlightTopbarNumbers(text: string): string {
+  // 只保留大类胶囊（Nora 2027-01-02）：重点数字仅主题色加粗，
+  // 不再套内胶囊，避免顶栏信息层级过碎。
+  const date = "[0-9０-９]+月[0-9０-９]+日(?:\\s*[0-9０-９]{1,2}:[0-9０-９]{2})?";
+  const percent = "[0-9０-９]+(?:\\.[0-9０-９]+)?%";
+  const amount = "[0-9０-９]+(?:\\.[0-9０-９]+)?\\s*[亿万千百](?:词元|tokens?)?";
   return escapeHtml(text).replace(
-    /[0-9０-９]+(?:[.,:/-][0-9０-９]+)*%?/g,
-    (m) => `<span class="qp-topbar-num">${m}</span>`
+    new RegExp(`${date}|${percent}|${amount}|[0-9０-９]+(?:[.,:/-][0-9０-９]+)*`, "g"),
+    (m) => `<span class="qp-topbar-num">${m.replace(/\s+(?=[亿万千百])/, "")}</span>`
   );
 }
 
@@ -6469,7 +6482,9 @@ function renderQpTopbar(
     const poolSummary = resolveAccountPoolSummary(state, activeAcc);
     const accProvider =
       state.providers.find((p) => p.id === activeAcc.providerId) ?? provider;
-    const usedText = activeAcc.quotaText ? tBackend(activeAcc.quotaText) : "";
+    const usedText = activeAcc.quotaText
+      ? formatTopbarUsedText(tBackend(activeAcc.quotaText))
+      : "";
     const extraText = activeAcc.quotaDetail
       ? (formatShortExtraText(activeAcc.quotaDetail, quotaState.extraDepleted) ?? "")
       : "";
@@ -6490,7 +6505,7 @@ function renderQpTopbar(
     const modeHtml = supportsLightweight
       ? `<span class="wx-mode-seg qp-topbar-mode" role="group" aria-label="${tHtml("对话模式切换")}"><button class="wx-mode-opt" data-provider-id="${escapeHtml(activeAcc.providerId)}" data-toggle-lightweight-uuid="${escapeHtml(activeAcc.uuid)}" data-lightweight-enabled="0" title="${tHtml("切换到轻量原生协议对话")}" type="button">${tHtml("⚡ 协议")}</button><span class="wx-mode-opt active">${tHtml("网页")}</span></span>`
       : "";
-    const sep = `<span class="qp-topbar-sep" aria-hidden="true">·</span>`;
+    const seg = (html: string) => `<span class="qp-topbar-seg">${html}</span>`;
     const parts: string[] = [
       `<span class="wx-hdr-presence ${presence.state}" title="${escapeHtml(presence.label)}"></span><span class="qp-topbar-account">${escapeHtml(localizeAccountAlias(activeAcc.alias))}</span><span class="qp-topbar-platform">${escapeHtml(localizeProviderShortName(accProvider))}</span>`,
     ];
@@ -6498,30 +6513,30 @@ function renderQpTopbar(
       parts.push(
         `<button class="wx-limit-switch-btn" data-smart-switch-provider="${escapeHtml(activeAcc.providerId)}" type="button" title="${tHtml("当前账号已达限额，点击智能切到有余量的账号")}">${tHtml("已限额{0} · 智能切号", presence.resetText ? ` · ${escapeHtml(presence.resetText)}` : "")}</button>`
       );
-    } else if (usedText) {
+    } else if (usedText || resetText) {
       parts.push(
-        `<span class="qp-topbar-used ${quotaState.status}" title="${escapeHtml([usedText, resetText].filter(Boolean).join(" · "))}">${highlightTopbarNumbers(usedText)}</span>`
+        `${usedText ? `<span class="qp-topbar-used ${quotaState.status}" title="${escapeHtml([usedText, resetText].filter(Boolean).join(" · "))}">${highlightTopbarNumbers(usedText)}</span>` : ""}${resetText ? `<span class="qp-topbar-dim qp-topbar-reset">${highlightTopbarNumbers(resetText)}</span>` : ""}`
       );
-    }
-    if (resetText && presence.state !== "limited") {
-      parts.push(`<span class="qp-topbar-dim qp-topbar-reset">${highlightTopbarNumbers(resetText)}</span>`);
     }
     if (extraText) {
       parts.push(
-        `<span id="wx-quota-topbar-detail" class="qp-topbar-extra${quotaState.extraDepleted ? " is-depleted" : ""}" aria-live="polite" title="${escapeHtml(extraText)}">${highlightTopbarNumbers(extraText)}</span>`
+        `<span id="wx-quota-topbar-detail" class="qp-topbar-extra${quotaState.extraDepleted ? " is-depleted" : ""}" aria-live="polite" title="${escapeHtml(extraText)}">${highlightTopbarNumbers(extraText.replace(/\s*·\s*/g, " "))}</span>`
       );
     } else {
       parts.push(`<span id="wx-quota-topbar-detail" class="qp-topbar-extra" aria-live="polite"></span>`);
     }
     const routeHtml = poolSummary?.pinnedNodeName
-      ? `${escapeHtml(poolSummary.poolName)} · <span class="qp-topbar-node">${escapeHtml(poolSummary.pinnedNodeName)}</span>`
+      ? `${escapeHtml(poolSummary.poolName)} <span class="qp-topbar-node">${escapeHtml(poolSummary.pinnedNodeName)}</span>`
       : escapeHtml(routeText);
     parts.push(`<span class="qp-topbar-dim qp-topbar-route" title="${escapeHtml(routeText)}">${routeHtml}</span>`);
     if (modeHtml) parts.push(modeHtml);
-    centerHtml = parts.join(sep);
+    // 刷新回顶栏右侧（Nora 2027-01-02）：刷新与 … 间距加大防误点，
+    // … 仍在窗口钮前；账号信息胶囊整组居中。
+    const refreshBtn = `<button class="wx-hdr-btn icon-only qp-topbar-refresh" data-provider-id="${escapeHtml(activeAcc.providerId)}" data-reload-uuid="${escapeHtml(activeAcc.uuid)}" type="button" title="${tHtml("刷新网页")}" aria-label="${tHtml("刷新网页")}">${ICON_REFRESH}</button>`;
+    centerHtml = parts.map(seg).join("");
     actionsHtml = `
       ${presence.state === "offline" ? `<button class="wx-hdr-btn icon-only danger" data-provider-id="${escapeHtml(activeAcc.providerId)}" data-remove-uuid="${escapeHtml(activeAcc.uuid)}" type="button" title="${tHtml("移除该账号")}">${ICON_TRASH}</button>` : ""}
-      <button class="wx-hdr-btn icon-only" data-provider-id="${escapeHtml(activeAcc.providerId)}" data-reload-uuid="${escapeHtml(activeAcc.uuid)}" type="button" title="${tHtml("刷新网页")}">${ICON_REFRESH}</button>
+      ${refreshBtn}
       <button id="desktop-drawer-toggle-btn" class="wx-hdr-btn icon-only ${drawerOpen ? "active" : ""}" type="button" title="${drawerOpen ? t("收起详情面板") : t("展开详情面板")}">${ICON_MORE_DOTS}</button>
       ${renderDesktopLeftStageSplitBtn()}`;
   } else {
