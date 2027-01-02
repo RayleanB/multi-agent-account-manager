@@ -19692,3 +19692,63 @@ code, pre, kbd, samp { font-family: var(--font-mono); }
    actions gap 2px 之外再加 8px，实际间距 10px 防误点；
    五钮仍同为 28×28、图标 15px，窗口钮组分隔不变。 */
 .wx-desktop.qp-shell .qp-topbar-actions .qp-topbar-refresh { margin-right: 8px; }
+
+/* PC 顶栏重点小胶囊恢复（Nora 2027-01-02）：在大类胶囊基础上，
+   51% / 1月4日 / 0% / 40亿 / 节点名再套 raised 小胶囊，
+   与协议·网页选中态同源同档；标签（已使用/重置/额外/余/词元/
+   池名）留在囊外弱化，「51%已使用」数字在前顺序不变。
+   此前撤销的是标签+值绑囊版，本版只套重点值本身。 */
+.wx-desktop.qp-shell .qp-topbar-seg .qp-topbar-num,
+.wx-desktop.qp-shell .qp-topbar-seg .qp-topbar-node {
+  display: inline-flex; align-items: center;
+  height: 18px; padding: 0 6px; margin: 0 1px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--nt-seg-active) 78%, transparent);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.14), inset 0 0 0 1px color-mix(in srgb, var(--border) 45%, transparent);
+  color: var(--qp-chrome-accent); font-weight: 700;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+  vertical-align: middle;
+}
+.wx-desktop.qp-shell .qp-topbar-seg .qp-topbar-used.low .qp-topbar-num { color: #d98a1f; }
+.wx-desktop.qp-shell .qp-topbar-seg .qp-topbar-used.critical .qp-topbar-num,
+.wx-desktop.qp-shell .qp-topbar-seg .qp-topbar-extra.is-depleted .qp-topbar-num { color: var(--danger); }
+
+/* 手机按钮再收一档（2027-01-02 19:07-19:15 截图复核）：
+   27 版档位已生效，但聊天原生钮 34dp 药丸、弹窗主32/次要30
+   相对 12-13px 文字仍显大；且设置关闭钮旧选择器特异性更高，
+   一直停在 32px 未被 28px 规则覆盖。统一再收：主30/次要28/
+   小片26/下拉32/页脚32/页签28/关闭26（含设置），字号 12-12.5。 */
+.wx-mobile .inline-modal .modal-card .btn { height: 30px; min-height: 30px; padding: 0 10px; font-size: 12.5px; border-radius: 8px; }
+.wx-mobile .inline-modal .modal-card .btn.mini-test-btn { height: 28px; min-height: 28px; padding: 0 9px; font-size: 12px; }
+.wx-mobile .inline-modal .modal-card .modal-footer .btn { height: 32px; min-height: 32px; padding: 0 12px; font-size: 12.5px; }
+.wx-mobile .inline-modal .modal-card .modal-input,
+.wx-mobile .inline-modal .modal-card select.modal-input,
+.wx-mobile .inline-modal .modal-card .mobile-select-trigger,
+.wx-mobile .inline-modal .modal-card .setting-select { height: 32px; min-height: 32px; padding: 0 9px; font-size: 13px; }
+.wx-mobile .inline-modal .modal-card .preset-chip,
+.wx-mobile .inline-modal .modal-card .notify-preset-btn,
+.wx-mobile .inline-modal .modal-card .skill-preset-chip,
+.wx-mobile .inline-modal .modal-card .tz-pill,
+.wx-mobile .inline-modal .modal-card .adapter-chip,
+.wx-mobile .inline-modal .modal-card .group-round-chip,
+.wx-mobile .inline-modal .modal-card .wx-tool-chip,
+.wx-mobile .inline-modal .modal-card .knowledge-tab,
+.wx-mobile .inline-modal .modal-card .account-auth-tab,
+.wx-mobile .inline-modal .modal-card .xiaodou-login-tab,
+.wx-mobile .inline-modal .modal-card .mini-btn,
+.wx-mobile .inline-modal .modal-card .knowledge-btn,
+.wx-mobile .inline-modal .modal-card .sync-scan-btn,
+.wx-mobile .inline-modal .modal-card .copy-cookie-btn,
+.wx-mobile .inline-modal .modal-card .inline-relogin-btn,
+.wx-mobile .inline-modal .modal-card .lightweight-toggle-btn,
+.wx-mobile .inline-modal .modal-card .wx-pill-btn { min-height: 26px; height: 26px; padding: 0 8px; font-size: 11.5px; }
+.wx-mobile .inline-modal .modal-card .appearance-seg-btn,
+.wx-mobile .inline-modal .modal-card .settings-tab-btn,
+.wx-mobile .inline-modal .modal-card .sync-tab-btn,
+.wx-mobile .inline-modal .modal-card .cloud-provider-tab,
+.wx-mobile .inline-modal .modal-card .pool-tab-btn,
+.wx-mobile .inline-modal .modal-card .pool-source-tab { min-height: 28px; height: 28px; font-size: 12px; }
+.wx-mobile .inline-modal .modal-card .modal-close-x,
+.wx-mobile .inline-modal .settings-modal-card .modal-close-x { width: 26px; height: 26px; }
+.wx-mobile .inline-modal .modal-card .modal-close-x svg { width: 9px; height: 9px; }
+.wx-mobile .modal-close-x-floating { font-size: 13px; }

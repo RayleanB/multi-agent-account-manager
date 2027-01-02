@@ -1406,7 +1406,7 @@ class AccountWebActivity : AppCompatActivity() {
 
         topBarView = topBar
         backBtn = Button(this).apply {
-            textSize = 13f
+            textSize = 12.5f
             // 按钮文字与 ⇄ 切换图标适度加粗，避免药丸按钮显得单薄。
             applyTopBarButtonBold(this)
             isAllCaps = false
@@ -1414,19 +1414,19 @@ class AccountWebActivity : AppCompatActivity() {
             elevation = 0f
             stateListAnimator = null
             background = GradientDrawable().apply {
-                // 圆角=按钮高(34dp)一半，真药丸形；按钮不再占满顶栏高，与中间两行信息比例协调
-                cornerRadius = dp(17).toFloat()
+                // 圆角=按钮高(30dp)一半，真药丸形；按钮不再占满顶栏高，与中间两行信息比例协调
+                cornerRadius = dp(15).toFloat()
                 setColor(Color.parseColor("#E8EAED"))
                 setStroke(dp(1), Color.parseColor("#DADCE0"))
             }
-            setPadding(dp(12), 0, dp(12), 0)
+            setPadding(dp(10), 0, dp(10), 0)
             minWidth = 0
             minimumWidth = 0
             minHeight = 0
             minimumHeight = 0
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                dp(34),
+                dp(30),
             ).apply { gravity = Gravity.CENTER_VERTICAL }
             setOnClickListener {
                 if (popupWebView != null) {
@@ -1494,26 +1494,26 @@ class AccountWebActivity : AppCompatActivity() {
         headerTextColumn.addView(headerDetailView)
 
         refreshBtn = Button(this).apply {
-            textSize = 13f
+            textSize = 12.5f
             applyTopBarButtonBold(this)
             isAllCaps = false
             setTextColor(Color.parseColor("#202124"))
             elevation = 0f
             stateListAnimator = null
             background = GradientDrawable().apply {
-                // 圆角=按钮高(34dp)一半，真药丸形；按钮不再占满顶栏高，与中间两行信息比例协调
-                cornerRadius = dp(17).toFloat()
+                // 圆角=按钮高(30dp)一半，真药丸形；按钮不再占满顶栏高，与中间两行信息比例协调
+                cornerRadius = dp(15).toFloat()
                 setColor(Color.parseColor("#E8EAED"))
                 setStroke(dp(1), Color.parseColor("#DADCE0"))
             }
-            setPadding(dp(12), 0, dp(12), 0)
+            setPadding(dp(10), 0, dp(10), 0)
             minWidth = 0
             minimumWidth = 0
             minHeight = 0
             minimumHeight = 0
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                dp(34),
+                dp(30),
             ).apply { gravity = Gravity.CENTER_VERTICAL }
             setOnClickListener {
                 val target = popupWebView ?: mainWebView

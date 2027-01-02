@@ -6441,8 +6441,9 @@ function formatTopbarUsedText(text: string): string {
 }
 
 function highlightTopbarNumbers(text: string): string {
-  // 只保留大类胶囊（Nora 2027-01-02）：重点数字仅主题色加粗，
-  // 不再套内胶囊，避免顶栏信息层级过碎。
+  // 大类胶囊 + 重点小胶囊（Nora 2027-01-02）：百分比/日期/额度
+  // 数字单独套 raised 小胶囊（同协议·网页选中态），标签留在囊外；
+  // 「50%已使用」顺序由 formatTopbarUsedText 前置百分比。
   const date = "[0-9０-９]+月[0-9０-９]+日(?:\\s*[0-9０-９]{1,2}:[0-9０-９]{2})?";
   const percent = "[0-9０-９]+(?:\\.[0-9０-９]+)?%";
   const amount = "[0-9０-９]+(?:\\.[0-9０-９]+)?\\s*[亿万千百](?:词元|tokens?)?";
